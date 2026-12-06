@@ -152,6 +152,24 @@ export function TargetAirApp({
   const [routeGuides, setRouteGuides] = useState<DynamicSeoRouteGuide[]>(
     () => initialRouteGuides || toStaticDynamicGuides()
   );
+  const [popularRoutesExpanded, setPopularRoutesExpanded] = useState(false);
+
+  const sortedRouteGuides = useMemo(() => {
+    return [...routeGuides].sort((a, b) => {
+      const priceA =
+        typeof a.minRoundTripThb === "number" && a.minRoundTripThb > 0
+          ? a.minRoundTripThb
+          : a.avgRoundTripThb || Number.MAX_SAFE_INTEGER;
+      const priceB =
+        typeof b.minRoundTripThb === "number" && b.minRoundTripThb > 0
+          ? b.minRoundTripThb
+          : b.avgRoundTripThb || Number.MAX_SAFE_INTEGER;
+      if (priceA !== priceB) return priceA - priceB;
+      const timeA = a.updatedAt ? Date.parse(a.updatedAt) || 0 : 0;
+      const timeB = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
+      return timeB - timeA;
+    });
+  }, [routeGuides]);
 
   const [catalog, setCatalog] = useState<CatalogItem[]>(INSTANT_FALLBACK_CATALOG);
   const [macros, setMacros] = useState<Record<string, string[]>>(FALLBACK_MACROS);
@@ -2590,59 +2608,189 @@ export function TargetAirApp({
               </div>
             );
           })()}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-              gap: 10,
-            }}
-          >
-            {routeGuides.map((g) => {
+          <div className="ta-pop-routes-desktop">
+            {(popularRoutesExpanded ? sortedRouteGuides : sortedRouteGuides.slice(0, 7)).map((g) => {
               const guidePath = isTh ? `/flights/${g.slug}` : `/en/flights/${g.slug}`;
               const monthHint = formatCompactMonthHint(g.sampleDepDate, lang);
               return (
-              <Link
-                key={g.slug}
-                href={guidePath}
-                onClick={() =>
-                  trackSeoCtaClick({
-                    sourceType: "home_directory",
-                    targetPath: guidePath,
-                    origin: g.origin,
-                    destination: g.destCode,
-                    slug: g.slug,
-                  })
-                }
-                style={{
-                  textDecoration: "none",
-                  background: "#F8FAFC",
-                  border: "1px solid #E2E8F0",
-                  borderRadius: 12,
-                  padding: "11px 14px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 4,
-                }}
-              >
-                <strong style={{ fontSize: "0.86rem", color: "#0A192F" }}>
-                  {isTh ? g.titleTh : g.titleEn}
-                </strong>
-                <span style={{ fontSize: "0.77rem", color: "#059669", fontWeight: 700 }}>
-                  {isTh ? "ไป-กลับเฉลี่ย ~" : "Avg RT ~"}
-                  {formatPrice(g.avgRoundTripThb, currency, lang, rates)}
-                </span>
-                {typeof g.minRoundTripThb === "number" && g.minRoundTripThb > 0 && (
-                  <span style={{ fontSize: "0.71rem", color: "#475569", fontWeight: 600 }}>
-                    {isTh ? "ต่ำสุดที่พบ ~" : "Lowest seen ~"}
-                    {formatPrice(g.minRoundTripThb, currency, lang, rates)}
-                    {g.sampleDestIata || monthHint
-                      ? ` • ${[g.sampleDestIata, monthHint].filter(Boolean).join(" ")}`
-                      : ""}
+                <Link
+                  key={g.slug}
+                  href={guidePath}
+                  className="ta-pop-route-card"
+                  onClick={() =>
+                    trackSeoCtaClick({
+                      sourceType: "home_directory",
+                      targetPath: guidePath,
+                      origin: g.origin,
+                      destination: g.destCode,
+                      slug: g.slug,
+                    })
+                  }
+                >
+                  <strong className="ta-pop-route-title">
+                    {isTh ? g.titleTh : g.titleEn}
+                  </strong>
+                  <span className="ta-pop-route-avg">
+                    {isTh ? "ไป-กลับเฉลี่ย ~" : "Avg RT ~"}
+                    {formatPrice(g.avgRoundTripThb, currency, lang, rates)}
                   </span>
-                )}
-              </Link>
+                  {typeof g.minRoundTripThb === "number" && g.minRoundTripThb > 0 && (
+                    <span className="ta-pop-route-low">
+                      {isTh ? "ต่ำสุดที่พบ ~" : "Lowest seen ~"}
+                      {formatPrice(g.minRoundTripThb, currency, lang, rates)}
+                      {g.sampleDestIata || monthHint
+                        ? ` • ${[g.sampleDestIata, monthHint].filter(Boolean).join(" ")}`
+                        : ""}
+                    </span>
+                  )}
+                </Link>
               );
             })}
+            {sortedRouteGuides.length > 7 && (
+              <button
+                type="button"
+                className="ta-pop-route-mint-card"
+                onClick={() => setPopularRoutesExpanded((prev) => !prev)}
+                aria-expanded={popularRoutesExpanded}
+              >
+                <span className="ta-pop-route-mint-icon" aria-hidden="true">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    {popularRoutesExpanded ? (
+                      <polyline points="18 15 12 9 6 15" />
+                    ) : (
+                      <>
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 8v8" />
+                        <path d="M8 12h8" />
+                      </>
+                    )}
+                  </svg>
+                </span>
+                <strong className="ta-pop-route-mint-title">
+                  {popularRoutesExpanded
+                    ? isTh
+                      ? "ย่อเส้นทาง"
+                      : "Show less"
+                    : isTh
+                      ? "ดูเส้นทางยอดนิยมทั้งหมด"
+                      : "View All Popular Routes"}
+                </strong>
+                <span className="ta-pop-route-mint-sub">
+                  {popularRoutesExpanded
+                    ? isTh
+                      ? "แสดงเฉพาะ 7 เส้นทางแนะนำ"
+                      : "Show top 7 routes"
+                    : isTh
+                      ? `ดูทั้งหมด ${sortedRouteGuides.length} เส้นทาง`
+                      : `Explore all ${sortedRouteGuides.length} routes`}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="ta-pop-routes-mobile">
+            {(popularRoutesExpanded ? sortedRouteGuides : sortedRouteGuides.slice(0, 6)).map((g) => {
+              const guidePath = isTh ? `/flights/${g.slug}` : `/en/flights/${g.slug}`;
+              const monthHint = formatCompactMonthHint(g.sampleDepDate, lang);
+              return (
+                <Link
+                  key={g.slug}
+                  href={guidePath}
+                  className="ta-pop-route-row-mobile"
+                  onClick={() =>
+                    trackSeoCtaClick({
+                      sourceType: "home_directory",
+                      targetPath: guidePath,
+                      origin: g.origin,
+                      destination: g.destCode,
+                      slug: g.slug,
+                    })
+                  }
+                >
+                  <div className="ta-pop-route-row-left">
+                    <strong className="ta-pop-route-title">
+                      {isTh ? g.titleTh : g.titleEn}
+                    </strong>
+                    <span className="ta-pop-route-low">
+                      {typeof g.minRoundTripThb === "number" && g.minRoundTripThb > 0
+                        ? `${isTh ? "ต่ำสุด ~" : "Low ~"}${formatPrice(
+                            g.minRoundTripThb,
+                            currency,
+                            lang,
+                            rates
+                          )}${
+                            g.sampleDestIata || monthHint
+                              ? ` • ${[g.sampleDestIata, monthHint].filter(Boolean).join(" ")}`
+                              : ""
+                          }`
+                        : g.origin}
+                    </span>
+                  </div>
+                  <div className="ta-pop-route-row-right">
+                    <span className="ta-pop-route-avg">
+                      ~{formatPrice(g.avgRoundTripThb, currency, lang, rates)}
+                    </span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#64748B"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </div>
+                </Link>
+              );
+            })}
+            {sortedRouteGuides.length > 6 && (
+              <button
+                type="button"
+                className="ta-pop-route-mobile-btn"
+                onClick={() => setPopularRoutesExpanded((prev) => !prev)}
+                aria-expanded={popularRoutesExpanded}
+              >
+                <span>
+                  {popularRoutesExpanded
+                    ? isTh
+                      ? "ย่อเส้นทาง"
+                      : "Show less"
+                    : isTh
+                      ? `ดูเส้นทางยอดนิยมทั้งหมด (${sortedRouteGuides.length})`
+                      : `View All Popular Routes (${sortedRouteGuides.length})`}
+                </span>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  {popularRoutesExpanded ? (
+                    <polyline points="18 15 12 9 6 15" />
+                  ) : (
+                    <polyline points="6 9 12 15 18 9" />
+                  )}
+                </svg>
+              </button>
+            )}
           </div>
         </section>
 
