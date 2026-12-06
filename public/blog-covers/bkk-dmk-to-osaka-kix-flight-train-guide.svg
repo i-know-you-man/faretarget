@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bgKix" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0A192F"/>
+      <stop offset="55%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <radialGradient id="skyGlow" cx="18%" cy="20%" r="48%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="emeraldGlow" cx="84%" cy="82%" r="48%">
+      <stop offset="0%" stop-color="#36CE66" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#36CE66" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bgKix)"/>
+  <rect width="1200" height="630" fill="url(#skyGlow)"/>
+  <rect width="1200" height="630" fill="url(#emeraldGlow)"/>
+
+  <!-- Subtle Flight Path Arc -->
+  <path d="M 72 184 Q 600 144 1128 184" stroke="rgba(56,189,248,0.28)" stroke-width="2" stroke-dasharray="8 8" fill="none"/>
+  <circle cx="72" cy="184" r="5" fill="#38BDF8"/>
+  <circle cx="1128" cy="184" r="5" fill="#36CE66"/>
+
+  <!-- Header -->
+  <text x="72" y="82" font-family="sans-serif" font-size="23" font-weight="800" letter-spacing="4" fill="#36CE66">FARETARGET OSAKA FLIGHT &amp; RAIL GUIDE</text>
+  <text x="72" y="144" font-family="sans-serif" font-size="46" font-weight="800" fill="#FFFFFF">BKK / DMK → Osaka (KIX)</text>
+
+  <!-- Left Card: BKK & DMK Flight Options -->
+  <rect x="72" y="210" width="500" height="348" rx="22" fill="rgba(255,255,255,0.07)" stroke="#38BDF8" stroke-width="2"/>
+  <rect x="104" y="242" width="176" height="32" rx="16" fill="rgba(56,189,248,0.18)"/>
+  <text x="122" y="264" font-family="sans-serif" font-size="15" font-weight="700" fill="#38BDF8">DEPARTURE HUBS</text>
+  <text x="104" y="316" font-family="sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">BKK vs DMK → KIX</text>
+  <text x="104" y="362" font-family="sans-serif" font-size="21" fill="#E2E8F0">BKK: TG / JL (T1) • Peach (T2) • VZ (T1)</text>
+  <text x="104" y="400" font-family="sans-serif" font-size="21" fill="#E2E8F0">DMK: Thai AirAsia X (Direct T1)</text>
+  <text x="104" y="438" font-family="sans-serif" font-size="20" fill="#94A3B8">Flight Time: ~5 hr 30 min – 6 hr direct</text>
+  <line x1="104" y1="466" x2="540" y2="466" stroke="rgba(148,163,184,0.25)" stroke-width="1.5"/>
+  <text x="104" y="512" font-family="sans-serif" font-size="24" font-weight="800" fill="#38BDF8">T2 Peach: +15–20 min Free Shuttle</text>
+
+  <!-- Right Card: KIX Rail Access -->
+  <rect x="628" y="210" width="500" height="348" rx="22" fill="rgba(255,255,255,0.07)" stroke="#36CE66" stroke-width="2"/>
+  <rect x="660" y="242" width="196" height="32" rx="16" fill="rgba(54,206,102,0.18)"/>
+  <text x="678" y="264" font-family="sans-serif" font-size="15" font-weight="700" fill="#36CE66">KIX CITY RAIL ACCESS</text>
+  <text x="660" y="316" font-family="sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">Nankai vs JR Haruka</text>
+  <text x="660" y="362" font-family="sans-serif" font-size="21" fill="#E2E8F0">Nankai Rapi:t → Namba: 34–39 min (¥1,490)</text>
+  <text x="660" y="400" font-family="sans-serif" font-size="21" fill="#E2E8F0">Airport Express → Namba: ~45 min (¥970)</text>
+  <text x="660" y="438" font-family="sans-serif" font-size="21" fill="#E2E8F0">JR Haruka → Shin-Osaka: ~50 min (¥1,900+)</text>
+  <line x1="660" y1="466" x2="1096" y2="466" stroke="rgba(148,163,184,0.25)" stroke-width="1.5"/>
+  <text x="660" y="512" font-family="sans-serif" font-size="24" font-weight="800" fill="#36CE66">Namba = Nankai • Shin-Osaka = JR</text>
+</svg>

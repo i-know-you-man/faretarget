@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg6" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061224"/>
+      <stop offset="55%" stop-color="#0C4A6E"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg6)"/>
+  <text x="72" y="88" font-family="sans-serif" font-size="24" font-weight="800" letter-spacing="4" fill="#36CE66">FARETARGET BOOKING CALENDAR</text>
+  <text x="72" y="156" font-family="sans-serif" font-size="50" font-weight="800" fill="#FFFFFF">Best Booking Window 2026–2027</text>
+  <rect x="72" y="218" width="505" height="316" rx="22" fill="rgba(255,255,255,0.09)" stroke="#38BDF8" stroke-width="2.5"/>
+  <text x="110" y="284" font-family="sans-serif" font-size="34" font-weight="800" fill="#38BDF8">Short-Haul Asia</text>
+  <text x="110" y="336" font-family="sans-serif" font-size="23" fill="#E2E8F0">Singapore • Vietnam • Hong Kong • Taiwan</text>
+  <text x="110" y="396" font-family="sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">Sweet Spot: 4 – 8 Weeks Ahead</text>
+  <text x="110" y="446" font-family="sans-serif" font-size="22" fill="#CBD5E1">Japan / Korea Peak: 10 – 16 Weeks</text>
+  <text x="110" y="498" font-family="sans-serif" font-size="22" fill="#86EFAC">Use ±3 Day Scan around weekends</text>
+  <rect x="623" y="218" width="505" height="316" rx="22" fill="rgba(255,255,255,0.09)" stroke="#36CE66" stroke-width="2.5"/>
+  <text x="661" y="284" font-family="sans-serif" font-size="34" font-weight="800" fill="#36CE66">Long-Haul Europe</text>
+  <text x="661" y="336" font-family="sans-serif" font-size="23" fill="#E2E8F0">London • Paris • Zurich • Frankfurt</text>
+  <text x="661" y="396" font-family="sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">Sweet Spot: 10 – 20 Weeks Ahead</text>
+  <text x="661" y="446" font-family="sans-serif" font-size="22" fill="#CBD5E1">Compare Direct vs 1-Stop Middle East</text>
+  <text x="661" y="498" font-family="sans-serif" font-size="22" fill="#BAE6FD">Check Bundled RT vs Open-Jaw Hubs</text>
+</svg>

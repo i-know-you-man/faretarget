@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "FareTarget • Facebook Group Flight Copilot",
+  "version": "1.0.0",
+  "description": "สแกนคำถามหาตั๋วเครื่องบินใน Facebook Group ด้วยคลิกเดียว พร้อมสร้างรูปการ์ดตั๋ว PNG และข้อความตอบกลับของ FareTarget",
+  "permissions": ["clipboardWrite", "storage"],
+  "host_permissions": [
+    "https://*.facebook.com/*",
+    "https://faretarget.com/*",
+    "http://localhost:3000/*",
+    "http://localhost:3001/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

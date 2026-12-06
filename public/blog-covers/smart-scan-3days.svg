@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061224"/>
+      <stop offset="50%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg2)"/>
+  <text x="72" y="90" font-family="sans-serif" font-size="24" font-weight="800" letter-spacing="4" fill="#36CE66">FARETARGET SMART FLEX SCAN</text>
+  <text x="72" y="158" font-family="sans-serif" font-size="52" font-weight="800" fill="#FFFFFF">Save Thousands with ±3 Day Scan</text>
+  <rect x="72" y="235" width="235" height="270" rx="18" fill="rgba(255,255,255,0.08)" stroke="#64748B" stroke-width="2"/>
+  <text x="190" y="295" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="700" fill="#CBD5E1">Fri Peak (+0d)</text>
+  <text x="190" y="390" text-anchor="middle" font-family="sans-serif" font-size="44" font-weight="800" fill="#FCA5A5">8,450 THB</text>
+  <rect x="342" y="235" width="235" height="270" rx="18" fill="rgba(255,255,255,0.08)" stroke="#38BDF8" stroke-width="2"/>
+  <text x="460" y="295" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="700" fill="#BAE6FD">Sat (+1d)</text>
+  <text x="460" y="390" text-anchor="middle" font-family="sans-serif" font-size="44" font-weight="800" fill="#E2E8F0">7,190 THB</text>
+  <rect x="612" y="235" width="235" height="270" rx="18" fill="rgba(255,255,255,0.08)" stroke="#38BDF8" stroke-width="2"/>
+  <text x="730" y="295" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="700" fill="#BAE6FD">Sun (+2d)</text>
+  <text x="730" y="390" text-anchor="middle" font-family="sans-serif" font-size="44" font-weight="800" fill="#E2E8F0">6,620 THB</text>
+  <rect x="882" y="218" width="246" height="304" rx="22" fill="rgba(54,206,102,0.16)" stroke="#36CE66" stroke-width="3"/>
+  <text x="1005" y="268" text-anchor="middle" font-family="sans-serif" font-size="20" font-weight="800" fill="#86EFAC">BEST FARE LOCKED</text>
+  <text x="1005" y="318" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="800" fill="#FFFFFF">Mon (+3d)</text>
+  <text x="1005" y="408" text-anchor="middle" font-family="sans-serif" font-size="46" font-weight="800" fill="#36CE66">5,290 THB</text>
+  <text x="1005" y="468" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="700" fill="#D1FAE5">Save 3,160 THB</text>
+</svg>

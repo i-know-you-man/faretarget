@@ -1,0 +1,99 @@
+{
+  "name": "FareTarget Phase 2 - AI SEO Blog Automation to Admin Review",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "schedule-daily-0830",
+      "name": "Daily 08:30 BKK Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.FARETARGET_BASE_URL || 'https://faretarget.com') + '/api/admin/automation/run' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-admin-secret",
+              "value": "={{ $env.ADMIN_API_SECRET }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"useNextQueued\": true,\n  \"includeLiveFares\": true,\n  \"generateInfographic\": true,\n  \"generateAiCover\": true,\n  \"sendLineNotify\": true\n}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "trigger-faretarget-pipeline",
+      "name": "Run FareTarget AI Research & Draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.post.status }}",
+              "operation": "equals",
+              "value2": "pending_review"
+            }
+          ]
+        }
+      },
+      "id": "check-pending-review",
+      "name": "Check Pending Review Status",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [740, 300]
+    }
+  ],
+  "connections": {
+    "Daily 08:30 BKK Schedule": {
+      "main": [
+        [
+          {
+            "node": "Run FareTarget AI Research & Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run FareTarget AI Research & Draft": {
+      "main": [
+        [
+          {
+            "node": "Check Pending Review Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

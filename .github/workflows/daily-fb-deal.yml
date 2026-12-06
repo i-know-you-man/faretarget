@@ -1,0 +1,52 @@
+name: FareTarget Daily Facebook Deal & Content Pillar Auto-Post
+
+on:
+  schedule:
+    # 03:30 UTC = 10:30 AM Bangkok Time (Daily Morning Deal Alert)
+    - cron: "30 3 * * *"
+    # 11:30 UTC = 18:30 PM Bangkok Time (Daily Evening Split-Hack / Multi-Airport Radar)
+    - cron: "30 11 * * *"
+  workflow_dispatch:
+    inputs:
+      pillar:
+        description: "Content Pillar (daily_deal | split_hack | airport_compare)"
+        required: false
+        default: "daily_deal"
+      route_slug:
+        description: "Optional route slug (e.g. bkk-to-hkg, bkk-to-tyo, bkk-to-osa)"
+        required: false
+        default: ""
+      auto_publish:
+        description: "Auto-publish to Facebook Page via Graph API (true | false)"
+        required: false
+        default: "true"
+
+jobs:
+  trigger-faretarget-social:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger FareTarget Daily Facebook Post API
+        env:
+          FARETARGET_BASE_URL: ${{ secrets.FARETARGET_BASE_URL || 'https://faretarget.com' }}
+          ADMIN_API_SECRET: ${{ secrets.ADMIN_API_SECRET }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          HOUR_UTC=$(date -u +%H)
+          PILLAR="${{ github.event.inputs.pillar }}"
+          if [ -z "$PILLAR" ]; then
+            if [ "$HOUR_UTC" -ge 10 ]; then
+              PILLAR="split_hack"
+            else
+              PILLAR="daily_deal"
+            fi
+          fi
+          ROUTE_SLUG="${{ github.event.inputs.route_slug }}"
+          AUTO_PUB="${{ github.event.inputs.auto_publish || 'true' }}"
+
+          echo "Triggering FareTarget Social Pipeline: pillar=$PILLAR route=$ROUTE_SLUG autoPublish=$AUTO_PUB"
+
+          curl -sS -X POST "${FARETARGET_BASE_URL}/api/admin/social/daily-deal" \
+            -H "Content-Type: application/json" \
+            -H "x-admin-secret: ${ADMIN_API_SECRET}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -d "{\"pillar\":\"${PILLAR}\",\"routeSlug\":\"${ROUTE_SLUG}\",\"autoPublish\":${AUTO_PUB}}"

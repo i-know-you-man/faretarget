@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bgTdac" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061224"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="18%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="85%" cy="82%" r="45%">
+      <stop offset="0%" stop-color="#36CE66" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#36CE66" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bgTdac)"/>
+  <rect width="1200" height="630" fill="url(#glow1)"/>
+  <rect width="1200" height="630" fill="url(#glow2)"/>
+  <text x="72" y="88" font-family="sans-serif" font-size="24" font-weight="800" letter-spacing="4" fill="#36CE66">FARETARGET POLICY &amp; TRAVEL UPDATE</text>
+  <text x="72" y="156" font-family="sans-serif" font-size="48" font-weight="800" fill="#FFFFFF">TDAC &amp; Digital Arrival Cards Guide</text>
+  <rect x="72" y="216" width="248" height="316" rx="20" fill="rgba(255,255,255,0.08)" stroke="#36CE66" stroke-width="2.5"/>
+  <text x="100" y="274" font-family="sans-serif" font-size="30" font-weight="800" fill="#36CE66">TDAC Thailand</text>
+  <text x="100" y="324" font-family="sans-serif" font-size="20" fill="#E2E8F0">Foreign Nationals</text>
+  <text x="100" y="368" font-family="sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Submit: 72 hrs</text>
+  <text x="100" y="408" font-family="sans-serif" font-size="20" fill="#CBD5E1">Mandatory • Free</text>
+  <text x="100" y="486" font-family="sans-serif" font-size="18" font-weight="700" fill="#86EFAC">tdac.immigration.go.th</text>
+  <rect x="342" y="216" width="248" height="316" rx="20" fill="rgba(255,255,255,0.08)" stroke="#38BDF8" stroke-width="2.5"/>
+  <text x="370" y="274" font-family="sans-serif" font-size="30" font-weight="800" fill="#38BDF8">Visit Japan Web</text>
+  <text x="370" y="324" font-family="sans-serif" font-size="20" fill="#E2E8F0">Japan Entry</text>
+  <text x="370" y="368" font-family="sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Unified QR Code</text>
+  <text x="370" y="408" font-family="sans-serif" font-size="20" fill="#CBD5E1">Optional • Free</text>
+  <text x="370" y="486" font-family="sans-serif" font-size="18" font-weight="700" fill="#BAE6FD">Fast Airport Clearance</text>
+  <rect x="612" y="216" width="248" height="316" rx="20" fill="rgba(255,255,255,0.08)" stroke="#38BDF8" stroke-width="2.5"/>
+  <text x="640" y="274" font-family="sans-serif" font-size="30" font-weight="800" fill="#38BDF8">SG Arrival Card</text>
+  <text x="640" y="324" font-family="sans-serif" font-size="20" fill="#E2E8F0">Singapore ICA</text>
+  <text x="640" y="368" font-family="sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Submit: 3 Days</text>
+  <text x="640" y="408" font-family="sans-serif" font-size="20" fill="#CBD5E1">Mandatory • Free</text>
+  <text x="640" y="486" font-family="sans-serif" font-size="18" font-weight="700" fill="#BAE6FD">Pre-Boarding Check</text>
+  <rect x="882" y="216" width="248" height="316" rx="20" fill="rgba(255,255,255,0.08)" stroke="#36CE66" stroke-width="2.5"/>
+  <text x="910" y="274" font-family="sans-serif" font-size="30" font-weight="800" fill="#36CE66">Taiwan TWAC</text>
+  <text x="910" y="324" font-family="sans-serif" font-size="20" fill="#E2E8F0">Taiwan NIA</text>
+  <text x="910" y="368" font-family="sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Submit: 7 Days</text>
+  <text x="910" y="408" font-family="sans-serif" font-size="20" fill="#CBD5E1">Mandatory • Free</text>
+  <text x="910" y="486" font-family="sans-serif" font-size="18" font-weight="700" fill="#86EFAC">twac.immigration.gov.tw</text>
+</svg>

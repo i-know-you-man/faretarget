@@ -1,0 +1,75 @@
+{
+  "name": "FareTarget Phase 3 - Daily Cheap Flight Radar to Facebook Page (+ First Comment)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 10,
+              "triggerAtMinute": 30
+            },
+            {
+              "field": "days",
+              "triggerAtHour": 18,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "schedule-twice-daily",
+      "name": "Daily 10:30 & 18:30 BKK Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.FARETARGET_BASE_URL || 'https://faretarget.com') + '/api/admin/social/daily-deal' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-admin-secret",
+              "value": "={{ $env.ADMIN_API_SECRET }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"pillar\": \"daily_deal\",\n  \"autoPublish\": true\n}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "id": "trigger-fb-daily-deal",
+      "name": "Scan Cheapest Flights & Post to Facebook Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    }
+  ],
+  "connections": {
+    "Daily 10:30 & 18:30 BKK Schedule": {
+      "main": [
+        [
+          {
+            "node": "Scan Cheapest Flights & Post to Facebook Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

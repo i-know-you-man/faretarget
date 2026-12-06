@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0A192F"/>
+      <stop offset="60%" stop-color="#0C4A6E"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg3)"/>
+  <text x="72" y="90" font-family="sans-serif" font-size="24" font-weight="800" letter-spacing="4" fill="#38BDF8">FARETARGET PRICING STRATEGY</text>
+  <text x="72" y="158" font-family="sans-serif" font-size="48" font-weight="800" fill="#FFFFFF">Round-Trip Bundle vs Two One-Ways</text>
+  <rect x="72" y="220" width="500" height="310" rx="22" fill="rgba(255,255,255,0.09)" stroke="#36CE66" stroke-width="2.5"/>
+  <text x="110" y="286" font-family="sans-serif" font-size="34" font-weight="800" fill="#36CE66">Full-Service Bundle (RT)</text>
+  <text x="110" y="344" font-family="sans-serif" font-size="24" fill="#E2E8F0">THAI / ANA / EVA / Korean Air</text>
+  <text x="110" y="404" font-family="sans-serif" font-size="22" fill="#CBD5E1">Often 20-35% cheaper than buying</text>
+  <text x="110" y="440" font-family="sans-serif" font-size="22" fill="#CBD5E1">two separate one-way legs</text>
+  <rect x="628" y="220" width="500" height="310" rx="22" fill="rgba(255,255,255,0.09)" stroke="#F97316" stroke-width="2.5"/>
+  <text x="666" y="286" font-family="sans-serif" font-size="34" font-weight="800" fill="#FDBA74">Low-Cost Mix &amp; Match</text>
+  <text x="666" y="344" font-family="sans-serif" font-size="24" fill="#E2E8F0">AirAsia / Vietjet / ZIPAIR / Scoot</text>
+  <text x="666" y="404" font-family="sans-serif" font-size="22" fill="#CBD5E1">Mix airlines outbound &amp; return for</text>
+  <text x="666" y="440" font-family="sans-serif" font-size="22" fill="#CBD5E1">best schedule &amp; lower one-way tax</text>
+</svg>

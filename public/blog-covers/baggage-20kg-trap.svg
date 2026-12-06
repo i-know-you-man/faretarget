@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0A192F"/>
+      <stop offset="55%" stop-color="#312E81"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg5)"/>
+  <text x="72" y="88" font-family="sans-serif" font-size="24" font-weight="800" letter-spacing="4" fill="#36CE66">FARETARGET SMART TRAVEL GUIDE</text>
+  <text x="72" y="156" font-family="sans-serif" font-size="48" font-weight="800" fill="#FFFFFF">True Ticket Cost: +20kg Baggage Check</text>
+  <rect x="72" y="218" width="320" height="316" rx="22" fill="rgba(255,255,255,0.08)" stroke="#F97316" stroke-width="2.5"/>
+  <text x="104" y="278" font-family="sans-serif" font-size="30" font-weight="800" fill="#FDBA74">1. Base Airfare</text>
+  <text x="104" y="334" font-family="sans-serif" font-size="22" fill="#E2E8F0">Promo headline price</text>
+  <text x="104" y="378" font-family="sans-serif" font-size="22" fill="#94A3B8">+ Carry-on 7 kg only</text>
+  <text x="104" y="422" font-family="sans-serif" font-size="22" fill="#94A3B8">+ Random seat assign</text>
+  <text x="104" y="492" font-family="sans-serif" font-size="24" font-weight="800" fill="#FDBA74">Check hidden add-ons</text>
+  <rect x="440" y="218" width="320" height="316" rx="22" fill="rgba(255,255,255,0.08)" stroke="#38BDF8" stroke-width="2.5"/>
+  <text x="472" y="278" font-family="sans-serif" font-size="30" font-weight="800" fill="#38BDF8">2. Add-On Fees</text>
+  <text x="472" y="334" font-family="sans-serif" font-size="22" fill="#E2E8F0">Checked bag 20 kg</text>
+  <text x="472" y="378" font-family="sans-serif" font-size="22" fill="#94A3B8">+ Seat selection</text>
+  <text x="472" y="422" font-family="sans-serif" font-size="22" fill="#94A3B8">+ Meal &amp; payment fee</text>
+  <text x="472" y="492" font-family="sans-serif" font-size="24" font-weight="800" fill="#38BDF8">Always total both ways</text>
+  <rect x="808" y="218" width="320" height="316" rx="22" fill="rgba(54,206,102,0.14)" stroke="#36CE66" stroke-width="3"/>
+  <text x="840" y="278" font-family="sans-serif" font-size="30" font-weight="800" fill="#36CE66">3. Smart Verdict</text>
+  <text x="840" y="334" font-family="sans-serif" font-size="22" fill="#FFFFFF">Compare All-In Price</text>
+  <text x="840" y="378" font-family="sans-serif" font-size="22" fill="#D1FAE5">vs Full-Service Bundle</text>
+  <text x="840" y="422" font-family="sans-serif" font-size="22" fill="#D1FAE5">(23 kg + Meal + Miles)</text>
+  <text x="840" y="492" font-family="sans-serif" font-size="24" font-weight="800" fill="#36CE66">Save &amp; Fly Comfortably</text>
+</svg>

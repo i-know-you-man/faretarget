@@ -1,0 +1,41 @@
+import React from "react";
+import type { Metadata } from "next";
+import { BlogIndexView } from "@/components/BlogIndexView";
+import { buildBlogIndexMetadata } from "@/lib/blog-i18n";
+import { listPublishedBlogPosts } from "@/lib/blog-store";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const enPosts = await listPublishedBlogPosts({ lang: "en", limit: 1 });
+  return buildBlogIndexMetadata("th", enPosts.length > 0);
+}
+
+export default async function BlogIndexPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ category?: string; tag?: string }>;
+}) {
+  const sp = (searchParams ? await searchParams : {}) || {};
+  const activeCategory = sp.category || "all";
+  const activeTag = sp.tag || "";
+
+  const [posts, enPosts] = await Promise.all([
+    listPublishedBlogPosts({
+      lang: "th",
+      category: activeCategory,
+      tag: activeTag || undefined,
+    }),
+    listPublishedBlogPosts({ lang: "en", limit: 1 }),
+  ]);
+
+  return (
+    <BlogIndexView
+      lang="th"
+      posts={posts}
+      activeCategory={activeCategory}
+      activeTag={activeTag}
+      showLangToggle={enPosts.length > 0}
+    />
+  );
+}

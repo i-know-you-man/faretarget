@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.open-next/
+.wrangler/
+dist/
+out/
+.env
+.env.local
+.env*.local
+.dev.vars
+*.log
+.local-blog-posts.json
+.local-blog-queue.json
+.local-uploads/
+.automation-drafts/

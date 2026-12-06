@@ -1,0 +1,820 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { sanitizeSlug } from "@/lib/blog-store";
+import type {
+  BlogFaqItem,
+  BlogReferenceItem,
+  InfographicSpec,
+} from "@/lib/blog-types";
+import { saveBlogImageBuffer } from "@/lib/media-storage";
+import type {
+  FlightBenchmarkSummary,
+  ReferenceExtract,
+} from "@/lib/research-fetcher";
+
+export interface GeneratedDraftResult {
+  slug: string;
+  h1: string;
+  meta_title: string;
+  meta_description: string;
+  excerpt: string;
+  category: string;
+  tags: string[];
+  content_markdown: string;
+  faqs_json: BlogFaqItem[];
+  references_json: BlogReferenceItem[];
+  cover_image_alt: string;
+  cover_image_prompt: string;
+  infographic_spec: InfographicSpec;
+  cta_origin: string;
+  cta_dest: string;
+  cta_label: string;
+  aiProviderMode: "gemini" | "local_synthesizer";
+  modelUsed: string;
+  mediaAnalyzedUrls: string[];
+  admin_notes: string;
+}
+
+export interface GenerateCoverImageResult {
+  generated: boolean;
+  url?: string;
+  storage?: "supabase" | "local";
+  model?: string;
+  error?: string;
+}
+
+export function isGeminiApiConfigured(): boolean {
+  return Boolean((process.env.GEMINI_API_KEY || "").trim());
+}
+
+function getGeminiConfig() {
+  return {
+    apiKey: (process.env.GEMINI_API_KEY || "").trim(),
+    textModel: (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim(),
+    imageModel: (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image").trim(),
+  };
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> {
+  const cleaned = (raw || "").trim();
+  const fencedMatch = /```(?:json)?\s*([\s\S]*?)```/i.exec(cleaned);
+  const candidate = fencedMatch ? fencedMatch[1].trim() : cleaned;
+  const firstBrace = candidate.indexOf("{");
+  const lastBrace = candidate.lastIndexOf("}");
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    return JSON.parse(candidate.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+  }
+  return JSON.parse(candidate) as Record<string, unknown>;
+}
+
+function normalizeInfographicSpec(
+  raw: unknown,
+  fallback: InfographicSpec
+): InfographicSpec {
+  if (!raw || typeof raw !== "object") return fallback;
+  const obj = raw as Record<string, unknown>;
+  const template =
+    obj.template === "airport_compare" ||
+    obj.template === "fare_comparison" ||
+    obj.template === "booking_checklist"
+      ? obj.template
+      : fallback.template;
+
+  return {
+    template,
+    eyebrow: String(obj.eyebrow || fallback.eyebrow).slice(0, 48),
+    title: String(obj.title || fallback.title).slice(0, 96),
+    subtitle: String(obj.subtitle || fallback.subtitle).slice(0, 110),
+    altText: String(obj.altText || fallback.altText).slice(0, 180),
+    verdictLabel: String(obj.verdictLabel || fallback.verdictLabel).slice(0, 96),
+    footerNote: String(obj.footerNote || fallback.footerNote || "FareTarget Smart Scan").slice(0, 96),
+    leftColumn:
+      obj.leftColumn && typeof obj.leftColumn === "object"
+        ? (obj.leftColumn as InfographicSpec["leftColumn"])
+        : fallback.leftColumn,
+    rightColumn:
+      obj.rightColumn && typeof obj.rightColumn === "object"
+        ? (obj.rightColumn as InfographicSpec["rightColumn"])
+        : fallback.rightColumn,
+    bars: Array.isArray(obj.bars) && obj.bars.length > 0
+      ? (obj.bars as InfographicSpec["bars"])
+      : fallback.bars,
+    steps: Array.isArray(obj.steps) && obj.steps.length > 0
+      ? (obj.steps as InfographicSpec["steps"])
+      : fallback.steps,
+  };
+}
+
+function buildFallbackInfographic(params: {
+  topic: string;
+  category: string;
+  benchmarks: FlightBenchmarkSummary;
+}): InfographicSpec {
+  const { benchmarks, category, topic } = params;
+  const offers = benchmarks.topOffers || [];
+
+  if (offers.length >= 2 && (category === "deals-tips" || offers.length >= 3)) {
+    const bars = offers.slice(0, 4).map((o, idx) => ({
+      label: `${o.origin} ➔ ${o.destIata}`,
+      sublabel: `${o.airline} (${o.stops})`,
+      priceThb: Number(o.priceThb || 5900),
+      highlight: idx === 0,
+    }));
+    const minP = Math.min(...bars.map((b) => b.priceThb));
+    const maxP = Math.max(...bars.map((b) => b.priceThb));
+    const diff = Math.max(0, maxP - minP);
+    return {
+      template: "fare_comparison",
+      eyebrow: "FARETARGET PRICE RADAR",
+      title: `เทียบราคาตั๋ว: ${benchmarks.origin} ➔ ${benchmarks.dest}`.slice(0, 68),
+      subtitle: `สำรวจราคาเริ่มต้นช่วง ${benchmarks.depDate} (±3 วัน)`,
+      altText: `อินโฟกราฟิกแท่งเปรียบเทียบราคาตั๋วเครื่องบิน ${benchmarks.origin} ไป ${benchmarks.dest} เริ่มต้น ${minP.toLocaleString("en-US")} บาท`,
+      verdictLabel:
+        diff > 0
+          ? `ตัวเลือกอันดับ 1 ประหยัดสูงสุด ${diff.toLocaleString("en-US")} บาท/ท่าน`
+          : `ราคาเริ่มต้นคุ้มที่สุด ${minP.toLocaleString("en-US")} บาท`,
+      footerNote:
+        benchmarks.provider === "travelpayouts"
+          ? "ข้อมูลอ้างอิงจาก Travelpayouts Cache + FareTarget"
+          : "ข้อมูลประมาณการจาก FareTarget Benchmark Mode",
+      bars,
+    };
+  }
+
+  if (category === "airport-compare" || offers.length >= 2) {
+    const first = offers[0];
+    const second = offers[1];
+    return {
+      template: "airport_compare",
+      eyebrow: "FARETARGET ROUTE COMPARISON",
+      title: topic.slice(0, 92),
+      subtitle: "เทียบจุดเด่น สนามบินต้นทาง-ปลายทาง และราคาประมาณการ",
+      altText: `อินโฟกราฟิกเปรียบเทียบทางเลือกการบินสำหรับ ${topic}`,
+      verdictLabel: first?.priceThb
+        ? `คุ้มค่าสุดตอนนี้: ${first.origin} ➔ ${first.destIata} ~${first.priceThb.toLocaleString("en-US")} บาท`
+        : "สแกน 2 แถวพร้อมกันบน FareTarget เพื่อดูส่วนต่างเรียลไทม์",
+      footerNote: "FareTarget Multi-Airport Scanner • ±3 Days Flex",
+      leftColumn: {
+        badge: "OPTION A • BEST VALUE",
+        title: first ? `${first.origin} ➔ ${first.destIata}` : "BKK / DMK ➔ ฮับหลัก",
+        subtitle: first ? `${first.city} • ${first.airline}` : "เน้นราคาประหยัดสุด",
+        priceTag: first?.priceThb ? `~${first.priceThb.toLocaleString("en-US")} ฿` : "ประหยัดงบ",
+        accentColor: "emerald",
+        points: [
+          first ? `ประเภทไฟล์ท: ${first.stops}` : "มีเที่ยวบิน Low-Cost ให้เลือกหลายรอบ",
+          first ? `เวลาเดินทาง: ${first.times}` : "เหมาะกับการขยับวันบิน ±3 วัน",
+          "เช็กค่ารถไฟเข้าเมืองรวมกับค่าตั๋วก่อนจอง",
+        ],
+      },
+      rightColumn: {
+        badge: "OPTION B • CONVENIENCE",
+        title: second ? `${second.origin} ➔ ${second.destIata}` : "สุวรรณภูมิ BKK Direct",
+        subtitle: second ? `${second.city} • ${second.airline}` : "เน้นความสะดวกสบาย & Full-Service",
+        priceTag: second?.priceThb ? `~${second.priceThb.toLocaleString("en-US")} ฿` : "เวลาสวย",
+        accentColor: "blue",
+        points: [
+          second ? `ประเภทไฟล์ท: ${second.stops}` : "มักรวมกระเป๋าโหลดและอาหารบนเครื่อง",
+          second ? `เวลาเดินทาง: ${second.times}` : "สนามบินเข้าเมืองไว ประหยัดเวลาวันแรก",
+          "แนะนำเทียบโปรไป-กลับรวม vs แยกขา",
+        ],
+      },
+    };
+  }
+
+  return {
+    template: "booking_checklist",
+    eyebrow: "FARETARGET SMART CHECKLIST",
+    title: topic.slice(0, 92),
+    subtitle: "สรุป 4 ขั้นตอนวางแผนจองตั๋วให้คุ้มค่าที่สุดสำหรับนักเดินทางไทย",
+    altText: `อินโฟกราฟิก 4 ขั้นตอนสรุปทริคการจองตั๋วเรื่อง ${topic}`,
+    verdictLabel: "เช็กครบ 4 ข้อ ก่อนกดปุ่มจองบน Aviasales หรือ Google Flights",
+    footerNote: "FareTarget Editorial Checklist",
+    steps: [
+      {
+        title: "เทียบสุวรรณภูมิ (BKK) คู่ดอนเมือง (DMK)",
+        detail: "เลือกหลายสนามบินพร้อมกัน เพื่อดูว่า Low-Cost หรือ Full-Service ถูกกว่า",
+      },
+      {
+        title: "เปิดสแกนวันใกล้เคียง ±3 วัน",
+        detail: "หลีกเลี่ยงวันศุกร์–อาทิตย์ ลดค่าตั๋วเฉลี่ยได้ 15–35%",
+      },
+      {
+        title: "คำนวณค่าน้ำหนักกระเป๋า 20 กก.",
+        detail: "บวกราคาจริงของ Low-Cost เทียบกับ Full-Service ก่อนตัดสินใจ",
+      },
+      {
+        title: "เช็กข้อมูลอ้างอิงจากสนามบินปลายทาง",
+        detail: "วางแผนเวลารถไฟเข้าเมืองและรอบไฟล์ทดึกให้ไม่ตกรถรอบสุดท้าย",
+      },
+    ],
+  };
+}
+
+function sourceKindLabel(kind: ReferenceExtract["sourceKind"]): string {
+  if (kind === "youtube_video") return "วิดีโอ YouTube";
+  if (kind === "tiktok_post") return "TikTok";
+  if (kind === "facebook_post") return "Facebook";
+  if (kind === "instagram_post") return "Instagram";
+  return "เว็บอ้างอิง";
+}
+
+function synthesizeLocalDraft(params: {
+  topic: string;
+  targetSlug?: string;
+  category: string;
+  origin: string;
+  dest: string;
+  extraInstructions?: string;
+  pastedSourceText?: string;
+  extracts: ReferenceExtract[];
+  benchmarks: FlightBenchmarkSummary;
+}): GeneratedDraftResult {
+  const {
+    topic,
+    targetSlug,
+    category,
+    origin,
+    dest,
+    extraInstructions,
+    pastedSourceText,
+    extracts,
+    benchmarks,
+  } = params;
+
+  const cleanSlug =
+    sanitizeSlug(targetSlug || "") ||
+    sanitizeSlug(`${origin}-${dest}-${Date.now().toString(36).slice(-4)}`) ||
+    `faretarget-guide-${Date.now().toString(36).slice(-4)}`;
+
+  const h1 = topic.trim();
+  const guide = benchmarks.routeGuide;
+  const offers = benchmarks.topOffers;
+  const destCode = dest || guide?.destCode || "METRO_TYO";
+
+  const fetchedRefs: BlogReferenceItem[] = extracts
+    .filter((e) => e.sourceKind !== "blocked")
+    .map((e) => ({
+      title: e.authorName ? `${e.title} (${e.authorName})` : e.title || e.domain,
+      url: e.url,
+    }));
+  if (fetchedRefs.length === 0) {
+    fetchedRefs.push({
+      title: "FareTarget Live Price Comparison Methodology",
+      url: "https://faretarget.com/about",
+    });
+  }
+
+  const lowestLine =
+    benchmarks.lowestPriceThb != null
+      ? `จากการสแกนเส้นทาง **${origin} ➔ ${destCode}** (รอบวันที่ ${benchmarks.depDate} ±3 วัน) พบราคาเริ่มต้นประมาณ **${benchmarks.lowestPriceThb.toLocaleString("en-US")} บาท/ท่าน**`
+      : `การวางแผนเปรียบเทียบหลายสนามบินพร้อมกันบนเส้นทาง **${origin} ➔ ${destCode}** ช่วยให้เห็นส่วนต่างราคาที่ชัดเจน`;
+
+  const offerRows =
+    offers.length > 0
+      ? offers
+          .slice(0, 4)
+          .map(
+            (o) =>
+              `| ${o.origin} ➔ ${o.destIata} (${o.city}) | ${o.airline} | ${o.stops} | ~${Number(o.priceThb || 0).toLocaleString("en-US")} บาท |`
+          )
+          .join("\n")
+      : `| ${origin} ➔ ${destCode} | หลายสายการบินเทียบกัน | บินตรง / ต่อเครื่อง | ${guide?.avgRoundTripThb ? `~${guide.avgRoundTripThb.toLocaleString("en-US")} บาท` : "เช็กราคาสด"} |`;
+
+  const refNotes = extracts
+    .filter((e) => e.fetched && e.excerpt)
+    .slice(0, 3)
+    .map(
+      (e) =>
+        `- **${sourceKindLabel(e.sourceKind)}** ([${e.title}](${e.url})): ${e.description || e.excerpt.slice(0, 220)}...`
+    )
+    .join("\n");
+
+  const firstYoutube = extracts.find((e) => e.sourceKind === "youtube_video" && e.youtubeVideoId);
+  const youtubeEmbed = firstYoutube?.youtubeVideoId
+    ? `\n[youtube id="${firstYoutube.youtubeVideoId}" title="${firstYoutube.title.replace(/"/g, "")}"]\n`
+    : "";
+
+  const pastedBlock =
+    pastedSourceText && pastedSourceText.trim()
+      ? `\n> **ข้อมูลสรุปเพิ่มเติมจากแหล่งอ้างอิง:** ${pastedSourceText.trim().slice(0, 500)}\n`
+      : "";
+
+  const guideTipsSection =
+    guide?.tipsTh && guide.tipsTh.length > 0
+      ? guide.tipsTh.map((t) => `- ${t}`).join("\n")
+      : "- เทียบราคาจากทั้งสุวรรณภูมิ (BKK) และดอนเมือง (DMK) พร้อมเปิดโหมดสแกน ±3 วัน\n- ตรวจสอบเงื่อนไขสัมภาระโหลด 20 กก. และเวลารถไฟเข้าเมืองปลายทาง";
+
+  const contentMarkdown = `${h1} เป็นหนึ่งในคำถามสำคัญของนักเดินทางไทยที่ต้องการทั้งราคาประหยัดและตารางบินคุ้มเวลา ${lowestLine}
+
+## 1. ภาพรวมเส้นทางและข้อมูลอ้างอิงล่าสุด
+
+${guide ? `- **ช่วงเดือนที่คุ้มค่าที่สุด:** ${guide.bestMonthsTh}\n- **ระยะเวลาบินโดยประมาณ:** ${guide.flightTimeStr}\n- **สายการบินหลักในเส้นทาง:** ${guide.airlines.join(", ")}` : `การเลือกช่วงเวลาเดินทางและสนามบินต้นทางที่ยืดหยุ่นช่วยให้คุณประหยัดงบค่าตั๋วได้มากโดยไม่ต้องลดคุณภาพทริป`}
+${refNotes ? `\n${refNotes}` : ""}
+${pastedBlock}
+${extraInstructions ? `\n> **หมายเหตุเนื้อหาเฉพาะเรื่อง:** ${extraInstructions.trim()}` : ""}
+${youtubeEmbed}
+## 2. ตารางเปรียบเทียบตัวเลือกเส้นทางและราคาอ้างอิง
+
+| เส้นทาง (ต้นทาง ➔ ปลายทาง) | สายการบิน | รูปแบบการบิน | ราคาประมาณการ |
+| --- | --- | --- | --- |
+${offerRows}
+
+[ad]
+
+## 3. เทคนิคสแกนราคาให้ถูกกว่าเดิมด้วย FareTarget
+
+${guideTipsSection}
+
+[scan origin="${origin}" dest="${destCode}" label="สแกนเทียบราคาสด ${origin} ➔ ${destCode} (±3 วัน)"]
+
+## 4. สรุปเช็กลิสต์ก่อนกดจองตั๋ว
+
+- เปรียบเทียบราคาสุดท้ายบน **Aviasales** และ **Google Flights** เพื่อตรวจดูน้ำหนักกระเป๋าและค่าธรรมเนียมบัตร
+- หากจองแบบ Low-Cost อย่าลืมเทียบราคารวมค่าโหลดกระเป๋า 20 กก. กับตั๋ว Full-Service ในวันเดียวกัน`;
+
+  const metaDescription = `${h1} สรุปเทียบราคาอ้างอิง ${origin} ไป ${destCode} เงื่อนไขสนามบิน น้ำหนักกระเป๋า และทริคสแกน ±3 วันจาก FareTarget`.slice(
+    0,
+    158
+  );
+
+  const infographic_spec = buildFallbackInfographic({
+    topic: h1,
+    category,
+    benchmarks,
+  });
+
+  const faqs: BlogFaqItem[] = [
+    {
+      question: `ควรจองตั๋วเส้นทาง ${origin} ไป ${destCode} ล่วงหน้ากี่วันดีที่สุด?`,
+      answer:
+        guide?.bestMonthsTh ||
+        "แนะนำเริ่มสแกนราคาและวางแผนล่วงหน้าประมาณ 2–4 เดือน พร้อมใช้โหมด ±3 วันเพื่อหลีกเลี่ยงวันศุกร์–อาทิตย์ที่ราคาดีดตัวสูง",
+    },
+    {
+      question: "เทียบราคาแล้วกดเช็กที่นั่งจริงต่อได้ที่ไหน?",
+      answer:
+        "สามารถกดปุ่มสแกนบน FareTarget แล้วคลิกต่อไปยัง Aviasales หรือ Google Flights เพื่อตรวจสอบราคาสดและเงื่อนไขสัมภาระก่อนชำระเงิน",
+    },
+  ];
+
+  const hasYoutube = extracts.some((e) => e.sourceKind === "youtube_video");
+  const extraNote = hasYoutube
+    ? " | ตรวจพบลิงก์ YouTube — เมื่อตั้งค่า GEMINI_API_KEY ระบบจะส่งวิดีโอให้ Gemini ฟังเสียงและสรุปข้อมูลจากคลิปให้อัตโนมัติ"
+    : "";
+
+  return {
+    slug: cleanSlug,
+    h1,
+    meta_title: `${h1.slice(0, 44)} | FareTarget`,
+    meta_description: metaDescription,
+    excerpt: metaDescription,
+    category,
+    tags: [destCode, "เทคนิคจองตั๋ว", "เปรียบเทียบราคา", "FareTarget"],
+    content_markdown: contentMarkdown,
+    faqs_json: faqs,
+    references_json: fetchedRefs,
+    cover_image_alt: infographic_spec.altText,
+    cover_image_prompt: `Clean modern editorial travel photography representing flight routes from Bangkok Thailand to ${destCode}, vibrant dusk horizon above clouds and stylized airport wing silhouette, deep navy indigo and warm sunset coral glow, minimalist magazine style, strictly no text, no letters, no words, no watermarks`,
+    infographic_spec,
+    cta_origin: origin,
+    cta_dest: destCode,
+    cta_label: `สแกนราคา ${origin} ➔ ${destCode} (±3 วัน)`,
+    aiProviderMode: "local_synthesizer",
+    modelUsed: "local-research-synthesizer",
+    mediaAnalyzedUrls: [],
+    admin_notes:
+      `[Local Synthesizer Mode] ร่างจากข้อมูล Reference URL + Travelpayouts Scan (ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน .env.local)${extraNote}`,
+  };
+}
+
+export async function generateBlogDraftPipeline(params: {
+  topic: string;
+  targetSlug?: string;
+  category: string;
+  origin: string;
+  dest: string;
+  extraInstructions?: string;
+  pastedSourceText?: string;
+  extracts: ReferenceExtract[];
+  benchmarks: FlightBenchmarkSummary;
+}): Promise<GeneratedDraftResult> {
+  const { apiKey, textModel } = getGeminiConfig();
+  const fallback = synthesizeLocalDraft(params);
+
+  if (!apiKey) {
+    return fallback;
+  }
+
+  const refContext = params.extracts
+    .map(
+      (e, idx) =>
+        `Reference #${idx + 1} [${sourceKindLabel(e.sourceKind)}]: ${e.title} (${e.url})\nAuthor: ${e.authorName || "-"}\nFetched: ${e.fetched}${e.error ? `\nNote: ${e.error}` : ""}\nSummary: ${e.description}\nHeadings: ${e.headings.join(" | ")}\nExtract: ${e.excerpt.slice(0, 1800)}`
+    )
+    .join("\n\n");
+
+  const youtubeExtracts = params.extracts
+    .filter((e) => e.sourceKind === "youtube_video" && Boolean(e.canonicalVideoUrl))
+    .slice(0, 3);
+
+  const youtubeParts = youtubeExtracts.map((yt) => ({
+    fileData: {
+      fileUri: yt.canonicalVideoUrl!,
+      mimeType: "video/*",
+    },
+  }));
+
+  const flightContext = JSON.stringify(
+    {
+      origin: params.benchmarks.origin,
+      dest: params.benchmarks.dest,
+      depDate: params.benchmarks.depDate,
+      retDate: params.benchmarks.retDate,
+      provider: params.benchmarks.provider,
+      lowestPriceThb: params.benchmarks.lowestPriceThb,
+      topOffers: params.benchmarks.topOffers,
+      routeGuide: params.benchmarks.routeGuide,
+    },
+    null,
+    2
+  );
+
+  const systemPrompt = `You are a Senior Thai Travel SEO Editor writing high-E-E-A-T, factually accurate travel & flight guides for FareTarget (faretarget.com).
+Strictly follow these rules:
+1. Ground facts strictly in the provided Reference Extracts, any attached YouTube video(s), pastedSourceText, and FareTarget Flight Benchmark data. Do not fabricate airport train prices or airline names not backed by the data or verified reality.
+2. Output strictly a JSON object matching the schema below — NO markdown wrapper, NO extra prose outside JSON.
+3. Keep Thai prose natural, concise, helpful for Thai travelers comparing BKK vs DMK, LCC vs Full-Service, and ±3 days smart scanning.
+4. Ensure clean SEO Markdown:
+   - Never repeat H1 inside content_markdown (use only ## H2 and ### H3).
+   - Include 3 to 4 "## " sections, 1 concise Markdown comparison table, bullet points, [ad] once in the middle, and exactly one [scan origin="..." dest="..." label="..."] CTA shortcode.
+   - If a public YouTube video is attached, summarize actionable tips/routes/schedules mentioned in the video accurately, and you may include [youtube id="VIDEO_ID" title="..."] if relevant.
+5. cover_image_prompt MUST be in English, describing clean travel/aviation visual art/photography with NO text, NO words, NO letters.
+6. infographic_spec MUST contain short crisp Thai labels formatted cleanly for a 1200x720 FareTarget SVG/PNG card (max 35 chars per bullet, max 3-4 bullets per column or 4 bars/steps).`;
+
+  const userPrompt = JSON.stringify({
+    task: "Research and draft 1 complete Thai SEO article + InfographicSpec for Admin Review Queue",
+    topic: params.topic,
+    preferredSlug: params.targetSlug || fallback.slug,
+    category: params.category,
+    origin: params.origin,
+    dest: params.dest || fallback.cta_dest,
+    extraInstructions: params.extraInstructions || "",
+    pastedSourceText: (params.pastedSourceText || "").slice(0, 4500),
+    references: refContext || "No external URL fetched",
+    flightBenchmarks: flightContext,
+    requiredJsonShape: {
+      slug: "english-kebab-case-slug",
+      h1: "Thai H1 headline (20-75 chars)",
+      meta_title: "SEO title <= 60 chars | FareTarget",
+      meta_description: "Compelling Thai meta description 125-155 chars",
+      excerpt: "2-sentence Thai summary",
+      tags: ["3 to 5 concise tags"],
+      content_markdown: "Full SEO Markdown with ## H2, table, [ad], [scan ...]",
+      cover_image_alt: "Descriptive Thai SEO alt text >= 25 chars",
+      cover_image_prompt: "English image generation prompt, strictly no text/letters",
+      cta_origin: params.origin,
+      cta_dest: params.dest || fallback.cta_dest,
+      cta_label: "Thai CTA button label",
+      faqs: [{ question: "...", answer: "..." }],
+      infographic_spec: {
+        template: "airport_compare | fare_comparison | booking_checklist",
+        eyebrow: "SHORT UPPERCASE TAG",
+        title: "Concise Thai infographic title",
+        subtitle: "1 short Thai subtitle",
+        altText: "Descriptive Thai alt text for the infographic PNG",
+        verdictLabel: "Bottom takeaway banner line",
+        footerNote: "FareTarget Smart Scan",
+        leftColumn: {
+          badge: "OPTION A",
+          title: "...",
+          subtitle: "...",
+          priceTag: "~X,XXX ฿",
+          accentColor: "emerald | blue | coral",
+          points: ["short point 1", "short point 2", "short point 3"],
+        },
+        rightColumn: {
+          badge: "OPTION B",
+          title: "...",
+          subtitle: "...",
+          priceTag: "~X,XXX ฿",
+          accentColor: "blue | emerald | coral",
+          points: ["short point 1", "short point 2", "short point 3"],
+        },
+        bars: [{ label: "BKK ➔ NRT", sublabel: "Airline", priceThb: 6500, highlight: true }],
+        steps: [{ title: "Step title", detail: "Short detail" }],
+      },
+    },
+  });
+
+  const invokeGeminiText = async (
+    parts: Array<Record<string, unknown>>,
+    timeoutMs: number
+  ) =>
+    fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts }],
+          generationConfig: {
+            temperature: 0.45,
+            responseMimeType: "application/json",
+          },
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      }
+    );
+
+  let mediaAnalyzedUrls = youtubeExtracts
+    .map((y) => y.canonicalVideoUrl || "")
+    .filter(Boolean);
+  let videoFallbackNote = "";
+
+  let resp = await invokeGeminiText(
+    [...youtubeParts, { text: userPrompt }],
+    youtubeParts.length > 0 ? 75_000 : 45_000
+  );
+
+  // If a private/restricted YouTube video rejected multimodal attachment, retry seamlessly with text extract
+  if (!resp.ok && youtubeParts.length > 0) {
+    mediaAnalyzedUrls = [];
+    videoFallbackNote =
+      " (หมายเหตุ: วิดีโอ YouTube ที่แนบอาจถูกตั้งค่าจำกัดสิทธิ์จึงสรุปจากคำอธิบายแทน)";
+    resp = await invokeGeminiText([{ text: userPrompt }], 45_000);
+  }
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`Gemini Text API error (${resp.status}): ${errText.slice(0, 220)}`);
+  }
+
+  const data = (await resp.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const rawJsonText =
+    data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  const parsed = extractJsonObject(rawJsonText);
+
+  // Enhance cover_image_prompt using Stock Photo inspiration from Pexels & Getty Images via Gemini Search Grounding
+  const rawCoverPrompt = String(parsed.cover_image_prompt || fallback.cover_image_prompt);
+  const stockInspired = await buildStockInspiredImagePrompt({
+    apiKey,
+    textModel,
+    topic: params.topic,
+    dest: params.dest || fallback.cta_dest,
+    basePrompt: rawCoverPrompt,
+  });
+
+  const faqsRaw = Array.isArray(parsed.faqs) ? parsed.faqs : fallback.faqs_json;
+  const faqsClean: BlogFaqItem[] = faqsRaw
+    .filter((f): f is Record<string, unknown> => Boolean(f && typeof f === "object"))
+    .map((f) => ({
+      question: String(f.question || "").trim(),
+      answer: String(f.answer || "").trim(),
+    }))
+    .filter((f) => f.question && f.answer)
+    .slice(0, 5);
+
+  const tagsClean = Array.isArray(parsed.tags)
+    ? parsed.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 6)
+    : fallback.tags;
+
+  const coverAlt =
+    String(parsed.cover_image_alt || "").trim() || fallback.cover_image_alt;
+
+  return {
+    slug: sanitizeSlug(String(parsed.slug || "")) || fallback.slug,
+    h1: String(parsed.h1 || fallback.h1).trim(),
+    meta_title: String(parsed.meta_title || fallback.meta_title).trim().slice(0, 80),
+    meta_description: String(parsed.meta_description || fallback.meta_description).trim().slice(0, 165),
+    excerpt: String(parsed.excerpt || fallback.excerpt).trim(),
+    category: params.category || fallback.category,
+    tags: tagsClean.length > 0 ? tagsClean : fallback.tags,
+    content_markdown: String(parsed.content_markdown || fallback.content_markdown).trim(),
+    faqs_json: faqsClean.length > 0 ? faqsClean : fallback.faqs_json,
+    references_json: fallback.references_json,
+    cover_image_alt: coverAlt,
+    cover_image_prompt: stockInspired.prompt,
+    infographic_spec: normalizeInfographicSpec(parsed.infographic_spec, fallback.infographic_spec),
+    cta_origin: String(parsed.cta_origin || fallback.cta_origin).trim(),
+    cta_dest: String(parsed.cta_dest || fallback.cta_dest).trim(),
+    cta_label: String(parsed.cta_label || fallback.cta_label).trim(),
+    aiProviderMode: "gemini",
+    modelUsed: textModel,
+    mediaAnalyzedUrls,
+    admin_notes: `สร้างดราฟต์โดย Google Gemini (${textModel}) + Reference URL (${params.extracts.filter((e) => e.fetched).length}/${params.extracts.length} แหล่ง${mediaAnalyzedUrls.length > 0 ? `, ดูคลิป YouTube ${mediaAnalyzedUrls.length} คลิป` : ""}) + ราคาอ้างอิง ${params.benchmarks.provider}${videoFallbackNote}${stockInspired.referenceUrls.length > 0 ? ` + Stock Photo Ref (${stockInspired.referenceUrls.join(", ")})` : ""} — กรุณาตรวจความถูกต้องก่อน Approve & Publish`,
+  };
+}
+
+/**
+ * Searches pexels.com and gettyimages.com via Gemini Google Search Grounding
+ * to extract real editorial photography composition, lighting, and framing,
+ * then writes a clean, watermark-free 16:9 Nano Banana image prompt.
+ */
+async function buildStockInspiredImagePrompt(params: {
+  apiKey: string;
+  textModel: string;
+  topic: string;
+  dest: string;
+  basePrompt: string;
+}): Promise<{ prompt: string; referenceUrls: string[] }> {
+  try {
+    const queryPrompt = `Search for high-quality travel or aviation photography on site:pexels.com OR site:gettyimages.com related to: "${params.topic}" (destination: "${params.dest || "travel"}").
+
+Using the visual composition, camera angle, natural lighting, colors, and atmosphere of the best stock photo results you find, write ONE detailed English image generation prompt for Gemini Image (Nano Banana) in a 16:9 wide landscape editorial travel photography style.
+
+Rules:
+- Take inspiration ONLY from the composition, lighting, lens style, and scenery — do NOT copy any watermarks, logos, or overlaid text.
+- End with: "Wide 16:9 editorial travel photography, crisp natural lighting, DSLR quality, strictly NO text, NO words, NO letters, NO logos, NO watermarks."
+- Return ONLY the final English prompt text (40-90 words), no markdown or extra commentary.`;
+
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.textModel)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": params.apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: queryPrompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: 0.35 },
+        }),
+        signal: AbortSignal.timeout(12_000),
+      }
+    );
+
+    if (!resp.ok) {
+      return { prompt: params.basePrompt, referenceUrls: [] };
+    }
+
+    const data = (await resp.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+        groundingMetadata?: {
+          groundingChunks?: Array<{ web?: { uri?: string } }>;
+        };
+      }>;
+    };
+
+    const cand = data.candidates?.[0];
+    const text = cand?.content?.parts?.map((p) => p.text || "").join(" ").trim() || "";
+    const referenceUrls = (cand?.groundingMetadata?.groundingChunks || [])
+      .map((c) => (c.web?.uri || "").trim())
+      .filter((u) => u.includes("pexels.com") || u.includes("gettyimages.com"))
+      .slice(0, 3);
+
+    if (text.length >= 30) {
+      return { prompt: text, referenceUrls };
+    }
+    return { prompt: params.basePrompt, referenceUrls };
+  } catch {
+    return { prompt: params.basePrompt, referenceUrls: [] };
+  }
+}
+
+const FLUX_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+
+function clampFluxDimension(value: number | undefined, fallback: number): number {
+  const n = typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  const clamped = Math.max(256, Math.min(2048, n));
+  return Math.round(clamped / 8) * 8;
+}
+
+function detectImageMimeFromBytes(bytes: Uint8Array): "image/png" | "image/jpeg" {
+  if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return "image/png";
+  }
+  return "image/jpeg";
+}
+
+export async function generateCoverImageWithGemini(params: {
+  prompt: string;
+  slugPrefix: string;
+  width?: number;
+  height?: number;
+}): Promise<GenerateCoverImageResult> {
+  const width = clampFluxDimension(params.width, 1024);
+  const height = clampFluxDimension(params.height, 576);
+  const steps = 4;
+
+  const aspectDesc =
+    width === height
+      ? "Square 1:1 editorial travel photography, crisp natural lighting, DSLR quality, clean centered composition"
+      : width > height
+        ? "Wide 16:9 editorial travel photography, crisp natural lighting, DSLR quality, clean composition"
+        : "Vertical editorial travel photography, crisp natural lighting, DSLR quality, clean composition";
+
+  const finalPrompt = `${params.prompt}. ${aspectDesc}, strictly NO text, NO words, NO letters, NO numbers, NO logos, NO watermark.`;
+
+  try {
+    let base64Image = "";
+
+    // Mode 1: Cloudflare Workers AI Binding (Production)
+    let aiBinding:
+      | { run: (model: string, input: Record<string, unknown>) => Promise<unknown> }
+      | undefined;
+    try {
+      const cfCtx = await getCloudflareContext({ async: true });
+      aiBinding = (cfCtx?.env as { AI?: typeof aiBinding } | undefined)?.AI;
+    } catch {
+      aiBinding = undefined;
+    }
+
+    if (aiBinding) {
+      const aiRes = (await aiBinding.run(FLUX_IMAGE_MODEL, {
+        prompt: finalPrompt,
+        steps,
+      })) as { image?: string };
+      base64Image = (aiRes?.image || "").trim();
+      if (!base64Image) {
+        return {
+          generated: false,
+          model: FLUX_IMAGE_MODEL,
+          error: "Cloudflare Workers AI binding returned empty image",
+        };
+      }
+    }
+
+    // Mode 2: Localhost REST API fallback
+    if (!base64Image) {
+      const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || "").trim();
+      const apiToken = (process.env.CLOUDFLARE_API_TOKEN || "").trim();
+      if (!accountId || !apiToken) {
+        return {
+          generated: false,
+          model: FLUX_IMAGE_MODEL,
+          error:
+            "ไม่พบ Cloudflare Workers AI binding (บน Localhost กรุณาตั้งค่า CLOUDFLARE_ACCOUNT_ID และ CLOUDFLARE_API_TOKEN ใน .env.local)",
+        };
+      }
+
+      const resp = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${FLUX_IMAGE_MODEL}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiToken}`,
+          },
+          body: JSON.stringify({
+            prompt: finalPrompt,
+            steps,
+          }),
+          signal: AbortSignal.timeout(45_000),
+        }
+      );
+
+      if (!resp.ok) {
+        const errTxt = await resp.text();
+        return {
+          generated: false,
+          model: FLUX_IMAGE_MODEL,
+          error: `Cloudflare Workers AI (${resp.status}): ${errTxt.slice(0, 180)}`,
+        };
+      }
+
+      const json = (await resp.json()) as {
+        success?: boolean;
+        result?: { image?: string };
+        errors?: Array<{ message?: string }>;
+      };
+      base64Image = (json.result?.image || "").trim();
+      if (!base64Image) {
+        const msg = json.errors?.[0]?.message || "Cloudflare Workers AI returned no image";
+        return {
+          generated: false,
+          model: FLUX_IMAGE_MODEL,
+          error: msg,
+        };
+      }
+    }
+
+    const cleanB64 = base64Image.replace(/^data:image\/[a-z+]+;base64,/i, "");
+    const bytes = Uint8Array.from(Buffer.from(cleanB64, "base64"));
+    const mimeType = detectImageMimeFromBytes(bytes);
+
+    const saved = await saveBlogImageBuffer({
+      bytes,
+      mimeType,
+      slugPrefix: `${params.slugPrefix}-ai-cover`,
+    });
+
+    return {
+      generated: true,
+      url: saved.url,
+      storage: saved.storage,
+      model: FLUX_IMAGE_MODEL,
+    };
+  } catch (err) {
+    return {
+      generated: false,
+      model: FLUX_IMAGE_MODEL,
+      error: err instanceof Error ? err.message : "Cloudflare Workers AI image request failed",
+    };
+  }
+}

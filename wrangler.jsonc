@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "targetair-web",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-25",
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "targetair-web"
+    }
+  ],
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://faretarget.com",
+    "NEXT_PUBLIC_ADSENSE_CLIENT_ID": "ca-pub-3069465509378207",
+    "SUPABASE_URL": "https://ubxhizsbzjfndnfszuix.supabase.co",
+    "TRAVELPAYOUTS_MARKER": "812067",
+    "TRAVELPAYOUTS_TRS": "607889",
+    "TRAVELPAYOUTS_SUBSCRIBED_PROGRAMS": "klook:4110:137"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "browser": {
+    "binding": "MYBROWSER"
+  },
+  "ai": {
+    "binding": "AI"
+  }
+}
