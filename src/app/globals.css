@@ -215,6 +215,7 @@ a {
   font-weight: 600;
   cursor: pointer;
   text-align: left;
+  text-decoration: none;
 }
 
 .ta-lang-opt:hover,
@@ -2908,7 +2909,7 @@ a {
   display: inline-block;
 }
 
-.ta-rg-lang-mobile-only {
+.ta-rg-lang-pill.ta-rg-lang-mobile-only {
   display: none;
 }
 
@@ -3243,7 +3244,7 @@ a {
     display: none;
   }
 
-  .ta-rg-lang-mobile-only {
+  .ta-rg-lang-pill.ta-rg-lang-mobile-only {
     display: inline-flex;
   }
 
