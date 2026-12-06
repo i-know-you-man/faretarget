@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AdSlot } from "@/components/AdSlot";
 import { TargetAirLogo } from "@/components/BrandIcons";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -170,9 +171,15 @@ export function SeoFlightGuideView({
               </span>
             </Link>
             <div className="ta-topnav-right ta-rg-nav-actions">
+              <LanguageSwitcher
+                lang={isEn ? "en" : "th"}
+                thHref={isEn ? switchHref : `/flights/${guide.slug}`}
+                enHref={isEn ? `/en/flights/${guide.slug}` : switchHref}
+                className="ta-rg-lang-desktop-only"
+              />
               <Link
                 href={switchHref}
-                className="ta-rg-lang-pill"
+                className="ta-rg-lang-pill ta-rg-lang-mobile-only"
                 aria-label={isEn ? "Switch to Thai" : "เปลี่ยนเป็นภาษาอังกฤษ"}
                 title={isEn ? "ภาษาไทย (TH)" : "English (EN)"}
               >

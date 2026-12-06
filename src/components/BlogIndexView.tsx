@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AdSlot } from "@/components/AdSlot";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
 import { FooterFacebookLink, TrackedLineOaLink, TrackedSeoLink } from "@/components/TrackedLinks";
@@ -45,14 +46,11 @@ export function BlogIndexView({
             </Link>
             <div className="ta-topnav-right">
               {showLangToggle && (
-                <Link
-                  href={getBlogIndexPath(otherLang)}
-                  className="ta-glass-select"
-                  title={copy.switchToOtherTooltip}
-                  style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
-                >
-                  {copy.switchLangLabel}
-                </Link>
+                <LanguageSwitcher
+                  lang={lang === "en" ? "en" : "th"}
+                  thHref={getBlogIndexPath("th")}
+                  enHref={getBlogIndexPath("en")}
+                />
               )}
               <TrackedSeoLink
                 sourceType="blog_index"

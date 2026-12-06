@@ -2904,6 +2904,14 @@ a {
 /* =====================================================================
    Route Guide Page Brand Alignment, 12-Month Chart & Related Strip
    ===================================================================== */
+.ta-rg-lang-desktop-only {
+  display: inline-block;
+}
+
+.ta-rg-lang-mobile-only {
+  display: none;
+}
+
 .ta-rg-lang-pill {
   display: inline-flex;
   align-items: center;
@@ -3229,6 +3237,14 @@ a {
     gap: 8px;
     flex-wrap: nowrap;
     flex-shrink: 0;
+  }
+
+  .ta-rg-lang-desktop-only {
+    display: none;
+  }
+
+  .ta-rg-lang-mobile-only {
+    display: inline-flex;
   }
 
   .ta-rg-lang-pill {

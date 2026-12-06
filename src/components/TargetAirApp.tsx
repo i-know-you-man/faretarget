@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
   trackAffiliateClick,
   trackEvent,
@@ -1035,68 +1036,16 @@ export function TargetAirApp({
                   ))}
                 </select>
 
-                <div className="ta-lang-wrap" ref={langRef}>
-                  <button
-                    type="button"
-                    className="ta-lang-btn"
-                    onClick={() => setLangMenuOpen((o) => !o)}
-                    aria-label="Language"
-                  >
-                    <img
-                      className="ta-flag-dot"
-                      src={
-                        lang === "th"
-                          ? "https://hatscripts.github.io/circle-flags/flags/th.svg"
-                          : "https://hatscripts.github.io/circle-flags/flags/gb.svg"
-                      }
-                      alt={lang === "th" ? "TH" : "EN"}
-                    />
-                    <span>{lang === "th" ? "TH" : "EN"}</span>
-                    <DropdownChevron size={13} />
-                  </button>
-                  {langMenuOpen && (
-                    <div className="ta-lang-menu">
-                      <button
-                        type="button"
-                        className={`ta-lang-opt${lang === "th" ? " active" : ""}`}
-                        onClick={() => {
-                          setLang("th");
-                          setLangMenuOpen(false);
-                          trackEvent("filter_or_sort_change", {
-                            control: "language",
-                            value: "th",
-                          });
-                        }}
-                      >
-                        <img
-                          className="ta-flag-dot"
-                          src="https://hatscripts.github.io/circle-flags/flags/th.svg"
-                          alt="TH"
-                        />
-                        <span>ไทย (TH)</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`ta-lang-opt${lang === "en" ? " active" : ""}`}
-                        onClick={() => {
-                          setLang("en");
-                          setLangMenuOpen(false);
-                          trackEvent("filter_or_sort_change", {
-                            control: "language",
-                            value: "en",
-                          });
-                        }}
-                      >
-                        <img
-                          className="ta-flag-dot"
-                          src="https://hatscripts.github.io/circle-flags/flags/gb.svg"
-                          alt="EN"
-                        />
-                        <span>English (EN)</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <LanguageSwitcher
+                  lang={lang}
+                  onSelectLang={(nextLang) => {
+                    setLang(nextLang);
+                    trackEvent("filter_or_sort_change", {
+                      control: "language",
+                      value: nextLang,
+                    });
+                  }}
+                />
               </div>
 
               <div className="ta-mobile-globe-wrap" ref={mobileGlobeRef}>

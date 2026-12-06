@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ArticleShareBar } from "@/components/ArticleShareBar";
 import { AdSlot } from "@/components/AdSlot";
 import { BlogArticleRenderer } from "@/components/BlogArticleRenderer";
@@ -117,14 +118,11 @@ export function BlogPostDetailView({
             </Link>
             <div className="ta-topnav-right">
               {alternatePost && (
-                <Link
-                  href={switchHref}
-                  className="ta-glass-select"
-                  title={copy.switchToOtherTooltip}
-                  style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
-                >
-                  {copy.switchLangLabel}
-                </Link>
+                <LanguageSwitcher
+                  lang={lang === "en" ? "en" : "th"}
+                  thHref={lang === "en" ? switchHref : postPath}
+                  enHref={lang === "en" ? postPath : switchHref}
+                />
               )}
               <Link
                 href={blogIndexHref}
