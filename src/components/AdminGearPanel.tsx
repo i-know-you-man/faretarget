@@ -10,6 +10,7 @@ import {
   type GearProduct,
   type GearRouteMode,
 } from "@/lib/gear-catalog";
+import { AdminIcon } from "@/components/AdminEditorialIcons";
 
 interface GearFormState {
   id?: string;
@@ -167,7 +168,7 @@ export function AdminGearPanel() {
       }
       setStatusMsg({
         type: "ok",
-        text: `✅ นำเข้าสินค้าเริ่มต้น ${json.inserted || 11} รายการลง Supabase สำเร็จ`,
+        text: `นำเข้าสินค้าเริ่มต้น ${json.inserted || 11} รายการลง Supabase สำเร็จ`,
       });
       await loadProducts();
     } finally {
@@ -194,7 +195,7 @@ export function AdminGearPanel() {
         const nextUrl = json.url;
         setImageHistory((prev) => [nextUrl, ...prev.filter((u) => u !== nextUrl)].slice(0, 4));
       }
-      setStatusMsg({ type: "ok", text: `🖼️ อัปโหลดรูปสำเร็จ: ${json.url}` });
+      setStatusMsg({ type: "ok", text: `อัปโหลดรูปสำเร็จ: ${json.url}` });
     } finally {
       setUploading(false);
     }
@@ -206,8 +207,8 @@ export function AdminGearPanel() {
     setImgFeedback({
       type: "loading",
       text: isRegenerate
-        ? "⏳ กำลังเจนรูปใหม่ (Regenerate) ด้วย Gemini Nano Banana... (รอประมาณ 10–20 วินาที)"
-        : "⏳ กำลังเจนรูปด้วย Gemini Nano Banana... (รอประมาณ 10–20 วินาที)",
+        ? "กำลังเจนรูปใหม่ (Regenerate) ด้วย Gemini Nano Banana... (รอประมาณ 10–20 วินาที)"
+        : "กำลังเจนรูปด้วย Gemini Nano Banana... (รอประมาณ 10–20 วินาที)",
     });
     const nextVariation = isRegenerate ? aiVariation + 1 : aiVariation;
     try {
@@ -243,7 +244,7 @@ export function AdminGearPanel() {
         const friendlyErr = errText.includes("429")
           ? `${errText} — (คีย์ Gemini ปัจจุบันอยู่บน Free Tier ซึ่งยังไม่เปิดโควตา API เจนรูป ต้องกด Set up Billing ใน Google AI Studio ก่อนครับ)`
           : errText;
-        setImgFeedback({ type: "err", text: `⚠️ ${friendlyErr}` });
+        setImgFeedback({ type: "err", text: friendlyErr });
         setStatusMsg({ type: "err", text: friendlyErr });
         return;
       }
@@ -253,12 +254,12 @@ export function AdminGearPanel() {
       setImageHistory((prev) => [newUrl, ...prev.filter((u) => u !== newUrl)].slice(0, 4));
       setAiVariation(nextVariation + 1);
       setLastPromptUsed(json.promptUsed || "");
-      const okText = `✨ เจนรูปใหม่ด้วย ${json.model || "Cloudflare Workers AI"} สำเร็จ — กด "💾 บันทึกรายการ Affiliate" เพื่อใช้รูปนี้บนหน้าเว็บจริง`;
+      const okText = `เจนรูปใหม่ด้วย ${json.model || "Cloudflare Workers AI"} สำเร็จ — กด "บันทึกรายการ Affiliate" เพื่อใช้รูปนี้บนหน้าเว็บจริง`;
       setImgFeedback({ type: "ok", text: okText });
       setStatusMsg({ type: "ok", text: okText });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : "เกิดข้อผิดพลาดระหว่างเจนรูป AI";
-      setImgFeedback({ type: "err", text: `⚠️ ${errMsg}` });
+      setImgFeedback({ type: "err", text: errMsg });
       setStatusMsg({ type: "err", text: errMsg });
     } finally {
       setGeneratingImg(false);
@@ -318,7 +319,7 @@ export function AdminGearPanel() {
         setStatusMsg({ type: "err", text: json.error || "บันทึกข้อมูลไม่สำเร็จ" });
         return;
       }
-      setStatusMsg({ type: "ok", text: `✅ บันทึก "${json.product.title_th}" เรียบร้อยแล้ว` });
+      setStatusMsg({ type: "ok", text: `บันทึก "${json.product.title_th}" เรียบร้อยแล้ว` });
       setForm(productToForm(json.product));
       await loadProducts();
     } finally {
@@ -344,7 +345,7 @@ export function AdminGearPanel() {
       method: "DELETE",
     });
     if (resp.ok) {
-      setStatusMsg({ type: "ok", text: `🗑️ ลบ "${p.title_th}" แล้ว` });
+      setStatusMsg({ type: "ok", text: `ลบ "${p.title_th}" แล้ว` });
       if (form.id === p.id) setForm(EMPTY_GEAR_FORM);
       await loadProducts();
     }
@@ -361,8 +362,8 @@ export function AdminGearPanel() {
       <div
         style={{
           background: "#FFFFFF",
-          border: "1px solid #E2E8F0",
-          borderRadius: 16,
+          border: "1px solid #E5E7EB",
+          borderRadius: 12,
           padding: "16px 20px",
           display: "flex",
           flexWrap: "wrap",
@@ -372,8 +373,9 @@ export function AdminGearPanel() {
         }}
       >
         <div>
-          <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", fontWeight: 800, color: "#0A192F" }}>
-            🎒 Travel Gear &amp; Packages Affiliate Manager
+          <h2 className="ta-ed-inline" style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "#0A192F" }}>
+            <AdminIcon name="backpack" size={18} />
+            <span>Travel Gear &amp; Packages Affiliate Manager</span>
           </h2>
           <p style={{ margin: 0, fontSize: "0.82rem", color: "#64748B" }}>
             สถานะฐานข้อมูล:{" "}
@@ -390,18 +392,10 @@ export function AdminGearPanel() {
             type="button"
             disabled={seeding || !tableReady}
             onClick={handleSeedDefaults}
-            style={{
-              background: tableReady ? "#0A192F" : "#CBD5E1",
-              color: tableReady ? "#36CE66" : "#475569",
-              border: "none",
-              borderRadius: 10,
-              padding: "8px 14px",
-              fontSize: "0.8rem",
-              fontWeight: 800,
-              cursor: tableReady ? "pointer" : "not-allowed",
-            }}
+            className="ta-ed-btn ta-ed-btn-navy"
           >
-            {seeding ? "กำลังนำเข้า..." : "⚡ นำเข้าสินค้าเริ่มต้น (11 รายการ) ลง Supabase"}
+            <AdminIcon name="zap" size={14} />
+            <span>{seeding ? "กำลังนำเข้า..." : "นำเข้าสินค้าเริ่มต้น (11 รายการ) ลง Supabase"}</span>
           </button>
           <button
             type="button"
@@ -413,27 +407,20 @@ export function AdminGearPanel() {
               setImageHistory([EMPTY_GEAR_FORM.image_url]);
               setStatusMsg(null);
             }}
-            style={{
-              background: "#36CE66",
-              color: "#062814",
-              border: "none",
-              borderRadius: 10,
-              padding: "8px 14px",
-              fontSize: "0.8rem",
-              fontWeight: 800,
-              cursor: "pointer",
-            }}
+            className="ta-ed-btn ta-ed-btn-primary"
           >
-            + เพิ่มสินค้า / แพ็กเกจใหม่
+            <AdminIcon name="plus" size={14} />
+            <span>เพิ่มสินค้า / แพ็กเกจใหม่</span>
           </button>
         </div>
       </div>
 
       {statusMsg && (
         <div
+          className="ta-ed-inline"
           style={{
             padding: "10px 14px",
-            borderRadius: 12,
+            borderRadius: 10,
             fontWeight: 700,
             fontSize: "0.84rem",
             background: statusMsg.type === "ok" ? "#ECFDF5" : "#FEF2F2",
@@ -441,7 +428,8 @@ export function AdminGearPanel() {
             color: statusMsg.type === "ok" ? "#065F46" : "#B91C1C",
           }}
         >
-          {statusMsg.text}
+          <AdminIcon name={statusMsg.type === "ok" ? "check_circle" : "alert_triangle"} size={16} />
+          <span>{statusMsg.text}</span>
         </div>
       )}
 
@@ -599,6 +587,7 @@ export function AdminGearPanel() {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
+                        className="ta-ed-inline"
                         style={{
                           border: "1px solid #CBD5E1",
                           background: "#FFFFFF",
@@ -610,7 +599,8 @@ export function AdminGearPanel() {
                           textDecoration: "none",
                         }}
                       >
-                        ทดสอบ ↗
+                        <span>ทดสอบ</span>
+                        <AdminIcon name="external_link" size={12} />
                       </a>
                       {p.id && !p.id.startsWith("local-") && (
                         <button
@@ -667,6 +657,7 @@ export function AdminGearPanel() {
 
           {form.merchant === "amazon" && (
             <div
+              className="ta-ed-inline"
               style={{
                 background: "#FFFBEB",
                 border: "1px solid #FDE68A",
@@ -677,7 +668,10 @@ export function AdminGearPanel() {
                 fontWeight: 600,
               }}
             >
-              ⚠️ <strong>Amazon Associates Compliance:</strong> ระบบจะล็อกโหมดลิงก์ตรง (<code>direct_beacon</code> ไม่ผ่าน <code>/go/</code>) และซ่อนราคาตายตัวอัตโนมัติตามกฎ Amazon
+              <AdminIcon name="alert_triangle" size={15} />
+              <span>
+                <strong>Amazon Associates Compliance:</strong> ระบบจะล็อกโหมดลิงก์ตรง (<code>direct_beacon</code> ไม่ผ่าน <code>/go/</code>) และซ่อนราคาตายตัวอัตโนมัติตามกฎ Amazon
+              </span>
             </div>
           )}
 
@@ -851,24 +845,19 @@ export function AdminGearPanel() {
                       type="button"
                       disabled={uploading}
                       onClick={() => fileRef.current?.click()}
-                      style={{
-                        border: "1px solid #0284C7",
-                        background: "#EFF6FF",
-                        color: "#0284C7",
-                        borderRadius: 8,
-                        padding: "8px 12px",
-                        fontSize: "0.78rem",
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-outline"
                     >
-                      {uploading ? "กำลังอัปโหลด..." : "📤 อัปโหลดเอง"}
+                      <AdminIcon name="upload" size={14} />
+                      <span>{uploading ? "กำลังอัปโหลด..." : "อัปโหลดเอง"}</span>
                     </button>
                   </div>
                 </label>
 
                 <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700 }}>
-                  <span>✨ เขียน Prompt สั้นๆ ให้ AI เจนรูป (ไม่บังคับ — ปล่อยว่าง = ระบบคิดให้จากชื่อและจังหวัด)</span>
+                  <span className="ta-ed-inline">
+                    <AdminIcon name="sparkles" size={13} />
+                    <span>เขียน Prompt สั้นๆ ให้ AI เจนรูป (ไม่บังคับ — ปล่อยว่าง = ระบบคิดให้จากชื่อและจังหวัด)</span>
+                  </span>
                   <input
                     type="text"
                     value={aiPrompt}
@@ -888,37 +877,19 @@ export function AdminGearPanel() {
                     type="button"
                     disabled={generatingImg}
                     onClick={() => void handleGenerateAiImage(false)}
-                    style={{
-                      background: generatingImg
-                        ? "#94A3B8"
-                        : "linear-gradient(135deg, #0A192F 0%, #0284C7 100%)",
-                      color: "#FFFFFF",
-                      border: "none",
-                      borderRadius: 8,
-                      padding: "8px 14px",
-                      fontSize: "0.78rem",
-                      fontWeight: 800,
-                      cursor: generatingImg ? "wait" : "pointer",
-                    }}
+                    className="ta-ed-btn ta-ed-btn-navy"
                   >
-                    {generatingImg ? "⏳ กำลังเจนรูปด้วย AI..." : "✨ เจนรูปด้วย AI (Flux.1)"}
+                    <AdminIcon name="sparkles" size={14} />
+                    <span>{generatingImg ? "กำลังเจนรูปด้วย AI..." : "เจนรูปด้วย AI (Flux.1)"}</span>
                   </button>
                   <button
                     type="button"
                     disabled={generatingImg}
                     onClick={() => void handleGenerateAiImage(true)}
-                    style={{
-                      background: "#FFFFFF",
-                      color: "#0A192F",
-                      border: "1px solid #94A3B8",
-                      borderRadius: 8,
-                      padding: "8px 12px",
-                      fontSize: "0.78rem",
-                      fontWeight: 800,
-                      cursor: generatingImg ? "wait" : "pointer",
-                    }}
+                    className="ta-ed-btn ta-ed-btn-outline"
                   >
-                    {generatingImg ? "⏳ กำลังเจนใหม่..." : "🔄 เจนใหม่ (Regenerate)"}
+                    <AdminIcon name="refresh" size={14} />
+                    <span>{generatingImg ? "กำลังเจนใหม่..." : "เจนใหม่ (Regenerate)"}</span>
                   </button>
                 </div>
               </div>
@@ -926,6 +897,7 @@ export function AdminGearPanel() {
 
             {imgFeedback && (
               <div
+                className="ta-ed-inline"
                 style={{
                   padding: "8px 12px",
                   borderRadius: 8,
@@ -952,7 +924,11 @@ export function AdminGearPanel() {
                         : "#B91C1C",
                 }}
               >
-                {imgFeedback.text}
+                <AdminIcon
+                  name={imgFeedback.type === "loading" ? "clock" : imgFeedback.type === "ok" ? "check_circle" : "alert_triangle"}
+                  size={15}
+                />
+                <span>{imgFeedback.text}</span>
               </div>
             )}
 
@@ -992,8 +968,9 @@ export function AdminGearPanel() {
                           alt={`Option ${idx + 1}`}
                           style={{ width: 88, height: 55, objectFit: "cover", borderRadius: 6 }}
                         />
-                        <span style={{ fontSize: "0.66rem", fontWeight: 700, color: active ? "#0284C7" : "#64748B" }}>
-                          {active ? "✓ เลือกใช้อยู่" : `แบบที่ ${idx + 1}`}
+                        <span className="ta-ed-inline" style={{ fontSize: "0.66rem", fontWeight: 700, color: active ? "#0284C7" : "#64748B" }}>
+                          {active && <AdminIcon name="check" size={11} />}
+                          <span>{active ? "เลือกใช้อยู่" : `แบบที่ ${idx + 1}`}</span>
                         </span>
                       </button>
                     );
@@ -1115,18 +1092,11 @@ export function AdminGearPanel() {
             <button
               type="submit"
               disabled={saving}
-              style={{
-                background: "#0A192F",
-                color: "#36CE66",
-                border: "none",
-                borderRadius: 10,
-                padding: "10px 20px",
-                fontSize: "0.86rem",
-                fontWeight: 800,
-                cursor: "pointer",
-              }}
+              className="ta-ed-btn ta-ed-btn-primary"
+              style={{ height: 40, padding: "0 20px", fontSize: "0.86rem" }}
             >
-              {saving ? "กำลังบันทึก..." : "💾 บันทึกรายการ Affiliate"}
+              <AdminIcon name="save" size={15} />
+              <span>{saving ? "กำลังบันทึก..." : "บันทึกรายการ Affiliate"}</span>
             </button>
           </div>
         </form>

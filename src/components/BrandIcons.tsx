@@ -1,6 +1,14 @@
 import React from "react";
 
-export function TargetAirLogo({ size = 34 }: { size?: number }) {
+export function TargetAirLogo({
+  size = 34,
+  surface = "dark",
+}: {
+  size?: number;
+  surface?: "dark" | "light";
+}) {
+  const isLight = surface === "light";
+  const gradId = isLight ? "taLogoRingGradLight" : "taLogoRingGrad";
   return (
     <svg
       width={size}
@@ -9,20 +17,20 @@ export function TargetAirLogo({ size = 34 }: { size?: number }) {
       fill="none"
       aria-hidden="true"
       style={{
-        filter: "drop-shadow(0 2px 8px rgba(10, 25, 47, 0.25))",
+        filter: isLight ? "none" : "drop-shadow(0 2px 8px rgba(10, 25, 47, 0.25))",
         flexShrink: 0,
       }}
     >
       <defs>
         <linearGradient
-          id="taLogoRingGrad"
+          id={gradId}
           x1="4"
           y1="4"
           x2="36"
           y2="36"
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#FFFFFF" stopOpacity="0.96" />
+          <stop stopColor={isLight ? "#0A192F" : "#FFFFFF"} stopOpacity="0.96" />
           <stop offset="1" stopColor="#36CE66" stopOpacity="0.96" />
         </linearGradient>
       </defs>
@@ -30,8 +38,8 @@ export function TargetAirLogo({ size = 34 }: { size?: number }) {
         cx="20"
         cy="20"
         r="17"
-        fill="rgba(255,255,255,0.14)"
-        stroke="url(#taLogoRingGrad)"
+        fill={isLight ? "rgba(10,25,47,0.06)" : "rgba(255,255,255,0.14)"}
+        stroke={`url(#${gradId})`}
         strokeWidth="1.8"
       />
       <path
@@ -44,7 +52,7 @@ export function TargetAirLogo({ size = 34 }: { size?: number }) {
       <g transform="translate(2 -2) rotate(45 20 20)">
         <path
           d="M20 9.5C21.2 9.5 21.8 11 21.8 13V17.4L29 21.8C29.4 22.1 29.5 22.8 29.1 23.2C28.8 23.5 28.4 23.5 28 23.4L21.8 21.3V26L24.4 27.8V29.3L20 28.2L15.6 29.3V27.8L18.2 26V21.3L12 23.4C11.6 23.5 11.2 23.5 10.9 23.2C10.5 22.8 10.6 22.1 11 21.8L18.2 17.4V13C18.2 11 18.8 9.5 20 9.5Z"
-          fill="#FFFFFF"
+          fill={isLight ? "#0A192F" : "#FFFFFF"}
         />
       </g>
     </svg>

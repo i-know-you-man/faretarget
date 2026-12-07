@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MediaLibraryItem } from "@/lib/media-storage";
+import { AdminIcon } from "@/components/AdminEditorialIcons";
 
 interface AdminMediaPanelProps {
   hasActivePost: boolean;
@@ -66,7 +67,7 @@ export function AdminMediaPanel({
         setToast({ type: "err", text: json.error || "อัปโหลดไม่สำเร็จ" });
         return;
       }
-      setToast({ type: "ok", text: "✅ อัปโหลดรูปใหม่เข้าคลังเรียบร้อยแล้ว!" });
+      setToast({ type: "ok", text: "อัปโหลดรูปใหม่เข้าคลังเรียบร้อยแล้ว" });
       await loadMedia();
     } catch (err) {
       setToast({ type: "err", text: err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ" });
@@ -83,7 +84,7 @@ export function AdminMediaPanel({
       });
       if (resp.ok) {
         setItems((prev) => prev.filter((x) => x.name !== name));
-        setToast({ type: "ok", text: `🗑️ ลบรูป "${name}" แล้ว` });
+        setToast({ type: "ok", text: `ลบรูป "${name}" แล้ว` });
       }
     } catch {
       setToast({ type: "err", text: "ลบรูปไม่สำเร็จ" });
@@ -103,8 +104,9 @@ export function AdminMediaPanel({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "#37352F" }}>
-            🖼️ คลังรูปภาพทั้งหมด ({items.length})
+          <h2 className="ta-ed-inline" style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#0A192F" }}>
+            <AdminIcon name="image" size={18} />
+            <span>คลังรูปภาพทั้งหมด ({items.length})</span>
           </h2>
           <p style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "#64748B" }}>
             รวมรูปทั้งหมดที่เคยอัปโหลดและเจนจาก AI ใน Supabase Storage (<code>blog-media/blog/</code>)
@@ -112,19 +114,19 @@ export function AdminMediaPanel({
         </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="🔍 ค้นหาชื่อไฟล์..."
-            style={{
-              padding: "7px 12px",
-              borderRadius: 8,
-              border: "1px solid #CBD5E1",
-              fontSize: "0.82rem",
-              minWidth: 180,
-            }}
-          />
+          <div className="ta-ed-search-wrap" style={{ minWidth: 200 }}>
+            <span className="ta-ed-search-icon">
+              <AdminIcon name="search" size={14} />
+            </span>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาชื่อไฟล์..."
+              className="ta-ed-search-input"
+              style={{ background: "#FFFFFF", borderColor: "#CBD5E1" }}
+            />
+          </div>
           <input
             ref={fileRef}
             type="file"
@@ -140,40 +142,25 @@ export function AdminMediaPanel({
             type="button"
             disabled={uploading}
             onClick={() => fileRef.current?.click()}
-            style={{
-              background: "#37352F",
-              color: "#FFFFFF",
-              border: "none",
-              borderRadius: 8,
-              padding: "8px 14px",
-              fontSize: "0.8rem",
-              fontWeight: 700,
-              cursor: uploading ? "wait" : "pointer",
-            }}
+            className="ta-ed-btn ta-ed-btn-primary"
           >
-            {uploading ? "⏳ กำลังอัปโหลด..." : "📤 อัปโหลดรูปใหม่"}
+            <AdminIcon name="upload" size={15} />
+            <span>{uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูปใหม่"}</span>
           </button>
           <button
             type="button"
             onClick={() => void loadMedia()}
-            style={{
-              background: "#F7F6F3",
-              color: "#37352F",
-              border: "1px solid #E9E9E7",
-              borderRadius: 8,
-              padding: "8px 12px",
-              fontSize: "0.8rem",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
+            className="ta-ed-btn ta-ed-btn-outline"
           >
-            ↻ รีเฟรช
+            <AdminIcon name="refresh" size={14} />
+            <span>รีเฟรช</span>
           </button>
         </div>
       </div>
 
       {toast && (
         <div
+          className="ta-ed-inline"
           style={{
             padding: "10px 14px",
             borderRadius: 10,
@@ -184,16 +171,17 @@ export function AdminMediaPanel({
             color: toast.type === "ok" ? "#065F46" : "#B91C1C",
           }}
         >
-          {toast.text}
+          <AdminIcon name={toast.type === "ok" ? "check_circle" : "alert_triangle"} size={16} />
+          <span>{toast.text}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="ta-notion-doc" style={{ textAlign: "center", padding: 36, color: "#64748B" }}>
-          ⏳ กำลังโหลดคลังรูปภาพจาก Supabase...
+        <div className="ta-notion-doc" style={{ textAlign: "center", padding: 36, color: "#64748B", borderColor: "#E5E7EB" }}>
+          กำลังโหลดคลังรูปภาพจาก Supabase...
         </div>
       ) : filtered.length === 0 ? (
-        <div className="ta-notion-doc" style={{ textAlign: "center", padding: 36, color: "#64748B" }}>
+        <div className="ta-notion-doc" style={{ textAlign: "center", padding: 36, color: "#64748B", borderColor: "#E5E7EB" }}>
           ไม่พบรูปภาพที่ตรงกับคำค้นหา
         </div>
       ) : (
@@ -209,7 +197,7 @@ export function AdminMediaPanel({
               key={item.name}
               style={{
                 background: "#FFFFFF",
-                border: "1px solid #E9E9E7",
+                border: "1px solid #E5E7EB",
                 borderRadius: 12,
                 overflow: "hidden",
                 display: "flex",
@@ -249,47 +237,57 @@ export function AdminMediaPanel({
                     type="button"
                     onClick={() => {
                       void navigator.clipboard.writeText(item.url);
-                      setToast({ type: "ok", text: `📋 คัดลอก URL "${item.name}" แล้ว` });
+                      setToast({ type: "ok", text: `คัดลอก URL "${item.name}" แล้ว` });
                     }}
+                    className="ta-ed-inline"
                     style={{
                       flex: "1 1 70px",
-                      background: "#F7F6F3",
-                      border: "1px solid #E9E9E7",
+                      justifyContent: "center",
+                      background: "#F8FAFC",
+                      border: "1px solid #E5E7EB",
                       borderRadius: 6,
                       padding: "5px 7px",
                       fontSize: "0.7rem",
                       fontWeight: 700,
+                      color: "#0A192F",
                       cursor: "pointer",
                     }}
                   >
-                    📋 URL
+                    <AdminIcon name="copy" size={13} />
+                    <span>URL</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       void navigator.clipboard.writeText(`![${item.name}](${item.url})`);
-                      setToast({ type: "ok", text: `📋 คัดลอก Markdown ของ "${item.name}" แล้ว` });
+                      setToast({ type: "ok", text: `คัดลอก Markdown ของ "${item.name}" แล้ว` });
                     }}
+                    className="ta-ed-inline"
                     style={{
                       flex: "1 1 80px",
-                      background: "#F7F6F3",
-                      border: "1px solid #E9E9E7",
+                      justifyContent: "center",
+                      background: "#F8FAFC",
+                      border: "1px solid #E5E7EB",
                       borderRadius: 6,
                       padding: "5px 7px",
                       fontSize: "0.7rem",
                       fontWeight: 700,
+                      color: "#0A192F",
                       cursor: "pointer",
                     }}
                   >
-                    📝 Markdown
+                    <AdminIcon name="file_text" size={13} />
+                    <span>Markdown</span>
                   </button>
                   {hasActivePost && (
                     <>
                       <button
                         type="button"
                         onClick={() => onUseAsCover(item.url)}
+                        className="ta-ed-inline"
                         style={{
                           flex: "1 1 100%",
+                          justifyContent: "center",
                           background: "#EFF6FF",
                           color: "#1D4ED8",
                           border: "1px solid #BFDBFE",
@@ -300,13 +298,16 @@ export function AdminMediaPanel({
                           cursor: "pointer",
                         }}
                       >
-                        🖼️ ใช้เป็นรูปปกบทความที่เปิดอยู่
+                        <AdminIcon name="image" size={13} />
+                        <span>ใช้เป็นรูปปกบทความที่เปิดอยู่</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onInsertIntoMarkdown(item.url, "ภาพประกอบบทความ FareTarget")}
+                        className="ta-ed-inline"
                         style={{
                           flex: "1 1 100%",
+                          justifyContent: "center",
                           background: "#ECFDF5",
                           color: "#065F46",
                           border: "1px solid #A7F3D0",
@@ -317,14 +318,18 @@ export function AdminMediaPanel({
                           cursor: "pointer",
                         }}
                       >
-                        ➕ แทรกลงท้ายเนื้อหาบทความ
+                        <AdminIcon name="plus" size={13} />
+                        <span>แทรกลงท้ายเนื้อหาบทความ</span>
                       </button>
                     </>
                   )}
                   <button
                     type="button"
                     onClick={() => void handleDelete(item.name)}
+                    aria-label={`ลบรูป ${item.name}`}
+                    className="ta-ed-inline"
                     style={{
+                      justifyContent: "center",
                       background: "#FEF2F2",
                       color: "#DC2626",
                       border: "1px solid #FECACA",
@@ -335,7 +340,7 @@ export function AdminMediaPanel({
                       cursor: "pointer",
                     }}
                   >
-                    🗑️
+                    <AdminIcon name="trash" size={13} />
                   </button>
                 </div>
               </div>

@@ -20,6 +20,29 @@
 - **Hero Flight Search Card:** `src/components/TargetAirApp.tsx` + `src/components/SmartAirportPicker.tsx` + `src/components/SubAirportPopover.tsx` + `src/app/globals.css` — ใช้ 2-Card Elevated Layout (`.ta-control-card` แถวเดียวบน Desktop / 3 แถวสูง `40px` เท่ากันบน Mobile + `.ta-form-card` พับได้ด้วยปุ่ม `⌃`), Toggle `เที่ยวเดียว/ไป-กลับ` บน Mobile ใช้ `inline-flex; width: fit-content; flex-shrink: 0` + `padding: 6px 16px` รองรับฟอนต์ไทยบน Android ไม่ล้นกรอบ, Split Button สำหรับเลือกสนามบินย่อย (`variant="split"` พื้นเขียวมินต์ `#ecfdf5`), Fixed CSS Grid, ช่อง Route/Date บน Mobile สูง `68px` เท่ากัน, Full-Screen Mobile Modals (`100dvh`, Header `56px`, Pill Search `44px`), และ Desktop City/Sub-Airport Popups ใช้ Pill Search `44px` + SVG Icons ทั้งหมด (Instant-update ไม่มีปุ่ม Confirm บน Desktop)
 - **Route Guide Pages:** `src/components/SeoFlightGuideView.tsx` + `src/components/SiteFooter.tsx` + `src/app/globals.css` — ใช้ CTA `--ot-emerald` ตัวอักษร `--ot-navy` (ไม่มี raw emoji / neon glow), Top Navbar บน Mobile (`< 640px`) แสดงปุ่ม Globe SVG อย่างเดียว (`36px`) ข้างปุ่ม `Scan` / `สแกน`, แปลงเวลาบินภาษาอังกฤษ (`formatFlightTime` เช่น `12h 15m`), วันที่ภาษาไทย/อังกฤษ (`formatThaiShortDateCe`), กราฟแท่งราคาเฉลี่ย 12 เดือน, แถบเส้นทางที่เกี่ยวข้อง, และ `<SiteFooter />` เดียวกับหน้าแรก
 - **Travel Packages & Add-ons:** `TravelGearSection.tsx` (เน้นความสะอาดตา ลด sub-label / tag ที่รกสายตา, ไอคอนหัวข้อ `.ta-gear-brand-box` ใช้พื้นเขียวมินต์อ่อน `#ecfdf5` ขอบ `#a7f3d0` กับ SVG สี `--ot-navy`)
+- **Admin Blog Editorial Workspace (`/admin/blog`):** `src/components/AdminBlogStudio.tsx` + `src/components/AdminEditorialIcons.tsx` + `src/components/BrandIcons.tsx` (`surface="light"`) + `src/app/globals.css` (`.ta-ed-*`) — ปรับโฉมเป็น WordPress Gutenberg + Notion workspace ใช้โลโก้ FareTarget เดียวกับหน้าแรกและไอคอน SVG ล้วน (`AdminIcon`, ไม่มี raw emoji), Desktop 3 คอลัมน์ (`250px` Collapsible Left Rail + Focus Mode, Notion-style Center Canvas + sticky Block Insert Toolbar + โหมด `Split` ซ่อนทั้ง Left Rail และ Right Inspector อัตโนมัติแล้วคืนค่าเดิมเมื่อออกจาก Split, `320px` Right Inspector 4 Accordions), และ Mobile Single-Column Canvas + Slide-Over Drawers + Sticky Bottom Action Bar (`>= 56px`)
+
+## Mandatory Global Rule — Zero Raw Emojis Everywhere
+- **ห้ามใช้ raw / random emojis ในทุกหน้าและทุก UI element ของ FareTarget** ทั้งหน้า Public Pages และ `/admin/*` Workspaces (ครอบคลุม ปุ่ม, แท็บ, หัวข้อ, badge, checklist, alert, modal, และ tooltip)
+- ให้ใช้ไอคอน SVG เส้นสีเดียวที่สม่ำเสมอ (เช่น Lucide / `AdminIcon` ขนาด `16px–18px`) และกำหนดสีตาม `--ot-*` Design Tokens เสมอ
+
+## Admin Workspace UI Guidelines (Standardized Rules for All Admin Tabs)
+ใช้มาตรฐานนี้เป็นแนวทางบังคับสำหรับ Admin Tabs ทั้งหมด (`บทความ`, `AI วิจัยบทความ`, `Facebook & ตารางโพสต์`, `Travel Gear`, `คลังรูปภาพ`):
+- **Brand Identity:** ใช้ `<TargetAirLogo surface="light" />` จาก `src/components/BrandIcons.tsx` ที่มุมซ้ายบนของ Top Sticky Bar (`FARE` สี `--ot-navy`, `TARGET` สี `--ot-emerald` บนพื้นสว่าง via `.ta-ed-brand`)
+- **Zero Raw Emojis:** ยึดตาม Mandatory Global Rule — ห้ามใช้ raw emoji ในทุก UI element ของแอดมิน (Header, Sub-tabs, Toast, Alert, Placeholder, Button, List Item) ใช้ไอคอน SVG เส้นสีเดียว `16px–18px` (`AdminIcon` ใน `src/components/AdminEditorialIcons.tsx`) เสมอ
+- **Surface Palette & Hairlines:** พื้นหลังหลัก `#f4f6f8`, พื้นผิวการ์ด/Toolbar `#ffffff`, เส้นคั่นบาง `#e5e7eb` (และ `--ot-hairline`), ปุ่ม Primary CTA ใช้ `--ot-emerald` (`#36ce66`) ตัวอักษร `--ot-navy` (`#0a192f`) แบบตัวหนา
+- **Desktop Workspace Pattern (`>= 1024px`):**
+  - Top Sticky Bar (`position: sticky; top: 0; z-index: 30`) รวม Brand + Workspace Tabs + Primary Actions
+  - Collapsible Left Sidebar (`~250px`) พร้อมปุ่มพับเก็บเข้า Focus Mode
+  - Center Canvas + Sticky Action/Block Toolbar; เมื่อเปิดโหมด `Split` ให้ซ่อน **ทั้ง Left Rail และ Right Inspector** อัตโนมัติ (`.is-focus.is-no-inspector`) เพื่อให้ Editor + Preview กว้างเต็ม Viewport 50/50 และคืนค่าเปิด/พับเดิมของทั้งสองแถบเมื่อสลับกลับ (พร้อมปุ่ม Toggle เพื่อเปิด/ปิดเองได้ตลอดเวลา)
+  - WordPress-style Right Inspector (`~320px`) แบ่งกลุ่มเป็น 4 Accordions (หมวดสำคัญ `เผยแพร่ & ตั้งเวลา` + `SEO & ภาษา` เปิดเริ่มต้น, หมวดรอง `Conversion & E-E-A-T` + `บันทึกทีม` พับเริ่มต้น)
+- **Facebook & Workspace Sub-Tabs Standard:**
+  - ใช้ Header การ์ดพื้นขาว `#ffffff` (`.ta-ed-subtabs-card`) แทนกล่องสีทึบเข้ม พร้อมแท็บย่อยแบบเส้นขีดล่าง (**Underline Segmented Tabs**: `.ta-ed-subtabs-bar` / `.ta-ed-subtab`)
+  - จัดวาง Input และ Preview ในโครง 2 คอลัมน์การ์ด `#ffffff` ขอบ `#e5e7eb` ที่สม่ำเสมอกันทุกแท็บ (`AI วิจัย`, `Facebook`, `Travel Gear`, `คลังรูปภาพ`)
+  - กล่อง `"สรุปโจทย์ที่ระบบเข้าใจก่อนสแกน"` ใช้โทนเทามินต์สะอาด `.ta-ed-summary-panel` และกล่องคำแนะนำเสริมเช่น `"วิธีหาโพสต์..."` ต้องพับเก็บใน Accordion ที่ปิดเริ่มต้น (`.ta-ed-collapse-box`) เพื่อลดความยาวหน้าจอ
+- **Mobile Workspace Pattern (`< 1024px`):**
+  - Single-Column Canvas เต็มความกว้าง พร้อมปุ่มเปิด **Slide-Over Drawers** (`คิวบทความ`, `ตั้งค่า & SEO` พร้อมจุดสีส้ม `.ta-ed-amber-dot` เมื่อยังไม่ครบเกณฑ์)
+  - แถบคำสั่งบนมือถือเลื่อนแนวนอนได้ (`overflow-x: auto`) และมี **Sticky Bottom Action Bar** ความสูง `>= 56px` รองรับ `env(safe-area-inset-bottom)`
 
 ## UI Notes / Recent Decisions
 - ยึดตาม Mockup/Screenshot ที่มีเครื่องหมายกำกับเป็นหลัก ห้ามปรับสไตล์ส่วนอื่นนอกเหนือจากที่สั่ง

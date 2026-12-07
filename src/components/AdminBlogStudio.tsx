@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { upgradePostInfographicToPng } from "@/components/AdminAutomationPanel";
+import { AdminIcon } from "@/components/AdminEditorialIcons";
 import { BlogArticleRenderer } from "@/components/BlogArticleRenderer";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
 import { extractYouTubeId } from "@/lib/blog-markdown";
@@ -246,6 +247,17 @@ export function AdminBlogStudio() {
   const [form, setForm] = useState<EditorFormState>(EMPTY_FORM);
   const [viewMode, setViewMode] = useState<"split" | "edit" | "preview">("edit");
   const [mobileQueueOpen, setMobileQueueOpen] = useState(false);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const [queueCollapsed, setQueueCollapsed] = useState(false);
+  const [inspectorHidden, setInspectorHidden] = useState(false);
+  const prevPanelsBeforeSplitRef = useRef<{ queueCollapsed: boolean; inspectorHidden: boolean } | null>(null);
+  const [queueSearch, setQueueSearch] = useState("");
+  const [inspectorOpen, setInspectorOpen] = useState({
+    publish: true,
+    seo: true,
+    conversion: false,
+    notes: false,
+  });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [convertingPng, setConvertingPng] = useState(false);
@@ -269,6 +281,11 @@ export function AdminBlogStudio() {
 
   const markdownRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const h1InputRef = useRef<HTMLInputElement | null>(null);
+  const slugInputRef = useRef<HTMLInputElement | null>(null);
+  const metaDescRef = useRef<HTMLTextAreaElement | null>(null);
+  const coverAltRef = useRef<HTMLInputElement | null>(null);
+  const tagsInputRef = useRef<HTMLInputElement | null>(null);
   const deepLinkedRef = useRef(false);
 
   const seoAudit = useMemo(() => computeClientSeoAudit(form), [form]);
@@ -304,7 +321,7 @@ export function AdminBlogStudio() {
       setFactCheckReport(json.report);
       setBannerMsg({
         type: json.report.overallVerdict === "fail" ? "err" : "ok",
-        text: `🛡️ AI Fact-Check เสร็จสิ้น: คะแนนความน่าเชื่อถือ ${json.report.trustScore}/100 (${json.report.summaryTh})`,
+        text: `AI Fact-Check เสร็จสิ้น: คะแนนความน่าเชื่อถือ ${json.report.trustScore}/100 (${json.report.summaryTh})`,
       });
     } catch (err) {
       setBannerMsg({
@@ -358,7 +375,7 @@ export function AdminBlogStudio() {
       }));
       setBannerMsg({
         type: "ok",
-        text: "🤖 AI ปรับแก้บทความลงในช่อง Editor แล้ว! ตรวจความเรียบร้อยด้านล่างแล้วกดบันทึก/Publish ได้เลยครับ",
+        text: "AI ปรับแก้บทความลงในช่อง Editor แล้ว ตรวจความเรียบร้อยแล้วกดบันทึก/Publish ได้เลย",
       });
     } catch (err) {
       setBannerMsg({ type: "err", text: err instanceof Error ? err.message : "AI รีไรท์ไม่สำเร็จ" });
@@ -396,7 +413,7 @@ export function AdminBlogStudio() {
       });
       setBannerMsg({
         type: "ok",
-        text: "✨ สร้าง Prompt รูป 16:9 สำหรับ Gemini Nano Banana เรียบร้อยแล้ว! กด Copy ไปวางได้เลย",
+        text: "สร้าง Prompt รูป 16:9 สำหรับ Gemini เรียบร้อยแล้ว กดคัดลอกไปวางได้เลย",
       });
     } catch (err) {
       setBannerMsg({ type: "err", text: err instanceof Error ? err.message : "สร้าง Prompt ไม่สำเร็จ" });
@@ -430,7 +447,7 @@ export function AdminBlogStudio() {
         cover_image_url: json.url!,
         cover_image_alt: prev.cover_image_alt || generatedImgPrompt?.altText || prev.h1,
       }));
-      setBannerMsg({ type: "ok", text: "🖼️ สร้างรูปปกใหม่และเปลี่ยน URL รูปปกเรียบร้อยแล้ว! กดบันทึกเพื่อเผยแพร่" });
+      setBannerMsg({ type: "ok", text: "สร้างรูปปกใหม่และเปลี่ยน URL รูปปกเรียบร้อยแล้ว กดบันทึกเพื่อเผยแพร่" });
     } catch (err) {
       setBannerMsg({ type: "err", text: err instanceof Error ? err.message : "สร้างรูปปกไม่สำเร็จ" });
     } finally {
@@ -663,9 +680,9 @@ export function AdminBlogStudio() {
         type: "ok",
         text:
           targetStatus === "published"
-            ? `✅ Approve & เผยแพร่ "${json.post.slug}" ออนไลน์เรียบร้อยแล้ว!`
+            ? `Approve & เผยแพร่ "${json.post.slug}" ออนไลน์เรียบร้อยแล้ว`
             : targetStatus === "approved" && explicitPublishedAt
-              ? `⏰ ตั้งเวลาเผยแพร่ "${json.post.slug}" ในวันที่ ${scheduledAtInput.replace("T", " ")} น. เรียบร้อยแล้ว!`
+              ? `ตั้งเวลาเผยแพร่ "${json.post.slug}" ในวันที่ ${scheduledAtInput.replace("T", " ")} น. เรียบร้อยแล้ว`
               : `บันทึกบทความสถานะ "${statusLabel(targetStatus)}" เรียบร้อยแล้ว`,
       });
     } finally {
@@ -727,7 +744,7 @@ export function AdminBlogStudio() {
       await loadPosts();
       setBannerMsg({
         type: "ok",
-        text: `🎨 แปลง Thai Infographic เป็น PNG คมชัด (${pngUrl}) และอัปเดตบทความแล้ว`,
+        text: `แปลง Thai Infographic เป็น PNG คมชัด (${pngUrl}) และอัปเดตบทความแล้ว`,
       });
     } catch (err) {
       setBannerMsg({
@@ -770,12 +787,12 @@ export function AdminBlogStudio() {
       if (json.result.sent) {
         setBannerMsg({
           type: "ok",
-          text: `📱 ส่งแจ้งเตือนบทความเข้า LINE OA สำเร็จ (${json.result.recipients} ปลายทาง)`,
+          text: `ส่งแจ้งเตือนบทความเข้า LINE OA สำเร็จ (${json.result.recipients} ปลายทาง)`,
         });
       } else {
         setBannerMsg({
           type: "ok",
-          text: "📱 สร้าง Flex Message สำหรับ LINE OA แล้ว (ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN และ LINE_ADMIN_USER_ID เพื่อยิงเข้าแชทจริง)",
+          text: "สร้าง Flex Message สำหรับ LINE OA แล้ว (ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN และ LINE_ADMIN_USER_ID เพื่อยิงเข้าแชทจริง)",
         });
       }
     } finally {
@@ -783,8 +800,72 @@ export function AdminBlogStudio() {
     }
   };
 
-  const visiblePosts =
-    activeTab === "all" ? posts : posts.filter((p) => p.status === activeTab);
+  const visiblePosts = useMemo(() => {
+    const byTab = activeTab === "all" ? posts : posts.filter((p) => p.status === activeTab);
+    const q = queueSearch.trim().toLowerCase();
+    if (!q) return byTab;
+    return byTab.filter(
+      (p) =>
+        (p.h1 || "").toLowerCase().includes(q) ||
+        (p.slug || "").toLowerCase().includes(q) ||
+        (p.category || "").toLowerCase().includes(q)
+    );
+  }, [posts, activeTab, queueSearch]);
+
+  const seoChecksList = [
+    { key: "h1", ok: seoAudit.hasH1, lbl: "H1" },
+    { key: "slug", ok: seoAudit.hasSlug, lbl: "URL Slug" },
+    { key: "meta_desc", ok: seoAudit.metaDescriptionOk, lbl: `Meta Desc (${seoAudit.metaDescriptionLength}/160)` },
+    { key: "h2", ok: seoAudit.hasMinH2, lbl: `H2 (${seoAudit.h2Count})` },
+    { key: "cover", ok: seoAudit.hasCoverImage && seoAudit.hasCoverAlt, lbl: "Cover + Alt" },
+    { key: "inline_alt", ok: seoAudit.missingInlineAltCount === 0, lbl: `Inline Alts (${seoAudit.inlineImageCount})` },
+    { key: "tags", ok: seoAudit.hasTags, lbl: "Tags" },
+    { key: "refs", ok: seoAudit.hasReferences, lbl: "References" },
+  ] as const;
+
+  const seoPassedCount = seoChecksList.filter((c) => c.ok).length;
+
+  const handleViewModeChange = (nextMode: "split" | "edit" | "preview") => {
+    if (viewMode !== "split" && nextMode === "split") {
+      prevPanelsBeforeSplitRef.current = { queueCollapsed, inspectorHidden };
+      setQueueCollapsed(true);
+      setInspectorHidden(true);
+    } else if (viewMode === "split" && nextMode !== "split") {
+      const prev = prevPanelsBeforeSplitRef.current;
+      setQueueCollapsed(prev ? prev.queueCollapsed : false);
+      setInspectorHidden(prev ? prev.inspectorHidden : false);
+      prevPanelsBeforeSplitRef.current = null;
+    }
+    setViewMode(nextMode);
+  };
+
+  const handleSeoChipClick = (key: (typeof seoChecksList)[number]["key"]) => {
+    if (key === "h1") {
+      handleViewModeChange("edit");
+      requestAnimationFrame(() => h1InputRef.current?.focus());
+    } else if (key === "h2" || key === "inline_alt") {
+      handleViewModeChange("edit");
+      requestAnimationFrame(() => markdownRef.current?.focus());
+    } else if (key === "cover") {
+      handleViewModeChange("edit");
+      requestAnimationFrame(() => coverAltRef.current?.focus());
+    } else if (key === "slug") {
+      setInspectorHidden(false);
+      setInspectorOpen((s) => ({ ...s, seo: true }));
+      requestAnimationFrame(() => slugInputRef.current?.focus());
+    } else if (key === "meta_desc") {
+      setInspectorHidden(false);
+      setInspectorOpen((s) => ({ ...s, seo: true }));
+      requestAnimationFrame(() => metaDescRef.current?.focus());
+    } else if (key === "tags") {
+      setInspectorHidden(false);
+      setInspectorOpen((s) => ({ ...s, seo: true }));
+      requestAnimationFrame(() => tagsInputRef.current?.focus());
+    } else if (key === "refs") {
+      setInspectorHidden(false);
+      setInspectorOpen((s) => ({ ...s, conversion: true }));
+    }
+  };
 
   if (authLoading) {
     return (
@@ -914,244 +995,717 @@ export function AdminBlogStudio() {
     );
   }
 
-  return (
-    <div className="ta-notion-page" style={{ minHeight: "100vh" }}>
-      {/* Notion-Style Sticky Top Header (Mobile-Friendly Horizontal Nav) */}
-      <header
-        style={{
-          position: "sticky",
-          top: 0,
-          zIndex: 30,
-          background: "rgba(255,255,255,0.95)",
-          backdropFilter: "blur(8px)",
-          borderBottom: "1px solid #E9E9E7",
-          marginBottom: 14,
-        }}
-      >
-        <div
-          className="ta-container"
-          style={{
-            maxWidth: 1320,
-            padding: "10px 16px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-          }}
+  const renderQueueBody = () => (
+    <div className="ta-ed-queue-inner">
+      <div className="ta-ed-queue-head">
+        <div className="ta-ed-queue-title">
+          <span>คิวบทความ</span>
+          <span className="ta-ed-count-badge">{counts.all}</span>
+        </div>
+        <button
+          type="button"
+          className="ta-ed-icon-btn ta-ed-desktop-only"
+          onClick={() => setQueueCollapsed(true)}
+          aria-label="ย่อคิวบทความ (Focus Mode)"
+          title="ย่อคิวบทความ (Focus Mode)"
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none", color: "#37352F", fontWeight: 800, fontSize: "0.95rem" }}>
-                <TargetAirLogo size={24} />
-                <span>FareTarget</span>
-              </Link>
-              <span style={{ color: "#CBD5E1" }}>/</span>
-              <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "#37352F" }}>
-                Blog Workspace
-              </span>
+          <AdminIcon name="panel_left_close" size={16} />
+        </button>
+        <button
+          type="button"
+          className="ta-ed-icon-btn ta-ed-mobile-only"
+          onClick={() => setMobileQueueOpen(false)}
+          aria-label="ปิดคิวบทความ"
+        >
+          <AdminIcon name="x" size={16} />
+        </button>
+      </div>
+
+      <div className="ta-ed-search-wrap">
+        <span className="ta-ed-search-icon">
+          <AdminIcon name="search" size={14} />
+        </span>
+        <input
+          type="text"
+          value={queueSearch}
+          onChange={(e) => setQueueSearch(e.target.value)}
+          placeholder="ค้นหาบทความ / slug..."
+          className="ta-ed-search-input"
+        />
+        {queueSearch && (
+          <button
+            type="button"
+            className="ta-ed-search-clear"
+            onClick={() => setQueueSearch("")}
+            aria-label="ล้างคำค้นหา"
+          >
+            <AdminIcon name="x" size={12} />
+          </button>
+        )}
+      </div>
+
+      <div className="ta-ed-filter-row">
+        {(
+          [
+            { k: "all", lbl: "ทั้งหมด", cnt: counts.all },
+            { k: "published", lbl: "ออนไลน์", cnt: counts.published },
+            { k: "pending_review", lbl: "รอตรวจ", cnt: counts.pending_review },
+            { k: "draft", lbl: "ร่าง", cnt: counts.draft },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.k}
+            type="button"
+            className={`ta-ed-filter-pill${activeTab === tab.k ? " active" : ""}`}
+            onClick={() => setActiveTab(tab.k)}
+          >
+            <span>{tab.lbl}</span>
+            <span className="ta-ed-filter-cnt">{tab.cnt}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="ta-ed-queue-list">
+        {visiblePosts.length === 0 ? (
+          <div className="ta-ed-queue-empty">ไม่พบบทความในหมวดที่เลือก</div>
+        ) : (
+          visiblePosts.map((p) => {
+            const selected = form.id === p.id;
+            const dotColor =
+              p.status === "published"
+                ? "#10B981"
+                : p.status === "pending_review"
+                  ? "#F59E0B"
+                  : p.status === "approved"
+                    ? "#6366F1"
+                    : "#94A3B8";
+            return (
+              <div
+                key={p.id}
+                className={`ta-ed-qcard${selected ? " selected" : ""}`}
+              >
+                <div className="ta-ed-qcard-top">
+                  <span className="ta-ed-qcard-status">
+                    <span className="ta-ed-dot" style={{ background: dotColor }} />
+                    <span>{statusLabel(p.status)}</span>
+                  </span>
+                  {p.ai_generated && <span className="ta-ed-ai-badge">AI Draft</span>}
+                </div>
+
+                <button
+                  type="button"
+                  className="ta-ed-qcard-title"
+                  onClick={() => {
+                    setForm(postToForm(p));
+                    setBannerMsg(null);
+                    setMobileQueueOpen(false);
+                  }}
+                >
+                  {p.h1 || "(ไม่มีชื่อบทความ)"}
+                </button>
+
+                <div className="ta-ed-qcard-foot">
+                  <span className="ta-ed-qcard-slug">
+                    <strong>[{p.lang === "en" ? "EN" : "TH"}]</strong>{" "}
+                    /{p.lang === "en" ? `en/blog/${p.slug}` : `blog/${p.slug}`}
+                  </span>
+                  <button
+                    type="button"
+                    className="ta-ed-qcard-del"
+                    onClick={() => void handleDelete(p.id)}
+                    aria-label="ลบบทความ"
+                    title="ลบบทความ"
+                  >
+                    <AdminIcon name="trash" size={13} />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+
+  const renderInspectorBody = () => (
+    <div className="ta-ed-inspector-inner">
+      {/* Accordion 1: Publish & Schedule (Expanded by default) */}
+      <section className="ta-ed-acc">
+        <button
+          type="button"
+          className="ta-ed-acc-btn"
+          onClick={() => setInspectorOpen((s) => ({ ...s, publish: !s.publish }))}
+          aria-expanded={inspectorOpen.publish}
+        >
+          <span className="ta-ed-acc-title">
+            <AdminIcon name="clock" size={15} />
+            <span>เผยแพร่ & ตั้งเวลา</span>
+          </span>
+          <AdminIcon name={inspectorOpen.publish ? "chevron_down" : "chevron_right"} size={15} />
+        </button>
+        {inspectorOpen.publish && (
+          <div className="ta-ed-acc-body">
+            <div className="ta-ed-status-row">
+              <span className="ta-ed-field-label">สถานะปัจจุบัน</span>
               <span
                 style={{
-                  background: storageMode === "supabase" ? "#ECFDF5" : "#FEF3C7",
-                  color: storageMode === "supabase" ? "#047857" : "#92400E",
-                  border: storageMode === "supabase" ? "1px solid #A7F3D0" : "1px solid #FDE68A",
-                  padding: "2px 8px",
-                  borderRadius: 999,
-                  fontSize: "0.68rem",
+                  ...statusBadgeStyle(form.status),
+                  fontSize: "0.72rem",
                   fontWeight: 700,
+                  padding: "3px 10px",
+                  borderRadius: 9999,
                 }}
               >
-                {storageMode === "supabase" ? "Supabase" : "Local"}
+                {statusLabel(form.status)}
               </span>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">วันเวลาตั้ง Publish (เวลาไทย)</span>
+              <input
+                type="datetime-local"
+                value={scheduledAtInput}
+                onChange={(e) => setScheduledAtInput(e.target.value)}
+                className="ta-ed-input"
+              />
+            </label>
+
+            <div className="ta-ed-btn-stack">
+              <button
+                type="button"
+                disabled={saving}
+                className="ta-ed-btn ta-ed-btn-outline"
+                onClick={() => {
+                  if (!scheduledAtInput) return;
+                  const iso = new Date(`${scheduledAtInput}:00+07:00`).toISOString();
+                  void handleSave("approved", iso);
+                }}
+              >
+                <AdminIcon name="clock" size={14} />
+                <span>ตั้งเวลา Publish</span>
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                className="ta-ed-btn ta-ed-btn-amber"
+                onClick={() => void handleSave("pending_review")}
+              >
+                <AdminIcon name="send" size={14} />
+                <span>ส่งคิวรอตรวจ</span>
+              </button>
+              {form.infographic_json && form.id && (
+                <button
+                  type="button"
+                  disabled={convertingPng}
+                  className="ta-ed-btn ta-ed-btn-outline"
+                  onClick={() => void handleConvertInfographicPng()}
+                >
+                  <AdminIcon name="image" size={14} />
+                  <span>{convertingPng ? "กำลังสร้าง PNG..." : "แปลง Infographic เป็น PNG"}</span>
+                </button>
+              )}
+              {form.id && (
+                <button
+                  type="button"
+                  disabled={sendingLine}
+                  className="ta-ed-btn ta-ed-btn-outline"
+                  onClick={() => void handleSendLineNotification()}
+                >
+                  <AdminIcon name="message_square" size={14} />
+                  <span>{sendingLine ? "กำลังส่ง LINE..." : "ส่งแจ้งเตือน LINE OA"}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Accordion 2: SEO & Language (Expanded by default) */}
+      <section className="ta-ed-acc">
+        <button
+          type="button"
+          className="ta-ed-acc-btn"
+          onClick={() => setInspectorOpen((s) => ({ ...s, seo: !s.seo }))}
+          aria-expanded={inspectorOpen.seo}
+        >
+          <span className="ta-ed-acc-title">
+            <AdminIcon name="shield_check" size={15} />
+            <span>SEO & ภาษา</span>
+          </span>
+          <span className="ta-ed-acc-right">
+            <span className={`ta-ed-seo-score${seoAudit.canPublish ? " ok" : ""}`}>
+              {seoPassedCount}/{seoChecksList.length}
+            </span>
+            <AdminIcon name={inspectorOpen.seo ? "chevron_down" : "chevron_right"} size={15} />
+          </span>
+        </button>
+        {inspectorOpen.seo && (
+          <div className="ta-ed-acc-body">
+            {/* Compact SEO Checklist */}
+            <div className="ta-ed-seo-box">
+              <div className="ta-ed-seo-head">
+                <span className="ta-ed-field-label">SEO Checklist</span>
+                <span className="ta-ed-seo-progress">
+                  ผ่าน {seoPassedCount} / {seoChecksList.length}
+                </span>
+              </div>
+              <div className="ta-ed-seo-chips">
+                {seoChecksList.map((chk) => (
+                  <button
+                    key={chk.key}
+                    type="button"
+                    onClick={() => handleSeoChipClick(chk.key)}
+                    className={`ta-ed-seo-chip${chk.ok ? " ok" : " warn"}`}
+                  >
+                    <AdminIcon name={chk.ok ? "check" : "alert_triangle"} size={11} />
+                    <span>{chk.lbl}</span>
+                  </button>
+                ))}
+              </div>
+              {seoAudit.errors.length > 0 && (
+                <div className="ta-ed-seo-warn-banner">
+                  <AdminIcon name="alert_triangle" size={14} />
+                  <span>ต้องแก้ไขก่อน Publish: {seoAudit.errors.join(" • ")}</span>
+                </div>
+              )}
+            </div>
+
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">URL Slug (a-z, -) *</span>
+              <input
+                ref={slugInputRef}
+                value={form.slug}
+                onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
+                placeholder="narita-vs-haneda"
+                className="ta-ed-input"
+              />
+            </label>
+
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">Meta Title</span>
+              <input
+                value={form.meta_title}
+                onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))}
+                placeholder="Title บน Google Search"
+                className="ta-ed-input"
+              />
+            </label>
+
+            <label className="ta-ed-field">
+              <div className="ta-ed-field-row">
+                <span className="ta-ed-field-label">Meta Description</span>
+                <span
+                  className={`ta-ed-char-cnt${
+                    seoAudit.metaDescriptionOk ? " ok" : ""
+                  }`}
+                >
+                  {form.meta_description.trim().length}/160
+                </span>
+              </div>
+              <textarea
+                ref={metaDescRef}
+                rows={3}
+                value={form.meta_description}
+                onChange={(e) => setForm((p) => ({ ...p, meta_description: e.target.value }))}
+                placeholder="สรุปเนื้อหาสั้นๆ ดึงดูดคลิกบนหน้าค้นหา Google"
+                className="ta-ed-textarea"
+              />
+            </label>
+
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">หมวดหมู่</span>
+              <select
+                value={form.category}
+                onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+                className="ta-ed-input"
+              >
+                <option value="airport-compare">เทียบสนามบิน</option>
+                <option value="deals-tips">ทริคจองตั๋วถูก</option>
+                <option value="guides">คู่มือเดินทาง</option>
+                <option value="news">ข่าว & โปร</option>
+              </select>
+            </label>
+
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">Tags (คั่นด้วยลูกน้ำ)</span>
+              <input
+                ref={tagsInputRef}
+                value={form.tagsText}
+                onChange={(e) => setForm((p) => ({ ...p, tagsText: e.target.value }))}
+                placeholder="โตเกียว, ญี่ปุ่น, ทริคจองตั๋ว"
+                className="ta-ed-input"
+              />
+            </label>
+
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">ภาษาบทความ (Route)</span>
+              <select
+                value={form.lang}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    lang: e.target.value === "en" ? "en" : "th",
+                  }))
+                }
+                className="ta-ed-input"
+              >
+                <option value="th">ไทย (/blog/...)</option>
+                <option value="en">English (/en/blog/...)</option>
+              </select>
+            </label>
+
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">Translation Group ID (hreflang)</span>
+              <input
+                value={form.translation_group_id}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, translation_group_id: e.target.value }))
+                }
+                placeholder="UUID เดียวกันระหว่าง TH และ EN (ไม่บังคับ)"
+                className="ta-ed-input"
+              />
+            </label>
+          </div>
+        )}
+      </section>
+
+      {/* Accordion 3: Conversion & E-E-A-T (Collapsed by default) */}
+      <section className="ta-ed-acc">
+        <button
+          type="button"
+          className="ta-ed-acc-btn"
+          onClick={() => setInspectorOpen((s) => ({ ...s, conversion: !s.conversion }))}
+          aria-expanded={inspectorOpen.conversion}
+        >
+          <span className="ta-ed-acc-title">
+            <AdminIcon name="book_open" size={15} />
+            <span>Conversion & E-E-A-T</span>
+          </span>
+          <AdminIcon name={inspectorOpen.conversion ? "chevron_down" : "chevron_right"} size={15} />
+        </button>
+        {inspectorOpen.conversion && (
+          <div className="ta-ed-acc-body">
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">Default Scan CTA Origin</span>
+              <input
+                value={form.cta_origin}
+                onChange={(e) => setForm((p) => ({ ...p, cta_origin: e.target.value }))}
+                placeholder="BKK,DMK"
+                className="ta-ed-input"
+              />
+            </label>
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">Default Scan CTA Destination</span>
+              <input
+                value={form.cta_dest}
+                onChange={(e) => setForm((p) => ({ ...p, cta_dest: e.target.value }))}
+                placeholder="COUNTRY_JP หรือ METRO_TYO"
+                className="ta-ed-input"
+              />
+            </label>
+
+            {/* FAQs */}
+            <div className="ta-ed-subsec">
+              <div className="ta-ed-subsec-head">
+                <span className="ta-ed-subsec-title">
+                  <AdminIcon name="help_circle" size={14} />
+                  <span>คำถามที่พบบ่อย (FAQPage SEO)</span>
+                </span>
+                <button
+                  type="button"
+                  className="ta-ed-mini-btn"
+                  onClick={() =>
+                    setForm((p) => ({
+                      ...p,
+                      faqs_json: [...p.faqs_json, { question: "", answer: "" }],
+                    }))
+                  }
+                >
+                  <AdminIcon name="plus" size={12} />
+                  <span>เพิ่มคำถาม</span>
+                </button>
+              </div>
+              {form.faqs_json.map((fq, fi) => (
+                <div key={fi} className="ta-ed-repeat-card">
+                  <input
+                    value={fq.question}
+                    onChange={(e) => {
+                      const next = [...form.faqs_json];
+                      next[fi] = { ...next[fi], question: e.target.value };
+                      setForm((p) => ({ ...p, faqs_json: next }));
+                    }}
+                    placeholder="คำถาม..."
+                    className="ta-ed-input"
+                  />
+                  <div className="ta-ed-repeat-row">
+                    <input
+                      value={fq.answer}
+                      onChange={(e) => {
+                        const next = [...form.faqs_json];
+                        next[fi] = { ...next[fi], answer: e.target.value };
+                        setForm((p) => ({ ...p, faqs_json: next }));
+                      }}
+                      placeholder="คำตอบ..."
+                      className="ta-ed-input"
+                    />
+                    <button
+                      type="button"
+                      className="ta-ed-del-mini"
+                      aria-label="ลบคำถาม"
+                      onClick={() =>
+                        setForm((p) => ({
+                          ...p,
+                          faqs_json: p.faqs_json.filter((_, idx) => idx !== fi),
+                        }))
+                      }
+                    >
+                      <AdminIcon name="x" size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* References */}
+            <div className="ta-ed-subsec">
+              <div className="ta-ed-subsec-head">
+                <span className="ta-ed-subsec-title">
+                  <AdminIcon name="book_open" size={14} />
+                  <span>แหล่งอ้างอิง (References)</span>
+                </span>
+                <button
+                  type="button"
+                  className="ta-ed-mini-btn"
+                  onClick={() =>
+                    setForm((p) => ({
+                      ...p,
+                      references_json: [...p.references_json, { title: "", url: "" }],
+                    }))
+                  }
+                >
+                  <AdminIcon name="plus" size={12} />
+                  <span>เพิ่มอ้างอิง</span>
+                </button>
+              </div>
+              {form.references_json.map((r, ri) => (
+                <div key={ri} className="ta-ed-repeat-card">
+                  <input
+                    value={r.title}
+                    onChange={(e) => {
+                      const next = [...form.references_json];
+                      next[ri] = { ...next[ri], title: e.target.value };
+                      setForm((p) => ({ ...p, references_json: next }));
+                    }}
+                    placeholder="ชื่อแหล่งอ้างอิง"
+                    className="ta-ed-input"
+                  />
+                  <div className="ta-ed-repeat-row">
+                    <input
+                      value={r.url}
+                      onChange={(e) => {
+                        const next = [...form.references_json];
+                        next[ri] = { ...next[ri], url: e.target.value };
+                        setForm((p) => ({ ...p, references_json: next }));
+                      }}
+                      placeholder="https://..."
+                      className="ta-ed-input"
+                    />
+                    <button
+                      type="button"
+                      className="ta-ed-del-mini"
+                      aria-label="ลบแหล่งอ้างอิง"
+                      onClick={() =>
+                        setForm((p) => ({
+                          ...p,
+                          references_json: p.references_json.filter((_, idx) => idx !== ri),
+                        }))
+                      }
+                    >
+                      <AdminIcon name="x" size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Accordion 4: Team Notes (Collapsed by default) */}
+      <section className="ta-ed-acc">
+        <button
+          type="button"
+          className="ta-ed-acc-btn"
+          onClick={() => setInspectorOpen((s) => ({ ...s, notes: !s.notes }))}
+          aria-expanded={inspectorOpen.notes}
+        >
+          <span className="ta-ed-acc-title">
+            <AdminIcon name="edit" size={15} />
+            <span>บันทึกทีม (Admin Notes)</span>
+          </span>
+          <AdminIcon name={inspectorOpen.notes ? "chevron_down" : "chevron_right"} size={15} />
+        </button>
+        {inspectorOpen.notes && (
+          <div className="ta-ed-acc-body">
+            <label className="ta-ed-field">
+              <span className="ta-ed-field-label">บันทึกสำหรับ Admin / AI Queue Notes</span>
+              <textarea
+                rows={3}
+                value={form.admin_notes}
+                onChange={(e) => setForm((p) => ({ ...p, admin_notes: e.target.value }))}
+                placeholder="หมายเหตุการตรวจทาน..."
+                className="ta-ed-textarea"
+              />
+            </label>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+
+  return (
+    <div className="ta-ed-page">
+      {/* Sticky Top Workspace Bar */}
+      <header className="ta-ed-topbar">
+        <div className="ta-ed-topbar-inner">
+          <div className="ta-ed-topbar-row">
+            {/* Left: Official Logo + Workspace Tabs */}
+            <div className="ta-ed-topbar-left">
+              <Link href="/" className="ta-ed-brand">
+                <TargetAirLogo size={28} surface="light" />
+                <span>
+                  FARE<strong>TARGET</strong>
+                </span>
+              </Link>
+              <span className="ta-ed-slash">/</span>
+              <span className="ta-ed-ws-title">Blog Workspace</span>
+              <span className={`ta-ed-storage-badge${storageMode === "supabase" ? " sb" : ""}`}>
+                {storageMode === "supabase" ? "Supabase" : "Local"}
+              </span>
+
+              <nav className="ta-ed-nav-tabs" aria-label="Admin Workspace Tabs">
+                {(
+                  [
+                    { id: "editor", lbl: `บทความ (${counts.all})`, icon: "file_text" as const },
+                    { id: "automation", lbl: `AI วิจัย (${queuedCount})`, icon: "sparkles" as const },
+                    { id: "facebook", lbl: "Facebook", icon: "megaphone" as const },
+                    { id: "gear", lbl: "Travel Gear", icon: "backpack" as const },
+                    { id: "media", lbl: "คลังรูปภาพ", icon: "image" as const },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`ta-ed-nav-tab${studioMode === t.id ? " active" : ""}`}
+                    onClick={() => setStudioMode(t.id)}
+                  >
+                    <AdminIcon name={t.icon} size={15} />
+                    <span>{t.lbl}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
+
+            {/* Right: Primary Actions */}
+            <div className="ta-ed-topbar-right">
+              <button
+                type="button"
+                className="ta-ed-btn ta-ed-btn-ghost ta-ed-desktop-only"
+                onClick={() => {
+                  setStudioMode("editor");
+                  setForm(EMPTY_FORM);
+                  setBannerMsg(null);
+                  setLineFlexPreview(null);
+                }}
+              >
+                <AdminIcon name="plus" size={15} />
+                <span>เขียนใหม่</span>
+              </button>
               <Link
                 href="/blog"
                 target="_blank"
-                style={{
-                  fontSize: "0.78rem",
-                  fontWeight: 700,
-                  color: "#475569",
-                  textDecoration: "none",
-                  padding: "5px 10px",
-                  borderRadius: 8,
-                  border: "1px solid #E9E9E7",
-                  background: "#FFFFFF",
-                }}
+                className="ta-ed-btn ta-ed-btn-outline ta-ed-desktop-only"
               >
-                ↗ ดูหน้า /blog
+                <AdminIcon name="external_link" size={14} />
+                <span>ดูหน้า /blog</span>
               </Link>
+              {studioMode === "editor" && (
+                <>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSave("draft")}
+                    className="ta-ed-btn ta-ed-btn-outline ta-ed-desktop-only"
+                  >
+                    <AdminIcon name="save" size={14} />
+                    <span>บันทึก Draft</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSave("published")}
+                    className={`ta-ed-btn ta-ed-btn-primary ta-ed-desktop-only${
+                      seoAudit.canPublish ? "" : " muted"
+                    }`}
+                  >
+                    <AdminIcon name="check_circle" size={15} />
+                    <span>{saving ? "กำลังบันทึก..." : "Approve & Publish"}</span>
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}
-                style={{
-                  fontSize: "0.78rem",
-                  fontWeight: 700,
-                  color: "#64748B",
-                  padding: "5px 10px",
-                  borderRadius: 8,
-                  border: "1px solid #E9E9E7",
-                  background: "#F7F6F3",
-                  cursor: "pointer",
-                }}
+                className="ta-ed-btn ta-ed-btn-ghost"
+                aria-label="ออกจากระบบ"
+                title="ออกจากระบบ"
               >
-                ออก
+                <AdminIcon name="log_out" size={15} />
+                <span className="ta-ed-desktop-only">ออก</span>
               </button>
             </div>
           </div>
 
-          <div className="ta-notion-nav-scroll">
-            <button
-              type="button"
-              onClick={() => setStudioMode("editor")}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 8,
-                fontWeight: 700,
-                fontSize: "0.8rem",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                border: studioMode === "editor" ? "1px solid #37352F" : "1px solid #E9E9E7",
-                background: studioMode === "editor" ? "#37352F" : "#FFFFFF",
-                color: studioMode === "editor" ? "#FFFFFF" : "#37352F",
-              }}
-            >
-              📝 บทความ ({counts.all})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStudioMode("automation")}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 8,
-                fontWeight: 700,
-                fontSize: "0.8rem",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                border: studioMode === "automation" ? "1px solid #4338CA" : "1px solid #E9E9E7",
-                background: studioMode === "automation" ? "#EEF2FF" : "#FFFFFF",
-                color: studioMode === "automation" ? "#4338CA" : "#37352F",
-              }}
-            >
-              🤖 AI วิจัยบทความ ({queuedCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStudioMode("facebook")}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 8,
-                fontWeight: 700,
-                fontSize: "0.8rem",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                border: studioMode === "facebook" ? "1px solid #1D4ED8" : "1px solid #E9E9E7",
-                background: studioMode === "facebook" ? "#EFF6FF" : "#FFFFFF",
-                color: studioMode === "facebook" ? "#1D4ED8" : "#37352F",
-              }}
-            >
-              📣 Facebook & ตารางโพสต์
-            </button>
-            <button
-              type="button"
-              onClick={() => setStudioMode("gear")}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 8,
-                fontWeight: 700,
-                fontSize: "0.8rem",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                border: studioMode === "gear" ? "1px solid #047857" : "1px solid #E9E9E7",
-                background: studioMode === "gear" ? "#ECFDF5" : "#FFFFFF",
-                color: studioMode === "gear" ? "#047857" : "#37352F",
-              }}
-            >
-              🎒 Travel Gear
-            </button>
-            <button
-              type="button"
-              onClick={() => setStudioMode("media")}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 8,
-                fontWeight: 700,
-                fontSize: "0.8rem",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                border: studioMode === "media" ? "1px solid #0284C7" : "1px solid #E9E9E7",
-                background: studioMode === "media" ? "#F0F9FF" : "#FFFFFF",
-                color: studioMode === "media" ? "#0284C7" : "#37352F",
-              }}
-            >
-              🖼️ คลังรูปภาพ
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStudioMode("editor");
-                setForm(EMPTY_FORM);
-                setBannerMsg(null);
-                setLineFlexPreview(null);
-              }}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 8,
-                fontWeight: 800,
-                fontSize: "0.8rem",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                border: "1px solid #A7F3D0",
-                background: "#ECFDF5",
-                color: "#065F46",
-              }}
-            >
-              + เขียนบทความใหม่
-            </button>
-          </div>
+          {/* Mobile Sub-Header Drawer Triggers */}
+          {studioMode === "editor" && (
+            <div className="ta-ed-mobile-subbar">
+              <button
+                type="button"
+                className="ta-ed-mobile-drawer-btn"
+                onClick={() => setMobileQueueOpen(true)}
+              >
+                <AdminIcon name="list" size={15} />
+                <span>คิวบทความ ({counts.all})</span>
+              </button>
+              <button
+                type="button"
+                className="ta-ed-mobile-drawer-btn"
+                onClick={() => setMobileInspectorOpen(true)}
+              >
+                <AdminIcon name="sliders" size={15} />
+                <span>ตั้งค่า & SEO</span>
+                {!seoAudit.canPublish && <span className="ta-ed-amber-dot" aria-label="SEO ไม่ครบ" />}
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
-      <main className="ta-admin-main" style={{ maxWidth: 1320, margin: "0 auto", padding: "0 18px 48px" }}>
+      <main className="ta-admin-main ta-ed-main">
         {bannerMsg && (
-          <div
-            style={{
-              marginBottom: 14,
-              padding: "11px 16px",
-              borderRadius: 12,
-              fontWeight: 700,
-              fontSize: "0.86rem",
-              background: bannerMsg.type === "ok" ? "#ECFDF5" : "#FEF2F2",
-              border: bannerMsg.type === "ok" ? "1px solid #A7F3D0" : "1px solid #FECACA",
-              color: bannerMsg.type === "ok" ? "#065F46" : "#B91C1C",
-            }}
-          >
-            {bannerMsg.text}
+          <div className={`ta-ed-banner ${bannerMsg.type}`}>
+            <AdminIcon name={bannerMsg.type === "ok" ? "check_circle" : "alert_triangle"} size={16} />
+            <span>{bannerMsg.text}</span>
           </div>
         )}
 
         {lineFlexPreview && (
-          <details
-            style={{
-              marginBottom: 14,
-              background: "#FFFFFF",
-              border: "1px solid #CBD5E1",
-              borderRadius: 12,
-              padding: "10px 14px",
-              fontSize: "0.78rem",
-            }}
-          >
-            <summary style={{ cursor: "pointer", fontWeight: 700, color: "#047857" }}>
-              📱 ตัวอย่าง LINE OA Flex Message สำหรับบทความนี้ (คลิกเพื่อดู/พับ)
+          <details className="ta-ed-flex-details">
+            <summary className="ta-ed-flex-summary">
+              <AdminIcon name="message_square" size={14} />
+              <span>ตัวอย่าง LINE OA Flex Message สำหรับบทความนี้ (คลิกเพื่อดู/พับ)</span>
             </summary>
-            <pre
-              style={{
-                margin: "8px 0 0",
-                whiteSpace: "pre-wrap",
-                wordBreak: "break-word",
-                fontSize: "0.72rem",
-                color: "#334155",
-              }}
-            >
+            <pre className="ta-ed-flex-pre">
               {JSON.stringify(lineFlexPreview, null, 2)}
             </pre>
           </details>
@@ -1163,7 +1717,7 @@ export function AdminBlogStudio() {
             onUseAsCover={(url) => {
               setForm((prev) => ({ ...prev, cover_image_url: url }));
               setStudioMode("editor");
-              setBannerMsg({ type: "ok", text: "✅ นำรูปจากคลังมาใส่เป็นรูปปกแล้ว กดบันทึกเพื่ออัปเดตบทความ" });
+              setBannerMsg({ type: "ok", text: "นำรูปจากคลังมาใส่เป็นรูปปกแล้ว กดบันทึกเพื่ออัปเดตบทความ" });
             }}
             onInsertIntoMarkdown={(url, alt) => {
               setForm((prev) => ({
@@ -1171,7 +1725,7 @@ export function AdminBlogStudio() {
                 content_markdown: `${prev.content_markdown.trimEnd()}\n\n![${alt}](${url})\n`,
               }));
               setStudioMode("editor");
-              setBannerMsg({ type: "ok", text: "✅ แทรกรูปจากคลังลงท้ายเนื้อหาบทความแล้ว กดบันทึกเพื่ออัปเดต" });
+              setBannerMsg({ type: "ok", text: "แทรกรูปจากคลังลงท้ายเนื้อหาบทความแล้ว กดบันทึกเพื่ออัปเดต" });
             }}
           />
         ) : studioMode === "gear" ? (
@@ -1200,556 +1754,157 @@ export function AdminBlogStudio() {
             }}
           />
         ) : (
-        <div className="ta-admin-studio-grid">
-          {/* MOBILE QUEUE TOGGLE */}
-          <button
-            type="button"
-            className="ta-notion-mobile-queue-btn"
-            onClick={() => setMobileQueueOpen((v) => !v)}
-            style={{
-              width: "100%",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-              background: "#FFFFFF",
-              border: "1px solid #E9E9E7",
-              borderRadius: 10,
-              padding: "10px 14px",
-              fontSize: "0.84rem",
-              fontWeight: 700,
-              color: "#37352F",
-              cursor: "pointer",
-            }}
+          <div
+            className={`ta-ed-workspace${queueCollapsed ? " is-focus" : ""}${
+              inspectorHidden ? " is-no-inspector" : ""
+            }`}
           >
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              📂 คิวบทความ ({counts.all}) • {form.h1 || "เลือกบทความ"}
-            </span>
-            <span style={{ flexShrink: 0, color: "#64748B" }}>
-              {mobileQueueOpen ? "▲ ซ่อน" : "▼ เปลี่ยน"}
-            </span>
-          </button>
+            {/* LEFT RAIL (Desktop Collapsible) */}
+            {!queueCollapsed && (
+              <aside className="ta-ed-left-rail">
+                {renderQueueBody()}
+              </aside>
+            )}
 
-          {/* LEFT SIDEBAR: ARTICLE QUEUE (Always visible on desktop, collapsible on mobile) */}
-          <aside
-            className={mobileQueueOpen ? "ta-notion-sidebar" : "ta-notion-sidebar ta-notion-sidebar-desktop"}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-            }}
-          >
-            <div style={{ fontWeight: 800, fontSize: "0.94rem", color: "#0A192F" }}>
-              คิวบทความ ({counts.all})
-            </div>
-
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {(
-                [
-                  { k: "all", lbl: `ทั้งหมด (${counts.all})` },
-                  { k: "pending_review", lbl: `รอตรวจ (${counts.pending_review})` },
-                  { k: "draft", lbl: `ร่าง (${counts.draft})` },
-                  { k: "published", lbl: `ออนไลน์ (${counts.published})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.k}
-                  type="button"
-                  onClick={() => setActiveTab(tab.k)}
-                  style={{
-                    padding: "5px 10px",
-                    borderRadius: 999,
-                    fontSize: "0.74rem",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    border: activeTab === tab.k ? "1.5px solid #0A192F" : "1px solid #CBD5E1",
-                    background: activeTab === tab.k ? "#0A192F" : "#F8FAFC",
-                    color: activeTab === tab.k ? "#FFFFFF" : "#334155",
-                  }}
-                >
-                  {tab.lbl}
-                </button>
-              ))}
-            </div>
-
-            <div className="ta-admin-queue-list">
-              {visiblePosts.map((p) => {
-                const selected = form.id === p.id;
-                return (
-                  <div
-                    key={p.id}
-                    style={{
-                      border: selected ? "2px solid #0284C7" : "1px solid #E2E8F0",
-                      background: selected ? "#F0F9FF" : "#FFFFFF",
-                      borderRadius: 12,
-                      padding: 10,
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 6,
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                      <span
-                        style={{
-                          ...statusBadgeStyle(p.status),
-                          fontSize: "0.68rem",
-                          fontWeight: 800,
-                          padding: "2px 7px",
-                          borderRadius: 999,
-                        }}
-                      >
-                        {statusLabel(p.status)}
-                      </span>
-                      {p.ai_generated && (
-                        <span
-                          style={{
-                            fontSize: "0.66rem",
-                            fontWeight: 800,
-                            background: "#F3E8FF",
-                            color: "#6B21A8",
-                            padding: "2px 6px",
-                            borderRadius: 999,
-                          }}
-                        >
-                          AI Draft
-                        </span>
-                      )}
-                    </div>
+            {/* CENTER EDITORIAL CANVAS */}
+            <section className="ta-ed-canvas-col">
+              {/* Canvas Top Toolbar */}
+              <div className="ta-ed-canvas-toolbar">
+                <div className="ta-ed-canvas-toolbar-left">
+                  {queueCollapsed && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setForm(postToForm(p));
-                        setBannerMsg(null);
-                        setMobileQueueOpen(false);
-                      }}
-                      style={{
-                        background: "transparent",
-                        border: "none",
-                        padding: 0,
-                        textAlign: "left",
-                        fontWeight: 700,
-                        fontSize: "0.84rem",
-                        color: "#0A192F",
-                        cursor: "pointer",
-                        lineHeight: 1.38,
-                      }}
+                      className="ta-ed-btn ta-ed-btn-outline ta-ed-desktop-only"
+                      onClick={() => setQueueCollapsed(false)}
+                      title="เปิดคิวบทความ"
                     >
-                      {p.h1 || "(ไม่มีชื่อบทความ)"}
+                      <AdminIcon name="panel_left_open" size={15} />
+                      <span>คิวบทความ ({counts.all})</span>
                     </button>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "#64748B" }}>
-                      <span>
-                        <strong style={{ color: p.lang === "en" ? "#0284C7" : "#0F172A" }}>
-                          [{p.lang === "en" ? "EN" : "TH"}]
-                        </strong>{" "}
-                        /{p.lang === "en" ? `en/blog/${p.slug}` : `blog/${p.slug}`}
-                      </span>
+                  )}
+
+                  <div className="ta-ed-view-seg" role="group" aria-label="View mode">
+                    {(
+                      [
+                        { k: "edit", lbl: "แก้ไข", icon: "edit" as const },
+                        { k: "preview", lbl: "ตัวอย่าง", icon: "eye" as const },
+                        { k: "split", lbl: "Split", icon: "columns" as const, desktopOnly: true },
+                      ] as const
+                    ).map((vm) => (
                       <button
+                        key={vm.k}
                         type="button"
-                        onClick={() => void handleDelete(p.id)}
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          color: "#DC2626",
-                          cursor: "pointer",
-                          fontWeight: 700,
-                          fontSize: "0.7rem",
-                        }}
+                        onClick={() => handleViewModeChange(vm.k)}
+                        className={`ta-ed-view-btn${viewMode === vm.k ? " active" : ""}${
+                          "desktopOnly" in vm && vm.desktopOnly ? " ta-ed-desktop-only" : ""
+                        }`}
                       >
-                        ลบ
+                        <AdminIcon name={vm.icon} size={14} />
+                        <span>{vm.lbl}</span>
                       </button>
-                    </div>
+                    ))}
                   </div>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* RIGHT WORKSPACE: EDITOR + LIVE PREVIEW */}
-          <section style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-            {/* Top Action + SEO Audit Bar */}
-            <div
-              style={{
-                background: "#FFFFFF",
-                border: "1px solid #E2E8F0",
-                borderRadius: 16,
-                padding: "14px 18px",
-                display: "flex",
-                flexDirection: "column",
-                gap: 12,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                <div style={{ display: "inline-flex", flexWrap: "wrap", maxWidth: "100%", gap: 4, background: "#F7F6F3", padding: 4, borderRadius: 10, border: "1px solid #E9E9E7" }}>
-                  {(
-                    [
-                      { k: "edit", lbl: "📝 แก้ไขบทความ" },
-                      { k: "preview", lbl: "👁️ ดูตัวอย่างหน้าจริง" },
-                      { k: "split", lbl: "Split (คู่กัน)" },
-                    ] as const
-                  ).map((vm) => (
-                    <button
-                      key={vm.k}
-                      type="button"
-                      onClick={() => setViewMode(vm.k)}
-                      style={{
-                        padding: "6px 12px",
-                        borderRadius: 8,
-                        border: "none",
-                        fontSize: "0.8rem",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                        background: viewMode === vm.k ? "#FFFFFF" : "transparent",
-                        color: viewMode === vm.k ? "#0A192F" : "#475569",
-                        boxShadow: viewMode === vm.k ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
-                      }}
-                    >
-                      {vm.lbl}
-                    </button>
-                  ))}
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <div className="ta-ed-canvas-toolbar-right">
                   {form.status === "published" && form.slug && (
                     <Link
                       href={form.lang === "en" ? `/en/blog/${form.slug}` : `/blog/${form.slug}`}
                       target="_blank"
-                      style={{
-                        color: "#0284C7",
-                        fontSize: "0.82rem",
-                        fontWeight: 700,
-                        textDecoration: "none",
-                        padding: "7px 10px",
-                      }}
+                      className="ta-ed-live-link ta-ed-desktop-only"
                     >
-                      เปิดหน้าจริง {form.lang === "en" ? `/en/blog/${form.slug}` : `/blog/${form.slug}`} ↗
+                      <AdminIcon name="external_link" size={13} />
+                      <span>{form.lang === "en" ? `/en/blog/${form.slug}` : `/blog/${form.slug}`}</span>
                     </Link>
                   )}
                   <button
                     type="button"
-                    disabled={saving}
-                    onClick={() => void handleSave("draft")}
-                    style={{
-                      background: "#FFFFFF",
-                      color: "#0F172A",
-                      border: "1.5px solid #CBD5E1",
-                      borderRadius: 10,
-                      padding: "8px 14px",
-                      fontWeight: 700,
-                      fontSize: "0.82rem",
-                      cursor: "pointer",
-                    }}
+                    disabled={factChecking}
+                    onClick={() => void handleRunFactCheck()}
+                    className="ta-ed-btn ta-ed-btn-outline"
                   >
-                    บันทึก Draft
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleSave("pending_review")}
-                    style={{
-                      background: "#FEF3C7",
-                      color: "#92400E",
-                      border: "1.5px solid #FCD34D",
-                      borderRadius: 10,
-                      padding: "8px 14px",
-                      fontWeight: 700,
-                      fontSize: "0.82rem",
-                      cursor: "pointer",
-                    }}
-                  >
-                    ส่งคิวรอตรวจ
+                    <AdminIcon name="shield_check" size={15} />
+                    <span>{factChecking ? "กำลังตรวจ..." : "AI Fact-Check"}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowAiAssist((v) => !v)}
-                    style={{
-                      background: showAiAssist ? "#0F172A" : "#F8FAFC",
-                      color: showAiAssist ? "#FFFFFF" : "#0F172A",
-                      border: "1.5px solid #94A3B8",
-                      borderRadius: 10,
-                      padding: "8px 14px",
-                      fontWeight: 800,
-                      fontSize: "0.82rem",
-                      cursor: "pointer",
-                    }}
+                    className={`ta-ed-btn ${showAiAssist ? "ta-ed-btn-navy" : "ta-ed-btn-outline"}`}
                   >
-                    🤖 AI แก้ไข / Prompt รูป
+                    <AdminIcon name="sparkles" size={15} />
+                    <span>AI แก้ไข / Prompt รูป</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={factChecking}
-                    onClick={() => void handleRunFactCheck()}
-                    style={{
-                      background: "#EFF6FF",
-                      color: "#1D4ED8",
-                      border: "1.5px solid #93C5FD",
-                      borderRadius: 10,
-                      padding: "8px 14px",
-                      fontWeight: 800,
-                      fontSize: "0.82rem",
-                      cursor: factChecking ? "wait" : "pointer",
-                    }}
-                  >
-                    {factChecking ? "⏳ กำลังตรวจ..." : "🛡️ AI Fact-Check"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleSave("published")}
-                    style={{
-                      background: seoAudit.canPublish ? "#10B981" : "#94A3B8",
-                      color: "#FFFFFF",
-                      border: "none",
-                      borderRadius: 10,
-                      padding: "8px 16px",
-                      fontWeight: 800,
-                      fontSize: "0.84rem",
-                      cursor: "pointer",
-                      boxShadow: seoAudit.canPublish ? "0 4px 12px rgba(16,185,129,0.28)" : "none",
-                    }}
-                  >
-                    {saving ? "กำลังบันทึก..." : "✅ Approve & Publish"}
-                  </button>
-                  <div
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 6,
-                      background: "#F5F3FF",
-                      border: "1.5px solid #C4B5FD",
-                      borderRadius: 10,
-                      padding: "4px 8px",
-                    }}
-                  >
-                    <input
-                      type="datetime-local"
-                      value={scheduledAtInput}
-                      onChange={(e) => setScheduledAtInput(e.target.value)}
-                      aria-label="วันเวลาตั้ง Publish (เวลาไทย)"
-                      style={{
-                        border: "none",
-                        background: "transparent",
-                        fontSize: "0.78rem",
-                        fontWeight: 700,
-                        color: "#4C1D95",
-                      }}
-                    />
+                  {inspectorHidden ? (
                     <button
                       type="button"
-                      disabled={saving}
-                      onClick={() => {
-                        if (!scheduledAtInput) return;
-                        const iso = new Date(`${scheduledAtInput}:00+07:00`).toISOString();
-                        void handleSave("approved", iso);
-                      }}
-                      style={{
-                        background: "#7C3AED",
-                        color: "#FFFFFF",
-                        border: "none",
-                        borderRadius: 7,
-                        padding: "5px 10px",
-                        fontWeight: 800,
-                        fontSize: "0.76rem",
-                        cursor: "pointer",
-                      }}
+                      onClick={() => setInspectorHidden(false)}
+                      className="ta-ed-btn ta-ed-btn-outline ta-ed-desktop-only"
+                      title="แสดงแถบตั้งค่า & SEO (Right Inspector)"
                     >
-                      ⏰ ตั้งเวลา Publish
+                      <AdminIcon name="sliders" size={15} />
+                      <span>ตั้งค่า & SEO</span>
+                      {!seoAudit.canPublish && <span className="ta-ed-amber-dot" aria-label="SEO ไม่ครบ" />}
                     </button>
-                  </div>
-                  {form.infographic_json && form.id && (
+                  ) : (
                     <button
                       type="button"
-                      disabled={convertingPng}
-                      onClick={() => void handleConvertInfographicPng()}
-                      style={{
-                        background: "#EEF2FF",
-                        color: "#4338CA",
-                        border: "1.5px solid #C7D2FE",
-                        borderRadius: 10,
-                        padding: "8px 12px",
-                        fontWeight: 700,
-                        fontSize: "0.78rem",
-                        cursor: "pointer",
-                      }}
+                      onClick={() => setInspectorHidden(true)}
+                      className="ta-ed-icon-btn ta-ed-desktop-only"
+                      title="ซ่อน Right Inspector เพื่อขยายพื้นที่เขียน"
+                      aria-label="ซ่อน Right Inspector"
                     >
-                      {convertingPng ? "กำลังสร้าง PNG..." : "🎨 แปลง Infographic เป็น PNG"}
-                    </button>
-                  )}
-                  {form.id && (
-                    <button
-                      type="button"
-                      disabled={sendingLine}
-                      onClick={() => void handleSendLineNotification()}
-                      style={{
-                        background: "#ECFDF5",
-                        color: "#065F46",
-                        border: "1.5px solid #A7F3D0",
-                        borderRadius: 10,
-                        padding: "8px 12px",
-                        fontWeight: 700,
-                        fontSize: "0.78rem",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {sendingLine ? "กำลังส่ง LINE..." : "📱 ส่งแจ้งเตือน LINE OA"}
+                      <AdminIcon name="sliders" size={15} />
                     </button>
                   )}
                 </div>
               </div>
-
-              {/* Real-time SEO Health Pills */}
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: "0.75rem" }}>
-                <span style={{ fontWeight: 800, color: "#475569" }}>SEO Checklist:</span>
-                {[
-                  { ok: seoAudit.hasH1, lbl: "H1" },
-                  { ok: seoAudit.hasSlug, lbl: "URL Slug" },
-                  { ok: seoAudit.metaDescriptionOk, lbl: `Meta Desc (${seoAudit.metaDescriptionLength}/160)` },
-                  { ok: seoAudit.hasMinH2, lbl: `H2 (${seoAudit.h2Count})` },
-                  { ok: seoAudit.hasCoverImage && seoAudit.hasCoverAlt, lbl: "Cover + Alt" },
-                  { ok: seoAudit.missingInlineAltCount === 0, lbl: `Inline Alts (${seoAudit.inlineImageCount})` },
-                  { ok: seoAudit.hasTags, lbl: "Tags" },
-                  { ok: seoAudit.hasReferences, lbl: "References" },
-                ].map((chk, idx) => (
-                  <span
-                    key={idx}
-                    style={{
-                      padding: "3px 9px",
-                      borderRadius: 999,
-                      fontWeight: 700,
-                      background: chk.ok ? "#ECFDF5" : "#FFFBEB",
-                      color: chk.ok ? "#047857" : "#B45309",
-                      border: chk.ok ? "1px solid #A7F3D0" : "1px solid #FDE68A",
-                    }}
-                  >
-                    {chk.ok ? "✓" : "!"} {chk.lbl}
-                  </span>
-                ))}
-              </div>
-
-              {seoAudit.errors.length > 0 && (
-                <div style={{ fontSize: "0.78rem", color: "#B91C1C", fontWeight: 700 }}>
-                  ⚠️ ต้องแก้ไขก่อน Publish: {seoAudit.errors.join(" • ")}
-                </div>
-              )}
 
               {/* AI Fact-Check Report Card */}
               {factCheckReport && (
-                <div
-                  style={{
-                    marginTop: 4,
-                    padding: "12px 14px",
-                    borderRadius: 12,
-                    background:
-                      factCheckReport.overallVerdict === "pass"
-                        ? "#F0FDF4"
-                        : factCheckReport.overallVerdict === "fail"
-                          ? "#FEF2F2"
-                          : "#FFFBEB",
-                    border:
-                      factCheckReport.overallVerdict === "pass"
-                        ? "1px solid #86EFAC"
-                        : factCheckReport.overallVerdict === "fail"
-                          ? "1px solid #FECACA"
-                          : "1px solid #FDE68A",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                    fontSize: "0.78rem",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <strong style={{ fontSize: "0.84rem", color: "#0F172A" }}>
-                        🛡️ ผลตรวจ AI Fact-Check: {factCheckReport.trustScore}/100
-                      </strong>
-                      <span
-                        style={{
-                          padding: "2px 8px",
-                          borderRadius: 999,
-                          fontWeight: 700,
-                          fontSize: "0.7rem",
-                          background: "#FFFFFF",
-                          border: "1px solid #CBD5E1",
-                          color: "#334155",
-                        }}
-                      >
+                <div className={`ta-ed-panel-card verdict-${factCheckReport.overallVerdict}`}>
+                  <div className="ta-ed-panel-head">
+                    <div className="ta-ed-panel-title-group">
+                      <AdminIcon name="shield_check" size={16} />
+                      <strong>ผลตรวจ AI Fact-Check: {factCheckReport.trustScore}/100</strong>
+                      <span className="ta-ed-mini-pill">
                         {factCheckReport.mode === "gemini_search"
                           ? "Gemini + Google Search Grounding"
                           : factCheckReport.mode === "gemini_only"
                             ? "Gemini AI + FareTarget Benchmark"
                             : "FareTarget Benchmark Check"}
                       </span>
-                      <span
-                        style={{
-                          padding: "2px 8px",
-                          borderRadius: 999,
-                          fontWeight: 700,
-                          fontSize: "0.7rem",
-                          background: factCheckReport.benchmarkSource === "travelpayouts_live" ? "#DCFCE7" : "#FEF3C7",
-                          color: factCheckReport.benchmarkSource === "travelpayouts_live" ? "#166534" : "#92400E",
-                        }}
-                      >
+                      <span className="ta-ed-mini-pill">
                         {factCheckReport.benchmarkSource === "travelpayouts_live" ? "Live Fare Cache" : "Demo / No Live Fare"}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setFactCheckReport(null)}
-                      style={{ background: "transparent", border: "none", color: "#64748B", cursor: "pointer", fontWeight: 700 }}
+                      className="ta-ed-icon-btn"
+                      aria-label="ปิดผลตรวจ"
                     >
-                      ✕ ปิด
+                      <AdminIcon name="x" size={15} />
                     </button>
                   </div>
-
                   <div style={{ color: "#1E293B", fontWeight: 600 }}>{factCheckReport.summaryTh}</div>
-
                   {factCheckReport.claims.length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                       {factCheckReport.claims.map((c, i) => (
-                        <div
-                          key={i}
-                          style={{
-                            background: "#FFFFFF",
-                            border: "1px solid #E2E8F0",
-                            borderRadius: 8,
-                            padding: "8px 10px",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 2,
-                          }}
-                        >
+                        <div key={i} className="ta-ed-claim-row">
                           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                            <span
-                              style={{
-                                fontWeight: 800,
-                                fontSize: "0.7rem",
-                                padding: "1px 7px",
-                                borderRadius: 999,
-                                background:
-                                  c.status === "verified"
-                                    ? "#DCFCE7"
-                                    : c.status === "inaccurate"
-                                      ? "#FEE2E2"
-                                      : "#FEF3C7",
-                                color:
-                                  c.status === "verified"
-                                    ? "#166534"
-                                    : c.status === "inaccurate"
-                                      ? "#991B1B"
-                                      : "#92400E",
-                              }}
-                            >
-                              {c.status === "verified" ? "✅ ตรง/ยืนยันแล้ว" : c.status === "inaccurate" ? "🔴 คลาดเคลื่อน" : "⚠️ ควรเช็กเพิ่ม"}
+                            <span className={`ta-ed-claim-badge ${c.status}`}>
+                              {c.status === "verified" ? "ตรง/ยืนยันแล้ว" : c.status === "inaccurate" ? "คลาดเคลื่อน" : "ควรเช็กเพิ่ม"}
                             </span>
                             <span style={{ fontWeight: 700, color: "#0F172A" }}>{c.claim}</span>
                           </div>
                           <div style={{ color: "#475569" }}>{c.reason}</div>
                           {c.suggestedFix && (
-                            <div style={{ color: "#1D4ED8", fontWeight: 600 }}>💡 แนะนำแก้เป็น: {c.suggestedFix}</div>
+                            <div style={{ color: "#1D4ED8", fontWeight: 600 }}>แนะนำแก้เป็น: {c.suggestedFix}</div>
                           )}
                         </div>
                       ))}
                     </div>
                   )}
-
                   {factCheckReport.groundingSources.length > 0 && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", color: "#475569" }}>
                       <strong>แหล่งข้อมูลที่ AI ค้นเช็ก:</strong>
@@ -1771,178 +1926,99 @@ export function AdminBlogStudio() {
 
               {/* AI Rewrite & Image Prompt Panel */}
               {showAiAssist && (
-                <div
-                  style={{
-                    marginTop: 4,
-                    padding: "14px 16px",
-                    borderRadius: 12,
-                    background: "#F8FAFC",
-                    border: "1.5px solid #CBD5E1",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 10,
-                    fontSize: "0.8rem",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-                    <strong style={{ color: "#0F172A", fontSize: "0.86rem" }}>
-                      🤖 สั่ง AI ปรับแก้บทความนี้ / สร้าง Prompt รูป 16:9 (Gemini 3.5 Flash Lite)
-                    </strong>
+                <div className="ta-ed-panel-card">
+                  <div className="ta-ed-panel-head">
+                    <div className="ta-ed-panel-title-group">
+                      <AdminIcon name="sparkles" size={16} />
+                      <strong>สั่ง AI ปรับแก้บทความนี้ / สร้าง Prompt รูป 16:9</strong>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setShowAiAssist(false)}
-                      style={{ background: "transparent", border: "none", color: "#64748B", cursor: "pointer", fontWeight: 700 }}
+                      className="ta-ed-icon-btn"
+                      aria-label="ปิดหน้าต่าง AI"
                     >
-                      ✕ ปิด
+                      <AdminIcon name="x" size={15} />
                     </button>
                   </div>
-
                   <input
                     type="text"
                     value={aiInstruction}
                     onChange={(e) => setAiInstruction(e.target.value)}
                     placeholder="พิมพ์คำสั่งให้ AI เช่น: แปลและเรียบเรียงหัวข้อที่ 1 เป็นภาษาไทยทั้งหมด หรือ ขอ Prompt รูปปราสาทโอซาก้ายามเย็น..."
-                    style={{
-                      width: "100%",
-                      borderRadius: 9,
-                      border: "1px solid #94A3B8",
-                      padding: "9px 12px",
-                      fontSize: "0.82rem",
-                      background: "#FFFFFF",
-                    }}
+                    className="ta-ed-input"
                   />
-
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <button
                       type="button"
                       disabled={aiRunning !== null}
                       onClick={() => void handleAiRewrite()}
-                      style={{
-                        background: "#0284C7",
-                        color: "#FFFFFF",
-                        border: "none",
-                        borderRadius: 9,
-                        padding: "8px 14px",
-                        fontWeight: 800,
-                        fontSize: "0.8rem",
-                        cursor: aiRunning !== null ? "wait" : "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-navy"
                     >
-                      {aiRunning === "rewrite" ? "⏳ AI กำลังรีไรท์..." : "✍️ สั่ง AI รีไรท์ / อัปเดตบทความนี้"}
+                      <AdminIcon name="edit" size={14} />
+                      <span>{aiRunning === "rewrite" ? "AI กำลังรีไรท์..." : "สั่ง AI รีไรท์ / อัปเดตบทความ"}</span>
                     </button>
                     <button
                       type="button"
                       disabled={aiRunning !== null}
                       onClick={() => void handleGenerateImagePrompt()}
-                      style={{
-                        background: "#7C3AED",
-                        color: "#FFFFFF",
-                        border: "none",
-                        borderRadius: 9,
-                        padding: "8px 14px",
-                        fontWeight: 800,
-                        fontSize: "0.8rem",
-                        cursor: aiRunning !== null ? "wait" : "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-outline"
                     >
-                      {aiRunning === "image_prompt" ? "⏳ กำลังคิด Prompt..." : "✨ เจน Prompt รูป 16:9 (สำหรับ Gemini ฟรี)"}
+                      <AdminIcon name="sparkles" size={14} />
+                      <span>{aiRunning === "image_prompt" ? "กำลังคิด Prompt..." : "เจน Prompt รูป 16:9"}</span>
                     </button>
                     <button
                       type="button"
                       disabled={aiRunning !== null}
                       onClick={() => void handleRegenerateCoverApi()}
-                      style={{
-                        background: "#ECFDF5",
-                        color: "#065F46",
-                        border: "1px solid #A7F3D0",
-                        borderRadius: 9,
-                        padding: "8px 12px",
-                        fontWeight: 700,
-                        fontSize: "0.78rem",
-                        cursor: aiRunning !== null ? "wait" : "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-outline"
                     >
-                      {aiRunning === "generate_cover" ? "⏳ กำลังเจนรูป..." : "🖼️ เจนรูปปกอัตโนมัติ (Workers AI)"}
+                      <AdminIcon name="image" size={14} />
+                      <span>{aiRunning === "generate_cover" ? "กำลังเจนรูป..." : "เจนรูปปกอัตโนมัติ (Workers AI)"}</span>
                     </button>
                   </div>
 
                   {generatedImgPrompt && (
-                    <div
-                      style={{
-                        background: "#FFFFFF",
-                        border: "1px solid #DDD6FE",
-                        borderRadius: 10,
-                        padding: "10px 12px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 6,
-                      }}
-                    >
-                      <div style={{ fontWeight: 800, color: "#5B21B6", fontSize: "0.78rem" }}>
-                        Prompt สำหรับวางใน Gemini Nano Banana (16:9 • No Text):
+                    <div className="ta-ed-prompt-result">
+                      <div style={{ fontWeight: 700, color: "#0A192F", fontSize: "0.78rem" }}>
+                        Prompt สำหรับวางใน Gemini (16:9 • No Text):
                       </div>
-                      <div style={{ fontSize: "0.78rem", color: "#1E293B", lineHeight: 1.5, background: "#F5F3FF", padding: "8px 10px", borderRadius: 8 }}>
-                        {generatedImgPrompt.imagePrompt}
-                      </div>
+                      <div className="ta-ed-prompt-box">{generatedImgPrompt.imagePrompt}</div>
                       <div style={{ fontSize: "0.75rem", color: "#475569" }}>
                         <strong>Alt Text แนะนำ:</strong> {generatedImgPrompt.altText}
                       </div>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                         <button
                           type="button"
                           onClick={() => {
                             void navigator.clipboard.writeText(generatedImgPrompt.imagePrompt);
-                            setBannerMsg({ type: "ok", text: "📋 คัดลอก Prompt รูป 16:9 แล้ว! นำไปวางใน Gemini ได้เลย" });
+                            setBannerMsg({ type: "ok", text: "คัดลอก Prompt รูป 16:9 แล้ว นำไปวางใน Gemini ได้เลย" });
                           }}
-                          style={{
-                            background: "#5B21B6",
-                            color: "#FFFFFF",
-                            border: "none",
-                            borderRadius: 7,
-                            padding: "6px 12px",
-                            fontSize: "0.75rem",
-                            fontWeight: 800,
-                            cursor: "pointer",
-                          }}
+                          className="ta-ed-btn ta-ed-btn-navy"
                         >
-                          📋 คัดลอก Prompt
+                          <AdminIcon name="copy" size={13} />
+                          <span>คัดลอก Prompt</span>
                         </button>
                         <a
                           href="https://gemini.google.com/app"
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={{
-                            background: "#EFF6FF",
-                            color: "#1D4ED8",
-                            border: "1px solid #BFDBFE",
-                            borderRadius: 7,
-                            padding: "6px 12px",
-                            fontSize: "0.75rem",
-                            fontWeight: 700,
-                            textDecoration: "none",
-                          }}
+                          className="ta-ed-btn ta-ed-btn-outline"
                         >
-                          ↗ เปิดหน้าเว็บ Gemini (เจนรูปฟรี)
+                          <AdminIcon name="external_link" size={13} />
+                          <span>เปิด Gemini</span>
                         </a>
                         {generatedImgPrompt.altText && (
                           <button
                             type="button"
                             onClick={() => {
                               setForm((prev) => ({ ...prev, cover_image_alt: generatedImgPrompt.altText }));
-                              setBannerMsg({ type: "ok", text: "✅ นำ Alt Text ภาษาไทยไปใส่ในช่อง Alt Text รูปปกแล้ว" });
+                              setBannerMsg({ type: "ok", text: "นำ Alt Text ภาษาไทยไปใส่ในช่อง Alt Text รูปปกแล้ว" });
                             }}
-                            style={{
-                              background: "#F1F5F9",
-                              color: "#0F172A",
-                              border: "1px solid #CBD5E1",
-                              borderRadius: 7,
-                              padding: "6px 12px",
-                              fontSize: "0.75rem",
-                              fontWeight: 700,
-                              cursor: "pointer",
-                            }}
+                            className="ta-ed-btn ta-ed-btn-outline"
                           >
-                            📝 ใช้ Alt Text นี้กับรูปปก
+                            <AdminIcon name="check" size={13} />
+                            <span>ใช้ Alt Text นี้กับรูปปก</span>
                           </button>
                         )}
                       </div>
@@ -1950,533 +2026,307 @@ export function AdminBlogStudio() {
                   )}
                 </div>
               )}
-            </div>
 
-            {/* Editor & Preview Grid */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  viewMode === "split" ? "repeat(auto-fit, minmax(min(100%, 340px), 1fr))" : "minmax(0, 1fr)",
-                gap: 16,
-                alignItems: "start",
-              }}
-            >
-              {/* EDITOR PANE */}
-              {viewMode !== "preview" && (
-                <div
-                  style={{
-                    background: "#FFFFFF",
-                    border: "1px solid #E2E8F0",
-                    borderRadius: 16,
-                    padding: 16,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 12,
-                    minWidth: 0,
-                  }}
-                >
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>หัวข้อหลักบทความ (H1) *</span>
-                      <input
-                        value={form.h1}
-                        onChange={(e) => setForm((p) => ({ ...p, h1: e.target.value }))}
-                        placeholder="เช่น นาริตะ vs ฮาเนดะ ลงสนามบินไหนคุ้มกว่า?"
-                        style={{ width: "100%", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      />
-                    </label>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>URL Slug (a-z, -) *</span>
-                      <input
-                        value={form.slug}
-                        onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
-                        placeholder="narita-vs-haneda"
-                        style={{ width: "100%", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      />
-                    </label>
-                  </div>
-
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>Meta Title</span>
-                      <input
-                        value={form.meta_title}
-                        onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))}
-                        placeholder="Title บน Google Search"
-                        style={{ width: "100%", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      />
-                    </label>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>Tags (คั่นด้วยลูกน้ำ)</span>
-                      <input
-                        value={form.tagsText}
-                        onChange={(e) => setForm((p) => ({ ...p, tagsText: e.target.value }))}
-                        placeholder="โตเกียว, ญี่ปุ่น, ทริคจองตั๋ว"
-                        style={{ width: "100%", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      />
-                    </label>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>หมวดหมู่</span>
-                      <select
-                        value={form.category}
-                        onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                        style={{ width: "100%", minWidth: 0, padding: "8px 8px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      >
-                        <option value="airport-compare">เทียบสนามบิน</option>
-                        <option value="deals-tips">ทริคจองตั๋วถูก</option>
-                        <option value="guides">คู่มือเดินทาง</option>
-                        <option value="news">ข่าว & โปร</option>
-                      </select>
-                    </label>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>ภาษาบทความ (Route)</span>
-                      <select
-                        value={form.lang}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            lang: e.target.value === "en" ? "en" : "th",
-                          }))
-                        }
-                        style={{ width: "100%", minWidth: 0, padding: "8px 8px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      >
-                        <option value="th">🇹🇭 ไทย (/blog/...)</option>
-                        <option value="en">🇬🇧 English (/en/blog/...)</option>
-                      </select>
-                    </label>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>Translation Group ID (คู่แปล hreflang)</span>
-                      <input
-                        value={form.translation_group_id}
-                        onChange={(e) =>
-                          setForm((p) => ({ ...p, translation_group_id: e.target.value }))
-                        }
-                        placeholder="UUID เดียวกันระหว่าง TH ↔ EN (ไม่บังคับ)"
-                        style={{ width: "100%", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      />
-                    </label>
-                  </div>
-
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.78rem", fontWeight: 700 }}>
-                    <span>Meta Description (แนะนำ 120–160 ตัวอักษร)</span>
-                    <textarea
-                      rows={2}
-                      value={form.meta_description}
-                      onChange={(e) => setForm((p) => ({ ...p, meta_description: e.target.value }))}
-                      placeholder="สรุปเนื้อหาสั้นๆ ดึงดูดคลิกบนหน้าค้นหา Google"
-                      style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #CBD5E1", resize: "vertical" }}
+              {/* Editor & Preview Grid */}
+              <div className={`ta-ed-editor-grid${viewMode === "split" ? " is-split" : ""}`}>
+                {viewMode !== "preview" && (
+                  <div className="ta-ed-paper">
+                    {/* Large Notion-Style Editable H1 */}
+                    <input
+                      ref={h1InputRef}
+                      value={form.h1}
+                      onChange={(e) => setForm((p) => ({ ...p, h1: e.target.value }))}
+                      placeholder="ใส่หัวข้อหลักบทความ (H1)..."
+                      aria-label="หัวข้อหลักบทความ (H1)"
+                      className="ta-ed-h1-input"
                     />
-                  </label>
 
-                  {/* Cover Image + Alt Text */}
-                  <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-                    <div className="ta-admin-2col">
-                      <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.76rem", fontWeight: 700, minWidth: 0 }}>
-                        <span>URL รูปปก (1200×630)</span>
-                        <input
-                          value={form.cover_image_url}
-                          onChange={(e) => setForm((p) => ({ ...p, cover_image_url: e.target.value }))}
-                          placeholder="/blog-covers/nrt-vs-hnd.svg หรือ URL จาก Upload"
-                          style={{ width: "100%", padding: "7px 9px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF" }}
-                        />
-                      </label>
-                      <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.76rem", fontWeight: 700, minWidth: 0 }}>
-                        <span>Alt Text รูปปก (สำคัญสำหรับ SEO) *</span>
-                        <input
-                          value={form.cover_image_alt}
-                          onChange={(e) => setForm((p) => ({ ...p, cover_image_alt: e.target.value }))}
-                          placeholder="คำอธิบายรูปภาพปกภาษาไทย..."
-                          style={{ width: "100%", padding: "7px 9px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF" }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* Drag & Drop Media Upload Zone */}
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDragOver(true);
-                    }}
-                    onDragLeave={() => setDragOver(false)}
-                    onDrop={async (e) => {
-                      e.preventDefault();
-                      setDragOver(false);
-                      const f = e.dataTransfer?.files?.[0];
-                      if (f) await handleUploadFile(f);
-                    }}
-                    style={{
-                      border: dragOver ? "2px dashed #0284C7" : "1.5px dashed #94A3B8",
-                      background: dragOver ? "#F0F9FF" : "#F8FAFC",
-                      borderRadius: 12,
-                      padding: 12,
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "#0A192F" }}>
-                        🖼️ อัปโหลดรูปภาพ / Infographic (ลากไฟล์มาวาง หรือ Ctrl+V ในช่องเนื้อหา)
-                      </span>
-                      <div style={{ display: "inline-flex", gap: 6, fontSize: "0.74rem" }}>
-                        <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                          <input
-                            type="radio"
-                            checked={uploadTarget === "inline"}
-                            onChange={() => setUploadTarget("inline")}
-                          />
-                          <span>แทรกในเนื้อหา</span>
-                        </label>
-                        <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                          <input
-                            type="radio"
-                            checked={uploadTarget === "cover"}
-                            onChange={() => setUploadTarget("cover")}
-                          />
-                          <span>ตั้งเป็นรูปปก</span>
-                        </label>
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      <input
-                        value={pendingUploadAlt}
-                        onChange={(e) => setPendingUploadAlt(e.target.value)}
-                        placeholder="กรอก Alt Text ของรูปที่จะอัปโหลดก่อนวาง..."
-                        style={{ flex: 1, minWidth: "min(100%, 180px)", padding: "7px 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: "0.8rem", background: "#FFFFFF" }}
-                      />
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/avif"
-                        style={{ display: "none" }}
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) await handleUploadFile(f);
-                          e.target.value = "";
-                        }}
-                      />
-                      <button
-                        type="button"
-                        disabled={uploading}
-                        onClick={() => fileInputRef.current?.click()}
-                        style={{
-                          background: "#0284C7",
-                          color: "#FFFFFF",
-                          border: "none",
-                          borderRadius: 8,
-                          padding: "7px 14px",
-                          fontWeight: 700,
-                          fontSize: "0.8rem",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {uploading ? "กำลังอัปโหลด..." : "เลือกไฟล์ภาพ"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Markdown Toolbar */}
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {[
-                      { lbl: "+ H2", snip: "\n## หัวข้อย่อยใหม่\n" },
-                      { lbl: "+ H3", snip: "\n### หัวข้อย่อยย่อย\n" },
-                      {
-                        lbl: "+ ตารางเทียบ",
-                        snip: "\n| หัวข้อ | ตัวเลือก A | ตัวเลือก B |\n| --- | --- | --- |\n| ราคา | ... | ... |\n",
-                      },
-                      {
-                        lbl: "+ กล่องสแกน FareTarget",
-                        snip: '\n[scan origin="BKK,DMK" dest="METRO_TYO" label="เช็กราคาโตเกียว ±3 วันตอนนี้"]\n',
-                      },
-                      { lbl: "+ ตำแหน่ง AdSense", snip: "\n[ad]\n" },
-                    ].map((tool) => (
-                      <button
-                        key={tool.lbl}
-                        type="button"
-                        onClick={() => insertAtCursor(tool.snip)}
-                        style={{
-                          background: "#F1F5F9",
-                          color: "#0F172A",
-                          border: "1px solid #CBD5E1",
-                          borderRadius: 8,
-                          padding: "5px 10px",
-                          fontSize: "0.75rem",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        {tool.lbl}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setShowYoutubeBox((v) => !v)}
-                      style={{
-                        background: "#FEF2F2",
-                        color: "#B91C1C",
-                        border: "1px solid #FECACA",
-                        borderRadius: 8,
-                        padding: "5px 10px",
-                        fontSize: "0.75rem",
-                        fontWeight: 700,
-                        cursor: "pointer",
+                    {/* Compact Cover Image Upload & Preview Block */}
+                    <div
+                      className={`ta-ed-cover-block${dragOver ? " drag-over" : ""}`}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragOver(true);
+                      }}
+                      onDragLeave={() => setDragOver(false)}
+                      onDrop={async (e) => {
+                        e.preventDefault();
+                        setDragOver(false);
+                        const f = e.dataTransfer?.files?.[0];
+                        if (f) await handleUploadFile(f);
                       }}
                     >
-                      + แทรกวิดีโอ YouTube
-                    </button>
-                  </div>
+                      <div className="ta-ed-cover-top">
+                        <span className="ta-ed-cover-title">
+                          <AdminIcon name="image" size={15} />
+                          <span>รูปปก & อัปโหลดสื่อ (รองรับลากวาง หรือ Ctrl+V ในเนื้อหา)</span>
+                        </span>
+                        <div className="ta-ed-upload-target-toggle">
+                          <label className="ta-ed-radio-lbl">
+                            <input
+                              type="radio"
+                              checked={uploadTarget === "inline"}
+                              onChange={() => setUploadTarget("inline")}
+                            />
+                            <span>แทรกในเนื้อหา</span>
+                          </label>
+                          <label className="ta-ed-radio-lbl">
+                            <input
+                              type="radio"
+                              checked={uploadTarget === "cover"}
+                              onChange={() => setUploadTarget("cover")}
+                            />
+                            <span>ตั้งเป็นรูปปก</span>
+                          </label>
+                        </div>
+                      </div>
 
-                  {showYoutubeBox && (
-                    <div style={{ display: "flex", gap: 8, background: "#FEF2F2", padding: 10, borderRadius: 10 }}>
-                      <input
-                        value={youtubeDraftUrl}
-                        onChange={(e) => setYoutubeDraftUrl(e.target.value)}
-                        placeholder="วางลิงก์ YouTube เช่น https://www.youtube.com/watch?v=..."
-                        style={{ flex: 1, padding: "7px 10px", borderRadius: 8, border: "1px solid #FCA5A5" }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const vid = extractYouTubeId(youtubeDraftUrl);
-                          if (!vid) {
-                            setBannerMsg({ type: "err", text: "ลิงก์ YouTube ไม่ถูกต้อง" });
-                            return;
-                          }
-                          insertAtCursor(`\n[youtube id="${vid}" title="วิดีโอแนะนำทริป FareTarget"]\n`);
-                          setYoutubeDraftUrl("");
-                          setShowYoutubeBox(false);
-                        }}
-                        style={{
-                          background: "#DC2626",
-                          color: "#FFFFFF",
-                          border: "none",
-                          borderRadius: 8,
-                          padding: "7px 14px",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        แทรกคลิป
-                      </button>
-                    </div>
-                  )}
+                      <div className="ta-ed-cover-fields">
+                        {form.cover_image_url && (
+                          <div className="ta-ed-cover-thumb">
+                            <img src={form.cover_image_url} alt={form.cover_image_alt || "Cover preview"} />
+                          </div>
+                        )}
+                        <div className="ta-ed-cover-inputs">
+                          <input
+                            value={form.cover_image_url}
+                            onChange={(e) => setForm((p) => ({ ...p, cover_image_url: e.target.value }))}
+                            placeholder="URL รูปปก (1200×630) หรืออัปโหลดด้านล่าง..."
+                            className="ta-ed-input"
+                          />
+                          <input
+                            ref={coverAltRef}
+                            value={form.cover_image_alt}
+                            onChange={(e) => setForm((p) => ({ ...p, cover_image_alt: e.target.value }))}
+                            placeholder="Alt Text รูปปก (สำคัญสำหรับ SEO) *"
+                            className="ta-ed-input"
+                          />
+                        </div>
+                      </div>
 
-                  <textarea
-                    ref={markdownRef}
-                    rows={16}
-                    value={form.content_markdown}
-                    onPaste={handlePasteInEditor}
-                    onChange={(e) => setForm((p) => ({ ...p, content_markdown: e.target.value }))}
-                    placeholder="เขียนเนื้อหาบทความ Markdown ที่นี่... (รองรับ Ctrl+V วางภาพ)"
-                    style={{
-                      width: "100%",
-                      padding: 12,
-                      borderRadius: 10,
-                      border: "1.5px solid #CBD5E1",
-                      fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-                      fontSize: "0.84rem",
-                      lineHeight: 1.6,
-                    }}
-                  />
-
-                  {/* Route CTA & FAQs / References compact settings */}
-                  <div className="ta-admin-2col" style={{ gap: 10 }}>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.76rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>Default Scan CTA Origin</span>
-                      <input
-                        value={form.cta_origin}
-                        onChange={(e) => setForm((p) => ({ ...p, cta_origin: e.target.value }))}
-                        placeholder="BKK,DMK"
-                        style={{ width: "100%", padding: "7px 9px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      />
-                    </label>
-                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.76rem", fontWeight: 700, minWidth: 0 }}>
-                      <span>Default Scan CTA Destination</span>
-                      <input
-                        value={form.cta_dest}
-                        onChange={(e) => setForm((p) => ({ ...p, cta_dest: e.target.value }))}
-                        placeholder="COUNTRY_JP หรือ METRO_TYO"
-                        style={{ width: "100%", padding: "7px 9px", borderRadius: 8, border: "1px solid #CBD5E1" }}
-                      />
-                    </label>
-                  </div>
-
-                  {/* FAQs editor (JSON-LD FAQPage) */}
-                  <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                      <strong style={{ fontSize: "0.8rem" }}>❓ คำถามที่พบบ่อย (FAQPage SEO)</strong>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm((p) => ({
-                            ...p,
-                            faqs_json: [...p.faqs_json, { question: "", answer: "" }],
-                          }))
-                        }
-                        style={{ fontSize: "0.74rem", fontWeight: 700, padding: "4px 8px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#F8FAFC", cursor: "pointer" }}
-                      >
-                        + เพิ่มคำถาม
-                      </button>
-                    </div>
-                    {form.faqs_json.map((fq, fi) => (
-                      <div key={fi} className="ta-admin-faq-row">
+                      <div className="ta-ed-upload-row">
                         <input
-                          value={fq.question}
-                          onChange={(e) => {
-                            const next = [...form.faqs_json];
-                            next[fi] = { ...next[fi], question: e.target.value };
-                            setForm((p) => ({ ...p, faqs_json: next }));
-                          }}
-                          placeholder="คำถาม..."
-                          style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: "0.78rem" }}
+                          value={pendingUploadAlt}
+                          onChange={(e) => setPendingUploadAlt(e.target.value)}
+                          placeholder="กรอก Alt Text ของรูปที่จะอัปโหลดก่อนวาง..."
+                          className="ta-ed-input"
                         />
                         <input
-                          value={fq.answer}
-                          onChange={(e) => {
-                            const next = [...form.faqs_json];
-                            next[fi] = { ...next[fi], answer: e.target.value };
-                            setForm((p) => ({ ...p, faqs_json: next }));
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/avif"
+                          style={{ display: "none" }}
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (f) await handleUploadFile(f);
+                            e.target.value = "";
                           }}
-                          placeholder="คำตอบ..."
-                          style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: "0.78rem" }}
                         />
                         <button
                           type="button"
-                          onClick={() =>
-                            setForm((p) => ({
-                              ...p,
-                              faqs_json: p.faqs_json.filter((_, idx) => idx !== fi),
-                            }))
-                          }
-                          style={{ border: "none", background: "#FEE2E2", color: "#B91C1C", borderRadius: 6, padding: "0 9px", cursor: "pointer", fontWeight: 700 }}
+                          disabled={uploading}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="ta-ed-btn ta-ed-btn-outline"
                         >
-                          ✕
+                          <AdminIcon name="upload" size={14} />
+                          <span>{uploading ? "กำลังอัปโหลด..." : "เลือกไฟล์ภาพ"}</span>
                         </button>
                       </div>
-                    ))}
-                  </div>
+                    </div>
 
-                  {/* References editor */}
-                  <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                      <strong style={{ fontSize: "0.8rem" }}>📚 แหล่งอ้างอิง (References สำหรับ E-E-A-T)</strong>
+                    {/* Sticky Block Insert Toolbar */}
+                    <div className="ta-ed-block-toolbar">
+                      {[
+                        { lbl: "+ H2", snip: "\n## หัวข้อย่อยใหม่\n" },
+                        { lbl: "+ H3", snip: "\n### หัวข้อย่อยย่อย\n" },
+                        {
+                          lbl: "+ ตารางเทียบ",
+                          snip: "\n| หัวข้อ | ตัวเลือก A | ตัวเลือก B |\n| --- | --- | --- |\n| ราคา | ... | ... |\n",
+                        },
+                        {
+                          lbl: "+ กล่องสแกน FareTarget",
+                          snip: '\n[scan origin="BKK,DMK" dest="METRO_TYO" label="เช็กราคาโตเกียว ±3 วันตอนนี้"]\n',
+                        },
+                        { lbl: "+ ตำแหน่ง AdSense", snip: "\n[ad]\n" },
+                      ].map((tool) => (
+                        <button
+                          key={tool.lbl}
+                          type="button"
+                          onClick={() => insertAtCursor(tool.snip)}
+                          className="ta-ed-block-btn"
+                        >
+                          {tool.lbl}
+                        </button>
+                      ))}
                       <button
                         type="button"
-                        onClick={() =>
-                          setForm((p) => ({
-                            ...p,
-                            references_json: [...p.references_json, { title: "", url: "" }],
-                          }))
-                        }
-                        style={{ fontSize: "0.74rem", fontWeight: 700, padding: "4px 8px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#F8FAFC", cursor: "pointer" }}
+                        onClick={() => setShowYoutubeBox((v) => !v)}
+                        className="ta-ed-block-btn yt"
                       >
-                        + เพิ่มอ้างอิง
+                        <AdminIcon name="youtube" size={13} />
+                        <span>+ YouTube</span>
                       </button>
                     </div>
-                    {form.references_json.map((r, ri) => (
-                      <div key={ri} className="ta-admin-ref-row">
+
+                    {showYoutubeBox && (
+                      <div className="ta-ed-yt-box">
                         <input
-                          value={r.title}
-                          onChange={(e) => {
-                            const next = [...form.references_json];
-                            next[ri] = { ...next[ri], title: e.target.value };
-                            setForm((p) => ({ ...p, references_json: next }));
-                          }}
-                          placeholder="ชื่อแหล่งอ้างอิง"
-                          style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: "0.78rem" }}
-                        />
-                        <input
-                          value={r.url}
-                          onChange={(e) => {
-                            const next = [...form.references_json];
-                            next[ri] = { ...next[ri], url: e.target.value };
-                            setForm((p) => ({ ...p, references_json: next }));
-                          }}
-                          placeholder="https://..."
-                          style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: "0.78rem" }}
+                          value={youtubeDraftUrl}
+                          onChange={(e) => setYoutubeDraftUrl(e.target.value)}
+                          placeholder="วางลิงก์ YouTube เช่น https://www.youtube.com/watch?v=..."
+                          className="ta-ed-input"
                         />
                         <button
                           type="button"
-                          onClick={() =>
-                            setForm((p) => ({
-                              ...p,
-                              references_json: p.references_json.filter((_, idx) => idx !== ri),
-                            }))
-                          }
-                          style={{ border: "none", background: "#FEE2E2", color: "#B91C1C", borderRadius: 6, padding: "0 9px", cursor: "pointer", fontWeight: 700 }}
+                          onClick={() => {
+                            const vid = extractYouTubeId(youtubeDraftUrl);
+                            if (!vid) {
+                              setBannerMsg({ type: "err", text: "ลิงก์ YouTube ไม่ถูกต้อง" });
+                              return;
+                            }
+                            insertAtCursor(`\n[youtube id="${vid}" title="วิดีโอแนะนำทริป FareTarget"]\n`);
+                            setYoutubeDraftUrl("");
+                            setShowYoutubeBox(false);
+                          }}
+                          className="ta-ed-btn ta-ed-btn-navy"
                         >
-                          ✕
+                          แทรกคลิป
                         </button>
                       </div>
-                    ))}
-                  </div>
+                    )}
 
-                  {/* Admin Notes */}
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.76rem", fontWeight: 700 }}>
-                    <span>บันทึกสำหรับ Admin / AI Queue Notes</span>
-                    <input
-                      value={form.admin_notes}
-                      onChange={(e) => setForm((p) => ({ ...p, admin_notes: e.target.value }))}
-                      placeholder="หมายเหตุการตรวจทาน..."
-                      style={{ padding: "7px 9px", borderRadius: 8, border: "1px solid #CBD5E1" }}
+                    {/* Spacious Markdown Editor */}
+                    <textarea
+                      ref={markdownRef}
+                      rows={20}
+                      value={form.content_markdown}
+                      onPaste={handlePasteInEditor}
+                      onChange={(e) => setForm((p) => ({ ...p, content_markdown: e.target.value }))}
+                      placeholder="เริ่มเขียนเนื้อหาบทความ Markdown ที่นี่... (รองรับ Ctrl+V วางภาพ)"
+                      className="ta-ed-markdown"
                     />
-                  </label>
-                </div>
-              )}
-
-              {/* LIVE PREVIEW PANE */}
-              {viewMode !== "edit" && (
-                <div
-                  style={{
-                    background: "#FFFFFF",
-                    border: "1px solid #E2E8F0",
-                    borderRadius: 16,
-                    padding: 20,
-                    minWidth: 0,
-                    maxHeight: viewMode === "split" ? "82vh" : undefined,
-                    overflowY: viewMode === "split" ? "auto" : undefined,
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid #E2E8F0" }}>
-                    <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "#0284C7", display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <BrandIcon name="info" size={14} color="#0284C7" accent="#38BDF8" />
-                      <span>LIVE PREVIEW (หน้าเว็บจริงก่อน Approve)</span>
-                    </span>
-                    <span style={{ ...statusBadgeStyle(form.status), fontSize: "0.72rem", fontWeight: 800, padding: "2px 9px", borderRadius: 999 }}>
-                      {statusLabel(form.status)}
-                    </span>
                   </div>
+                )}
 
-                  <h1 style={{ margin: "0 0 12px", fontSize: "1.45rem", fontWeight: 800, color: "#0A192F", lineHeight: 1.35 }}>
-                    {form.h1 || "(ตัวอย่างหัวข้อ H1)"}
-                  </h1>
+                {/* LIVE PREVIEW PANE */}
+                {viewMode !== "edit" && (
+                  <div className={`ta-ed-preview-paper${viewMode === "split" ? " is-split" : ""}`}>
+                    <div className="ta-ed-preview-head">
+                      <span className="ta-ed-preview-label">
+                        <AdminIcon name="eye" size={14} />
+                        <span>LIVE PREVIEW (หน้าเว็บจริงก่อน Approve)</span>
+                      </span>
+                      <span
+                        style={{
+                          ...statusBadgeStyle(form.status),
+                          fontSize: "0.72rem",
+                          fontWeight: 700,
+                          padding: "2px 9px",
+                          borderRadius: 9999,
+                        }}
+                      >
+                        {statusLabel(form.status)}
+                      </span>
+                    </div>
 
-                  {form.cover_image_url && (
-                    <figure style={{ margin: "0 0 16px", borderRadius: 12, overflow: "hidden", border: form.cover_image_alt.trim() ? "1px solid #E2E8F0" : "2px solid #EF4444", background: "#0A192F" }}>
-                      <img
-                        src={form.cover_image_url}
-                        alt={form.cover_image_alt || "missing alt"}
-                        style={{ width: "100%", height: "auto", maxHeight: 380, objectFit: "contain", display: "block", background: "#0A192F" }}
-                      />
-                      {!form.cover_image_alt.trim() && (
-                        <figcaption style={{ padding: 8, background: "#FEF2F2", color: "#B91C1C", fontSize: "0.76rem", fontWeight: 700 }}>
-                          ⚠️ รูปภาพปกยังขาด Alt Text
-                        </figcaption>
-                      )}
-                    </figure>
-                  )}
+                    <h1 style={{ margin: "0 0 12px", fontSize: "1.45rem", fontWeight: 800, color: "#0A192F", lineHeight: 1.35 }}>
+                      {form.h1 || "(ตัวอย่างหัวข้อ H1)"}
+                    </h1>
 
-                  <BlogArticleRenderer markdown={form.content_markdown} showAdminWarnings />
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
+                    {form.cover_image_url && (
+                      <figure
+                        style={{
+                          margin: "0 0 16px",
+                          borderRadius: 12,
+                          overflow: "hidden",
+                          border: form.cover_image_alt.trim() ? "1px solid #E2E8F0" : "2px solid #EF4444",
+                          background: "#0A192F",
+                        }}
+                      >
+                        <img
+                          src={form.cover_image_url}
+                          alt={form.cover_image_alt || "missing alt"}
+                          style={{ width: "100%", height: "auto", maxHeight: 380, objectFit: "contain", display: "block", background: "#0A192F" }}
+                        />
+                        {!form.cover_image_alt.trim() && (
+                          <figcaption style={{ padding: 8, background: "#FEF2F2", color: "#B91C1C", fontSize: "0.76rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+                            <AdminIcon name="alert_triangle" size={14} />
+                            <span>รูปภาพปกยังขาด Alt Text</span>
+                          </figcaption>
+                        )}
+                      </figure>
+                    )}
+
+                    <BlogArticleRenderer markdown={form.content_markdown} showAdminWarnings />
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* RIGHT INSPECTOR SIDEBAR (Desktop - auto-hidden in Split mode) */}
+            {!inspectorHidden && (
+              <aside className="ta-ed-right-inspector">
+                {renderInspectorBody()}
+              </aside>
+            )}
+          </div>
         )}
       </main>
+
+      {/* MOBILE STICKY BOTTOM ACTION BAR */}
+      {studioMode === "editor" && (
+        <div className="ta-ed-mobile-bottombar">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleSave("draft")}
+            className="ta-ed-btn ta-ed-btn-outline ta-ed-mobile-action"
+          >
+            <AdminIcon name="save" size={15} />
+            <span>บันทึก Draft</span>
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleSave("published")}
+            className={`ta-ed-btn ta-ed-btn-primary ta-ed-mobile-action${
+              seoAudit.canPublish ? "" : " muted"
+            }`}
+          >
+            <AdminIcon name="check_circle" size={15} />
+            <span>{saving ? "กำลังบันทึก..." : "Approve & Publish"}</span>
+          </button>
+        </div>
+      )}
+
+      {/* MOBILE SLIDE-OVER DRAWER: LEFT QUEUE */}
+      {mobileQueueOpen && (
+        <div className="ta-ed-drawer-backdrop" onClick={() => setMobileQueueOpen(false)}>
+          <div className="ta-ed-drawer left" onClick={(e) => e.stopPropagation()}>
+            {renderQueueBody()}
+          </div>
+        </div>
+      )}
+
+      {/* MOBILE SLIDE-OVER DRAWER: RIGHT INSPECTOR */}
+      {mobileInspectorOpen && (
+        <div className="ta-ed-drawer-backdrop" onClick={() => setMobileInspectorOpen(false)}>
+          <div className="ta-ed-drawer right" onClick={(e) => e.stopPropagation()}>
+            <div className="ta-ed-drawer-mob-head">
+              <strong>ตั้งค่า & SEO</strong>
+              <button
+                type="button"
+                className="ta-ed-icon-btn"
+                onClick={() => setMobileInspectorOpen(false)}
+                aria-label="ปิดหน้าต่างตั้งค่า"
+              >
+                <AdminIcon name="x" size={16} />
+              </button>
+            </div>
+            {renderInspectorBody()}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { formatThaiShortDateCe } from "@/lib/i18n";
 import { SEO_ROUTE_GUIDES } from "@/lib/seo-routes";
 import type { SmartPlusDays, TripType } from "@/lib/types";
 import { addDaysIso, getBangkokTodayIso, isValidIsoDate } from "@/lib/validation";
+import { AdminIcon } from "@/components/AdminEditorialIcons";
 
 const SAMPLE_GROUP_QUESTIONS = [
   "หาตั๋วไปกลับ สุวรรณภูมิ-อุบล 30หรือ31ก็ได้ค่ะ ขากลับวันที่3",
@@ -144,6 +145,7 @@ export function AdminFacebookPanel() {
   const [copilotData, setCopilotData] = useState<GroupCopilotResponse | null>(null);
   const [selectedCardMode, setSelectedCardMode] = useState<"oneway" | "roundtrip" | "exact">("oneway");
   const [copyingImage, setCopyingImage] = useState(false);
+  const [showGroupTips, setShowGroupTips] = useState(false);
 
   // Live Pre-Scan Understanding Summary (updates immediately as user types or edits overrides)
   const liveParsedPreview = useMemo(() => {
@@ -303,7 +305,7 @@ export function AdminFacebookPanel() {
       }
       setNewRuleLabel("");
       await loadScheduleRules();
-      showToast("ok", `✅ เพิ่มตารางโพสต์ "${json.rule.label}" เวลา ${json.rule.post_time} น. เรียบร้อยแล้ว!`);
+      showToast("ok", `เพิ่มตารางโพสต์ "${json.rule.label}" เวลา ${json.rule.post_time} น. เรียบร้อยแล้ว`);
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
     } finally {
@@ -320,7 +322,7 @@ export function AdminFacebookPanel() {
       });
       if (resp.ok) {
         await loadScheduleRules();
-        showToast("ok", !rule.enabled ? `✅ เปิดใช้งาน "${rule.label || rule.post_time}" แล้ว` : `⏸️ ปิดใช้งาน "${rule.label || rule.post_time}" ชั่วคราวแล้ว`);
+        showToast("ok", !rule.enabled ? `เปิดใช้งาน "${rule.label || rule.post_time}" แล้ว` : `ปิดใช้งาน "${rule.label || rule.post_time}" ชั่วคราวแล้ว`);
       }
     } catch {
       showToast("err", "อัปเดตสถานะไม่สำเร็จ");
@@ -334,7 +336,7 @@ export function AdminFacebookPanel() {
       });
       if (resp.ok) {
         await loadScheduleRules();
-        showToast("ok", `🗑️ ลบตารางเวลา "${rule.label || rule.post_time}" แล้ว`);
+        showToast("ok", `ลบตารางเวลา "${rule.label || rule.post_time}" แล้ว`);
       }
     } catch {
       showToast("err", "ลบตารางเวลาไม่สำเร็จ");
@@ -362,10 +364,10 @@ export function AdminFacebookPanel() {
       await loadSocialQueue();
       const count = json.executed?.length || 0;
       if (count === 0) {
-        showToast("ok", "⏰ ตรวจสอบแล้ว: ยังไม่มีรอบเวลาที่ถึงกำหนดในชั่วโมงนี้ (หรือรันครบแล้วในวันนี้)");
+        showToast("ok", "ตรวจสอบแล้ว: ยังไม่มีรอบเวลาที่ถึงกำหนดในชั่วโมงนี้ (หรือรันครบแล้วในวันนี้)");
       } else {
         const summary = json.executed!.map((x) => `${x.dest} (${x.status})`).join(", ");
-        showToast("ok", `🚀 รันสำเร็จ ${count} รอบ: ${summary}`);
+        showToast("ok", `รันสำเร็จ ${count} รอบ: ${summary}`);
       }
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "รันตารางเวลาไม่สำเร็จ");
@@ -412,8 +414,8 @@ export function AdminFacebookPanel() {
       showToast(
         "ok",
         addedCount > 0
-          ? `⚡ เพิ่มสูตรโพสต์ ${addedCount} รอบ (09:00, 12:30, 17:30, 20:30) เรียบร้อยแล้ว!`
-          : "✅ มีสูตร 4 รอบ/วันครบอยู่แล้ว (ไม่เพิ่มซ้ำ)"
+          ? `เพิ่มสูตรโพสต์ ${addedCount} รอบ (09:00, 12:30, 17:30, 20:30) เรียบร้อยแล้ว`
+          : "มีสูตร 4 รอบ/วันครบอยู่แล้ว (ไม่เพิ่มซ้ำ)"
       );
     } catch {
       showToast("err", "เพิ่มสูตรตั้งเวลาไม่สำเร็จ");
@@ -431,7 +433,7 @@ export function AdminFacebookPanel() {
       else seen.add(key);
     }
     if (toDelete.length === 0) {
-      showToast("ok", "✅ ไม่มีรอบเวลาที่ซ้ำกันครับ");
+      showToast("ok", "ไม่มีรอบเวลาที่ซ้ำกัน");
       return;
     }
     setSavingSchedule(true);
@@ -442,7 +444,7 @@ export function AdminFacebookPanel() {
         });
       }
       await loadScheduleRules();
-      showToast("ok", `🧹 ลบรายการซ้ำออก ${toDelete.length} รอบเรียบร้อยแล้ว!`);
+      showToast("ok", `ลบรายการซ้ำออก ${toDelete.length} รอบเรียบร้อยแล้ว`);
     } catch {
       showToast("err", "ลบรายการซ้ำไม่สำเร็จ");
     } finally {
@@ -485,7 +487,7 @@ export function AdminFacebookPanel() {
       setSelectedCardMode(json.parsed.tripType === "One-way" ? "roundtrip" : "oneway");
       showToast(
         "ok",
-        `🎯 สแกนเสร็จสมบูรณ์! พบราคาดีที่สุดวันที่ ${json.bestOverallDeal.depDateTh} (${json.bestOverallDeal.pricePerAdultThb.toLocaleString("en-US")} บาท)`
+        `สแกนเสร็จสมบูรณ์ พบราคาดีที่สุดวันที่ ${json.bestOverallDeal.depDateTh} (${json.bestOverallDeal.pricePerAdultThb.toLocaleString("en-US")} บาท)`
       );
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการเชื่อมต่อ");
@@ -515,7 +517,7 @@ export function AdminFacebookPanel() {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
         showToast(
           "ok",
-          "✅ คัดลอกรูปการ์ดตั๋ว PNG ลง Clipboard แล้ว! สลับไปช่องคอมเมนต์ Facebook แล้วกด Ctrl+V (หรือคลิกขวาวาง) ได้เลย"
+          "คัดลอกรูปการ์ดตั๋ว PNG ลง Clipboard แล้ว — สลับไปช่องคอมเมนต์ Facebook แล้วกด Ctrl+V ได้เลย"
         );
       } else {
         throw new Error("เบราว์เซอร์นี้ไม่รองรับการคัดลอกรูปลง Clipboard กรุณากดปุ่มดาวน์โหลดรูป PNG แทน");
@@ -542,7 +544,7 @@ export function AdminFacebookPanel() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast("ok", `⬇️ ดาวน์โหลดรูปการ์ด ${filename} เรียบร้อยแล้ว!`);
+      showToast("ok", `ดาวน์โหลดรูปการ์ด ${filename} เรียบร้อยแล้ว`);
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "ดาวน์โหลดรูป PNG ไม่สำเร็จ");
     } finally {
@@ -553,7 +555,7 @@ export function AdminFacebookPanel() {
   const handleCopyText = async (txt: string, label: string) => {
     try {
       await navigator.clipboard.writeText(txt);
-      showToast("ok", `📋 คัดลอก "${label}" แล้ว!`);
+      showToast("ok", `คัดลอก "${label}" แล้ว`);
     } catch {
       showToast("err", "ไม่สามารถคัดลอกข้อความได้");
     }
@@ -593,8 +595,8 @@ export function AdminFacebookPanel() {
       showToast(
         "ok",
         autoPublish && json.publishResult?.published
-          ? `🚀 โพสต์ขึ้นเพจ Facebook FareTarget พร้อมคอมเมนต์แรกเรียบร้อยแล้ว!`
-          : `✨ สร้างดราฟต์โพสต์ Facebook + รูปการ์ดตั๋ว + คอมเมนต์แรกเรียบร้อยแล้ว!`
+          ? "โพสต์ขึ้นเพจ Facebook FareTarget พร้อมคอมเมนต์แรกเรียบร้อยแล้ว"
+          : "สร้างดราฟต์โพสต์ Facebook พร้อมรูปการ์ดตั๋วและคอมเมนต์แรกเรียบร้อยแล้ว"
       );
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
@@ -625,7 +627,7 @@ export function AdminFacebookPanel() {
       }
       setLastPublishResult(json.result);
       if (json.result.published) {
-        showToast("ok", `🚀 โพสต์รูปพร้อมวางลิงก์ในคอมเมนต์แรกบนเพจ FareTarget สำเร็จ!`);
+        showToast("ok", "โพสต์รูปพร้อมวางลิงก์ในคอมเมนต์แรกบนเพจ FareTarget สำเร็จ");
         await loadSocialQueue();
       } else {
         showToast("err", json.result.error || "ยังไม่ได้ตั้งค่า Facebook Page Access Token");
@@ -638,112 +640,67 @@ export function AdminFacebookPanel() {
   const activeCard = getActiveCopilotCard();
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      {/* Top Mode Switcher Header */}
-      <div
-        style={{
-          background: "linear-gradient(135deg, #0A192F 0%, #1E1B4B 55%, #0F172A 100%)",
-          borderRadius: 18,
-          padding: "20px 24px",
-          color: "#FFFFFF",
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 16,
-          boxShadow: "0 12px 30px rgba(10, 25, 47, 0.22)",
-        }}
-      >
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-            <span
-              style={{
-                background: "rgba(54, 206, 102, 0.2)",
-                border: "1px solid #36CE66",
-                color: "#86EFAC",
-                fontSize: "0.72rem",
-                fontWeight: 800,
-                padding: "3px 10px",
-                borderRadius: 999,
-                letterSpacing: "0.06em",
-              }}
-            >
-              PHASE 3 • FACEBOOK GROWTH ENGINE
-            </span>
-            <span style={{ fontSize: "0.78rem", color: "#CBD5E1" }}>
-              เพจ FareTarget • ระบบตอบคำถามในกลุ่ม & โพสต์ตั๋วถูกประจำวัน
-            </span>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {/* Light Editorial Sub-Header & Underline Segmented Sub-Tabs */}
+      <div className="ta-ed-subtabs-card">
+        <div className="ta-ed-subtabs-head">
+          <div>
+            <h2 className="ta-ed-subtabs-title">
+              <AdminIcon name="megaphone" size={18} />
+              <span>Facebook Growth &amp; Page Automation</span>
+            </h2>
+            <p className="ta-ed-subtabs-sub">
+              ระบบสแกนตอบคำถามตั๋วในกลุ่ม Facebook, สร้างโพสต์ตั๋วถูกประจำวัน และตั้งเวลาโพสต์อัตโนมัติ
+            </p>
           </div>
-          <h2 style={{ fontSize: "1.28rem", fontWeight: 800, margin: 0 }}>
-            🎯 ระบบสแกนตอบคำถามตั๋วใน Facebook Group & โพสต์เพจอัตโนมัติ
-          </h2>
+          <span className="ta-ed-mini-pill">
+            {fbGraphConfigured ? "Graph API: เชื่อมต่อแล้ว" : "โหมด Copy & Paste / รอ Token"}
+          </span>
         </div>
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <nav className="ta-ed-subtabs-bar" aria-label="Facebook Workspace Tabs">
           <button
             type="button"
             onClick={() => setSubTab("group_copilot")}
-            style={{
-              padding: "10px 18px",
-              borderRadius: 999,
-              fontWeight: 800,
-              fontSize: "0.84rem",
-              cursor: "pointer",
-              border: subTab === "group_copilot" ? "2px solid #36CE66" : "1px solid rgba(255,255,255,0.25)",
-              background: subTab === "group_copilot" ? "#36CE66" : "rgba(255,255,255,0.1)",
-              color: subTab === "group_copilot" ? "#062814" : "#FFFFFF",
-            }}
+            className={`ta-ed-subtab${subTab === "group_copilot" ? " active" : ""}`}
           >
-            💬 1. สแกนตอบคำถามใน Facebook Group (Copilot)
+            <AdminIcon name="message_square" size={15} />
+            <span>1. สแกนตอบคำถาม</span>
           </button>
           <button
             type="button"
             onClick={() => setSubTab("page_autopost")}
-            style={{
-              padding: "10px 18px",
-              borderRadius: 999,
-              fontWeight: 800,
-              fontSize: "0.84rem",
-              cursor: "pointer",
-              border: subTab === "page_autopost" ? "2px solid #36CE66" : "1px solid rgba(255,255,255,0.25)",
-              background: subTab === "page_autopost" ? "#36CE66" : "rgba(255,255,255,0.1)",
-              color: subTab === "page_autopost" ? "#062814" : "#FFFFFF",
-            }}
+            className={`ta-ed-subtab${subTab === "page_autopost" ? " active" : ""}`}
           >
-            📣 2. ระบบโพสต์ตั๋วถูกประจำวันลงเพจ (Content Pillars)
+            <AdminIcon name="megaphone" size={15} />
+            <span>2. ระบบโพสต์ตั๋วถูก</span>
           </button>
           <button
             type="button"
             onClick={() => setSubTab("schedule_manager")}
-            style={{
-              padding: "10px 18px",
-              borderRadius: 999,
-              fontWeight: 800,
-              fontSize: "0.84rem",
-              cursor: "pointer",
-              border: subTab === "schedule_manager" ? "2px solid #36CE66" : "1px solid rgba(255,255,255,0.25)",
-              background: subTab === "schedule_manager" ? "#36CE66" : "rgba(255,255,255,0.1)",
-              color: subTab === "schedule_manager" ? "#062814" : "#FFFFFF",
-            }}
+            className={`ta-ed-subtab${subTab === "schedule_manager" ? " active" : ""}`}
           >
-            ⏰ 3. ตั้งเวลาโพสต์อัตโนมัติ (Schedule)
+            <AdminIcon name="clock" size={15} />
+            <span>3. ตั้งเวลาโพสต์</span>
           </button>
-        </div>
+        </nav>
       </div>
 
       {toastMsg && (
         <div
+          className="ta-ed-inline"
           style={{
-            padding: "12px 16px",
-            borderRadius: 12,
+            padding: "11px 14px",
+            borderRadius: 10,
             fontWeight: 700,
-            fontSize: "0.86rem",
+            fontSize: "0.84rem",
             background: toastMsg.type === "ok" ? "#ECFDF5" : "#FEF2F2",
             border: toastMsg.type === "ok" ? "1px solid #A7F3D0" : "1px solid #FECACA",
             color: toastMsg.type === "ok" ? "#065F46" : "#B91C1C",
           }}
         >
-          {toastMsg.text}
+          <AdminIcon name={toastMsg.type === "ok" ? "check_circle" : "alert_triangle"} size={16} />
+          <span>{toastMsg.text}</span>
         </div>
       )}
 
@@ -753,8 +710,8 @@ export function AdminFacebookPanel() {
           <section
             style={{
               background: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              borderRadius: 16,
+              border: "1px solid #E5E7EB",
+              borderRadius: 12,
               padding: 18,
               display: "flex",
               flexDirection: "column",
@@ -818,9 +775,10 @@ export function AdminFacebookPanel() {
                 </div>
               </div>
 
-              <details style={{ background: "#F8FAFC", borderRadius: 10, padding: "8px 12px", border: "1px solid #E2E8F0" }}>
-                <summary style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155", cursor: "pointer" }}>
-                  ⚙️ ปรับแต่งสนามบิน / วันเดินทางเอง (เผื่อคนถามพิมพ์ไม่ครบ)
+              <details style={{ background: "#F8FAFC", borderRadius: 10, padding: "8px 12px", border: "1px solid #E5E7EB" }}>
+                <summary className="ta-ed-inline" style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155", cursor: "pointer" }}>
+                  <AdminIcon name="sliders" size={14} />
+                  <span>ปรับแต่งสนามบิน / วันเดินทางเอง (เผื่อคนถามพิมพ์ไม่ครบ)</span>
                 </summary>
                 <div className="ta-admin-2col" style={{ marginTop: 10 }}>
                   <div>
@@ -968,13 +926,10 @@ export function AdminFacebookPanel() {
                 </div>
               </details>
 
-              {/* Live Pre-Scan Understanding Summary Box */}
+              {/* Live Pre-Scan Understanding Summary Box (Mint/Gray Panel) */}
               <div
+                className="ta-ed-summary-panel"
                 style={{
-                  background: "linear-gradient(135deg, #F0F9FF 0%, #ECFDF5 100%)",
-                  border: "1.5px solid #38BDF8",
-                  borderRadius: 12,
-                  padding: "11px 13px",
                   display: "flex",
                   flexDirection: "column",
                   gap: 6,
@@ -983,63 +938,81 @@ export function AdminFacebookPanel() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                  <span style={{ fontWeight: 800, color: "#0369A1" }}>
-                    🧠 สรุปโจทย์ที่ระบบเข้าใจก่อนสแกน
+                  <span className="ta-ed-inline" style={{ fontWeight: 800, color: "#0A192F" }}>
+                    <AdminIcon name="sparkles" size={14} />
+                    <span>สรุปโจทย์ที่ระบบเข้าใจก่อนสแกน</span>
                   </span>
                   <span
+                    className="ta-ed-inline"
                     style={{
                       fontSize: "0.7rem",
                       fontWeight: 800,
                       padding: "2px 8px",
                       borderRadius: 999,
-                      background: liveParsedPreview.tripType === "One-way" ? "#FEF3C7" : "#DCFCE7",
-                      color: liveParsedPreview.tripType === "One-way" ? "#92400E" : "#166534",
+                      background: liveParsedPreview.tripType === "One-way" ? "#FEF3C7" : "#ECFDF5",
+                      color: liveParsedPreview.tripType === "One-way" ? "#92400E" : "#065F46",
                       border:
                         liveParsedPreview.tripType === "One-way"
-                          ? "1px solid #FCD34D"
-                          : "1px solid #86EFAC",
+                          ? "1px solid #FDE68A"
+                          : "1px solid #A7F3D0",
                     }}
                   >
-                    {liveParsedPreview.tripType === "One-way" ? "✈️ ขาไปขาเดียว (One-way)" : "🔁 ไป-กลับ (Round-trip)"}
+                    <AdminIcon name={liveParsedPreview.tripType === "One-way" ? "plane" : "refresh"} size={11} />
+                    <span>
+                      {liveParsedPreview.tripType === "One-way" ? "ขาไปขาเดียว (One-way)" : "ไป-กลับ (Round-trip)"}
+                    </span>
                   </span>
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                  <div>
-                    <span style={{ color: "#0369A1", fontWeight: 800 }}>🛫 ขาไป: </span>
+                  <div className="ta-ed-inline" style={{ flexWrap: "wrap" }}>
+                    <span style={{ color: "#0369A1", fontWeight: 800 }}>ขาไป:</span>
                     <strong>
-                      {liveParsedPreview.originLabelTh} ({liveParsedPreview.origin}) ➔ {liveParsedPreview.destLabelTh} ({liveParsedPreview.dest})
+                      {liveParsedPreview.originLabelTh} ({liveParsedPreview.origin})
                     </strong>
-                    <span style={{ marginLeft: 6, color: "#0F172A", fontWeight: 700 }}>
-                      • วันที่ {liveParsedPreview.depDateTh}
+                    <AdminIcon name="arrow_right" size={12} />
+                    <strong>
+                      {liveParsedPreview.destLabelTh} ({liveParsedPreview.dest})
+                    </strong>
+                    <span style={{ color: "#334155", fontWeight: 700 }}>
+                      · วันที่ {liveParsedPreview.depDateTh}
                       {liveParsedPreview.altDepDateTh ? ` (หรือ ${liveParsedPreview.altDepDateTh})` : ""}
                     </span>
                   </div>
 
                   {liveParsedPreview.tripType === "Round-trip" && liveParsedPreview.retDateTh && (
-                    <div>
-                      <span style={{ color: "#047857", fontWeight: 800 }}>🛬 ขากลับ: </span>
+                    <div className="ta-ed-inline" style={{ flexWrap: "wrap" }}>
+                      <span style={{ color: "#047857", fontWeight: 800 }}>ขากลับ:</span>
                       <strong>
-                        {liveParsedPreview.destLabelTh} ({liveParsedPreview.dest}) ➔ {liveParsedPreview.originLabelTh} ({liveParsedPreview.origin})
+                        {liveParsedPreview.destLabelTh} ({liveParsedPreview.dest})
                       </strong>
-                      <span style={{ marginLeft: 6, color: "#0F172A", fontWeight: 700 }}>
-                        • วันที่ {liveParsedPreview.retDateTh}
+                      <AdminIcon name="arrow_right" size={12} />
+                      <strong>
+                        {liveParsedPreview.originLabelTh} ({liveParsedPreview.origin})
+                      </strong>
+                      <span style={{ color: "#334155", fontWeight: 700 }}>
+                        · วันที่ {liveParsedPreview.retDateTh}
                       </span>
                     </div>
                   )}
 
                   <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 2 }}>
-                    <span style={{ color: "#475569", fontWeight: 700 }}>
-                      🎯 โหมดสแกน: <strong style={{ color: "#0A192F" }}>{liveParsedPreview.plusDays === 0 ? "วันเป๊ะๆ" : `+${liveParsedPreview.plusDays} วัน`}</strong> • 👤 <strong>{liveParsedPreview.adults} ท่าน</strong>
+                    <span className="ta-ed-inline" style={{ color: "#475569", fontWeight: 700 }}>
+                      <AdminIcon name="sliders" size={12} />
+                      <span>
+                        โหมดสแกน: <strong style={{ color: "#0A192F" }}>{liveParsedPreview.plusDays === 0 ? "วันเป๊ะๆ" : `+${liveParsedPreview.plusDays} วัน`}</strong> ·{" "}
+                        <strong>{liveParsedPreview.adults} ท่าน</strong>
+                      </span>
                     </span>
                     {liveParsedPreview.suggestedPlusDays && liveParsedPreview.plusDays < liveParsedPreview.suggestedPlusDays && (
                       <button
                         type="button"
                         onClick={() => setOverridePlusDays(liveParsedPreview.suggestedPlusDays!)}
+                        className="ta-ed-inline"
                         style={{
                           background: "#FEF3C7",
                           color: "#92400E",
-                          border: "1px solid #F59E0B",
+                          border: "1px solid #FDE68A",
                           borderRadius: 999,
                           padding: "2px 9px",
                           fontSize: "0.71rem",
@@ -1047,7 +1020,8 @@ export function AdminFacebookPanel() {
                           cursor: "pointer",
                         }}
                       >
-                        💡 คนถามเปิดกว้าง (+{liveParsedPreview.suggestedPlusDays} วัน) คลิกสลับเป็น +{liveParsedPreview.suggestedPlusDays} วัน
+                        <AdminIcon name="lightbulb" size={12} />
+                        <span>คนถามเปิดกว้าง (+{liveParsedPreview.suggestedPlusDays} วัน) คลิกสลับ</span>
                       </button>
                     )}
                   </div>
@@ -1057,83 +1031,87 @@ export function AdminFacebookPanel() {
               <button
                 type="submit"
                 disabled={scanningCopilot}
+                className="ta-ed-btn ta-ed-btn-primary"
                 style={{
-                  background: "#36CE66",
-                  color: "#062814",
-                  border: "none",
-                  borderRadius: 12,
-                  padding: "13px 16px",
-                  fontSize: "0.94rem",
+                  height: 44,
+                  fontSize: "0.92rem",
                   fontWeight: 800,
-                  cursor: scanningCopilot ? "wait" : "pointer",
-                  boxShadow: "0 8px 20px rgba(54, 206, 102, 0.28)",
                 }}
               >
-                {scanningCopilot
-                  ? `⏳ กำลังสแกนตั๋ว ${liveParsedPreview.origin} ➔ ${liveParsedPreview.dest}...`
-                  : `🎯 สแกนตั๋ว (${liveParsedPreview.plusDays === 0 ? "วันเป๊ะๆ" : `+${liveParsedPreview.plusDays} วัน`}) & สร้างการ์ดคำตอบ`}
+                <AdminIcon name={scanningCopilot ? "clock" : "search"} size={16} />
+                <span>
+                  {scanningCopilot
+                    ? `กำลังสแกนตั๋ว ${liveParsedPreview.origin} → ${liveParsedPreview.dest}...`
+                    : `สแกนตั๋ว (${liveParsedPreview.plusDays === 0 ? "วันเป๊ะๆ" : `+${liveParsedPreview.plusDays} วัน`}) & สร้างการ์ดคำตอบ`}
+                </span>
               </button>
             </form>
 
-            {/* Quick guide for Facebook Group Search */}
-            <div
-              style={{
-                background: "#F0FDF4",
-                border: "1px solid #BBF7D0",
-                borderRadius: 12,
-                padding: 12,
-                fontSize: "0.78rem",
-                color: "#166534",
-                lineHeight: 1.55,
-              }}
-            >
-              <div style={{ fontWeight: 800, marginBottom: 4 }}>
-                💡 วิธีหาโพสต์คำถามใน Facebook Group ให้เจอเร็วที่สุด:
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span>
-                  1. กดปุ่มค้นหาในกลุ่มตั๋วเครื่องบินด้วยคีย์เวิร์ดด้านล่าง (กรองเฉพาะโพสต์ล่าสุด):
+            {/* Collapsed-by-Default Accordion: Quick guide for Facebook Group Search */}
+            <div className="ta-ed-collapse-box">
+              <button
+                type="button"
+                className="ta-ed-collapse-btn"
+                onClick={() => setShowGroupTips((v) => !v)}
+                aria-expanded={showGroupTips}
+              >
+                <span className="ta-ed-inline">
+                  <AdminIcon name="lightbulb" size={15} />
+                  <span>วิธีหาโพสต์คำถามใน Facebook Group ให้เจอเร็วที่สุด</span>
                 </span>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {[
-                    {
-                      label: "🔍 ค้นหากลุ่ม 'ตั๋วเครื่องบินราคาถูก'",
-                      url: "https://www.facebook.com/search/posts/?q=%E0%B8%AB%E0%B8%B2%E0%B8%95%E0%B8%B1%E0%B9%8B%E0%B8%A7%E0%B9%80%E0%B8%84%E0%B8%A3%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%87%E0%B8%9A%E0%B8%B4%E0%B8%99%E0%B9%84%E0%B8%9B",
-                    },
-                    {
-                      label: "🔍 โพสต์ถาม 'หาตั๋วไปญี่ปุ่น'",
-                      url: "https://www.facebook.com/search/posts/?q=%E0%B8%AB%E0%B8%B2%E0%B8%95%E0%B8%B1%E0%B9%8B%E0%B8%A7%E0%B9%84%E0%B8%9B%E0%B8%8D%E0%B8%B5%E0%B9%88%E0%B8%9B%E0%B8%B8%E0%B9%88%E0%B8%99",
-                    },
-                    {
-                      label: "🔍 โพสต์ถาม 'หาตั๋วไปฮ่องกง'",
-                      url: "https://www.facebook.com/search/posts/?q=%E0%B8%AB%E0%B8%B2%E0%B8%95%E0%B8%B1%E0%B9%8B%E0%B8%A7%E0%B9%84%E0%B8%9B%E0%B8%AE%E0%B9%88%E0%B8%AD%E0%B8%87%E0%B8%81%E0%B8%87",
-                    },
-                  ].map((lk) => (
-                    <a
-                      key={lk.label}
-                      href={lk.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        background: "#FFFFFF",
-                        border: "1px solid #86EFAC",
-                        color: "#15803D",
-                        padding: "4px 9px",
-                        borderRadius: 999,
-                        fontWeight: 700,
-                        fontSize: "0.73rem",
-                        textDecoration: "none",
-                      }}
-                    >
-                      {lk.label} ↗
-                    </a>
-                  ))}
+                <AdminIcon name={showGroupTips ? "chevron_down" : "chevron_right"} size={15} />
+              </button>
+              {showGroupTips && (
+                <div className="ta-ed-collapse-body">
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 10 }}>
+                    <span>
+                      1. กดปุ่มค้นหาในกลุ่มตั๋วเครื่องบินด้วยคีย์เวิร์ดด้านล่าง (กรองเฉพาะโพสต์ล่าสุด):
+                    </span>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {[
+                        {
+                          label: "ค้นหากลุ่ม 'ตั๋วเครื่องบินราคาถูก'",
+                          url: "https://www.facebook.com/search/posts/?q=%E0%B8%AB%E0%B8%B2%E0%B8%95%E0%B8%B1%E0%B9%8B%E0%B8%A7%E0%B9%80%E0%B8%84%E0%B8%A3%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%87%E0%B8%9A%E0%B8%B4%E0%B8%99%E0%B9%84%E0%B8%9B",
+                        },
+                        {
+                          label: "โพสต์ถาม 'หาตั๋วไปญี่ปุ่น'",
+                          url: "https://www.facebook.com/search/posts/?q=%E0%B8%AB%E0%B8%B2%E0%B8%95%E0%B8%B1%E0%B9%8B%E0%B8%A7%E0%B9%84%E0%B8%9B%E0%B8%8D%E0%B8%B5%E0%B9%88%E0%B8%9B%E0%B8%B8%E0%B9%88%E0%B8%99",
+                        },
+                        {
+                          label: "โพสต์ถาม 'หาตั๋วไปฮ่องกง'",
+                          url: "https://www.facebook.com/search/posts/?q=%E0%B8%AB%E0%B8%B2%E0%B8%95%E0%B8%B1%E0%B9%8B%E0%B8%A7%E0%B9%84%E0%B8%9B%E0%B8%AE%E0%B9%88%E0%B8%AD%E0%B8%87%E0%B8%81%E0%B8%87",
+                        },
+                      ].map((lk) => (
+                        <a
+                          key={lk.label}
+                          href={lk.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ta-ed-inline"
+                          style={{
+                            background: "#FFFFFF",
+                            border: "1px solid #D1D5DB",
+                            color: "#0A192F",
+                            padding: "4px 9px",
+                            borderRadius: 999,
+                            fontWeight: 700,
+                            fontSize: "0.73rem",
+                            textDecoration: "none",
+                          }}
+                        >
+                          <AdminIcon name="search" size={12} />
+                          <span>{lk.label}</span>
+                          <AdminIcon name="external_link" size={11} />
+                        </a>
+                      ))}
+                    </div>
+                    <span>
+                      2. หรือติดตั้ง <strong>Chrome Extension: FareTarget Group Copilot</strong> (อยู่ในโฟลเดอร์{" "}
+                      <code>automation/chrome-fb-group-copilot</code>) เพื่อกดปุ่มสแกนใต้โพสต์ใน Facebook ได้ทันที
+                    </span>
+                  </div>
                 </div>
-                <span>
-                  2. หรือติดตั้ง <strong>Chrome Extension: FareTarget Group Copilot</strong> (อยู่ในโฟลเดอร์{" "}
-                  <code>automation/chrome-fb-group-copilot</code>) เพื่อกดปุ่มสแกนใต้โพสต์ใน Facebook ได้ทันที!
-                </span>
-              </div>
+              )}
             </div>
           </section>
 
@@ -1141,8 +1119,8 @@ export function AdminFacebookPanel() {
           <section
             style={{
               background: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              borderRadius: 16,
+              border: "1px solid #E5E7EB",
+              borderRadius: 12,
               padding: 20,
               display: "flex",
               flexDirection: "column",
@@ -1151,12 +1129,14 @@ export function AdminFacebookPanel() {
           >
             {!copilotData ? (
               <div style={{ textAlign: "center", padding: "48px 20px", color: "#64748B" }}>
-                <div style={{ fontSize: "2.2rem", marginBottom: 8 }}>✈️</div>
-                <div style={{ fontWeight: 800, fontSize: "1.05rem", color: "#0A192F", marginBottom: 6 }}>
+                <div style={{ display: "inline-flex", padding: 12, borderRadius: 12, background: "#ECFDF5", border: "1px solid #A7F3D0", color: "#0A192F", marginBottom: 10 }}>
+                  <AdminIcon name="plane" size={24} />
+                </div>
+                <div style={{ fontWeight: 800, fontSize: "1.02rem", color: "#0A192F", marginBottom: 6 }}>
                   พร้อมสแกนคำถามจากกลุ่ม Facebook
                 </div>
                 <p style={{ fontSize: "0.84rem", maxWidth: 460, margin: "0 auto" }}>
-                  กดปุ่ม <strong>&ldquo;🎯 สแกนหาวันถูกสุด & สร้างการ์ดคำตอบ&rdquo;</strong> ทางซ้ายมือ เพื่อสร้างรูปการ์ดตั๋ว PNG (เหมือนในสกรีนแคปของคุณ) พร้อมข้อความตอบกลับอัตโนมัติ
+                  กดปุ่ม <strong>&ldquo;สแกนตั๋ว &amp; สร้างการ์ดคำตอบ&rdquo;</strong> ทางซ้ายมือ เพื่อสร้างรูปการ์ดตั๋ว PNG พร้อมข้อความตอบกลับอัตโนมัติ
                 </p>
               </div>
             ) : (
@@ -1211,8 +1191,9 @@ export function AdminFacebookPanel() {
                     }}
                   >
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                      <div style={{ fontWeight: 800, fontSize: "0.92rem", color: "#86EFAC" }}>
-                        🖼️ รูปการ์ดตั๋ว PNG สำหรับวางในช่องคอมเมนต์ Facebook
+                      <div className="ta-ed-inline" style={{ fontWeight: 800, fontSize: "0.92rem", color: "#86EFAC" }}>
+                        <AdminIcon name="image" size={16} />
+                        <span>รูปการ์ดตั๋ว PNG สำหรับวางในช่องคอมเมนต์ Facebook</span>
                       </div>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         {copilotData.parsed.tripType === "Round-trip" && copilotData.bestOneWayOutDeal && (
@@ -1289,10 +1270,12 @@ export function AdminFacebookPanel() {
                         type="button"
                         disabled={copyingImage}
                         onClick={() => void handleCopyImageToClipboard(activeCard.ogSvgUrl || activeCard.ogPngUrl)}
+                        className="ta-ed-inline"
                         style={{
                           flex: "1 1 240px",
+                          justifyContent: "center",
                           background: "#36CE66",
-                          color: "#062814",
+                          color: "#0A192F",
                           border: "none",
                           borderRadius: 10,
                           padding: "11px 16px",
@@ -1301,9 +1284,12 @@ export function AdminFacebookPanel() {
                           cursor: copyingImage ? "wait" : "pointer",
                         }}
                       >
-                        {copyingImage
-                          ? "กำลังสร้างรูป PNG..."
-                          : "📋 คัดลอกรูปการ์ด PNG (แล้วกด Ctrl+V ในคอมเมนต์ Facebook ได้เลย!)"}
+                        <AdminIcon name="copy" size={15} />
+                        <span>
+                          {copyingImage
+                            ? "กำลังสร้างรูป PNG..."
+                            : "คัดลอกรูปการ์ด PNG (แล้วกด Ctrl+V ในคอมเมนต์ Facebook ได้เลย)"}
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -1314,6 +1300,7 @@ export function AdminFacebookPanel() {
                             `faretarget-${activeCard.origin}-${activeCard.destIata}-${activeCard.depDate}.png`
                           )
                         }
+                        className="ta-ed-inline"
                         style={{
                           background: "rgba(255,255,255,0.12)",
                           color: "#FFFFFF",
@@ -1323,16 +1310,16 @@ export function AdminFacebookPanel() {
                           fontWeight: 700,
                           fontSize: "0.82rem",
                           cursor: copyingImage ? "wait" : "pointer",
-                          display: "inline-flex",
-                          alignItems: "center",
                         }}
                       >
-                        ⬇️ ดาวน์โหลด PNG
+                        <AdminIcon name="upload" size={14} />
+                        <span>ดาวน์โหลด PNG</span>
                       </button>
                       <a
                         href={activeCard.shareDealUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        className="ta-ed-inline"
                         style={{
                           background: "rgba(255,255,255,0.12)",
                           color: "#86EFAC",
@@ -1342,11 +1329,11 @@ export function AdminFacebookPanel() {
                           fontWeight: 700,
                           fontSize: "0.82rem",
                           textDecoration: "none",
-                          display: "inline-flex",
-                          alignItems: "center",
                         }}
                       >
-                        🔗 เปิดหน้าดีล /d/{activeCard.shareCode} ↗
+                        <AdminIcon name="link" size={14} />
+                        <span>เปิดหน้าดีล /d/{activeCard.shareCode}</span>
+                        <AdminIcon name="external_link" size={12} />
                       </a>
                     </div>
                   </div>
@@ -1354,8 +1341,9 @@ export function AdminFacebookPanel() {
 
                 {/* 3 Reply Text Styles */}
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ fontWeight: 800, fontSize: "0.94rem", color: "#0A192F" }}>
-                    💬 เลือกข้อความตอบกลับ (กด Copy ไปวางคู่กับรูปการ์ดด้านบนได้เลย):
+                  <div className="ta-ed-inline" style={{ fontWeight: 800, fontSize: "0.94rem", color: "#0A192F" }}>
+                    <AdminIcon name="message_square" size={16} />
+                    <span>เลือกข้อความตอบกลับ (กด Copy ไปวางคู่กับรูปการ์ดด้านบนได้เลย)</span>
                   </div>
                   {copilotData.replyOptions.map((opt) => (
                     <div
@@ -1380,19 +1368,10 @@ export function AdminFacebookPanel() {
                         <button
                           type="button"
                           onClick={() => void handleCopyText(opt.replyText, opt.label)}
-                          style={{
-                            background: "#0A192F",
-                            color: "#FFFFFF",
-                            border: "none",
-                            borderRadius: 8,
-                            padding: "7px 13px",
-                            fontSize: "0.78rem",
-                            fontWeight: 800,
-                            cursor: "pointer",
-                            whiteSpace: "nowrap",
-                          }}
+                          className="ta-ed-btn ta-ed-btn-navy"
                         >
-                          📋 คัดลอกคำตอบนี้
+                          <AdminIcon name="copy" size={14} />
+                          <span>คัดลอกคำตอบนี้</span>
                         </button>
                       </div>
                       <pre
@@ -1418,15 +1397,16 @@ export function AdminFacebookPanel() {
                 {/* ±3 Days Comparison Matrix */}
                 {copilotData.topAlternatives.length > 1 && (
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: "0.86rem", color: "#0A192F", marginBottom: 8 }}>
-                      📊 ตารางเทียบราคาในระยะ ±3 วัน (คลิกเลือกวันอื่นเพื่อเปลี่ยนรูปการ์ดได้):
+                    <div className="ta-ed-inline" style={{ fontWeight: 800, fontSize: "0.86rem", color: "#0A192F", marginBottom: 8 }}>
+                      <AdminIcon name="bar_chart" size={15} />
+                      <span>ตารางเทียบราคาในระยะ ±3 วัน (คลิกเลือกวันอื่นเพื่อเปลี่ยนรูปการ์ดได้)</span>
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 8 }}>
                       {copilotData.topAlternatives.map((alt) => (
                         <div
                           key={`${alt.shareCode}-${alt.depDate}`}
                           style={{
-                            border: alt.isExactRequestedDate ? "1.5px solid #0284C7" : "1px solid #E2E8F0",
+                            border: alt.isExactRequestedDate ? "1.5px solid #0284C7" : "1px solid #E5E7EB",
                             borderRadius: 10,
                             padding: 10,
                             background: "#FFFFFF",
@@ -1437,35 +1417,45 @@ export function AdminFacebookPanel() {
                           }}
                         >
                           <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
-                            <span>
-                              {alt.origin} ➔ {alt.destIata}
+                            <span className="ta-ed-inline">
+                              <span>{alt.origin}</span>
+                              <AdminIcon name="arrow_right" size={12} />
+                              <span>{alt.destIata}</span>
                             </span>
                             <span style={{ color: "#16A34A" }}>
-                              {alt.pricePerAdultThb.toLocaleString("en-US")} ฿
+                              {alt.pricePerAdultThb.toLocaleString("en-US")} บาท
                             </span>
                           </div>
-                          <div style={{ color: "#334155", fontWeight: 600 }}>
-                            📅 {alt.depDateTh}
-                            {alt.retDateTh ? ` - ${alt.retDateTh}` : ""}
+                          <div className="ta-ed-inline" style={{ color: "#334155", fontWeight: 600 }}>
+                            <AdminIcon name="calendar" size={12} />
+                            <span>
+                              {alt.depDateTh}
+                              {alt.retDateTh ? ` - ${alt.retDateTh}` : ""}
+                            </span>
                           </div>
-                          <div style={{ color: "#64748B", fontSize: "0.73rem" }}>
-                            🛫 {alt.airline} ({alt.stopsLabel})
+                          <div className="ta-ed-inline" style={{ color: "#64748B", fontSize: "0.73rem" }}>
+                            <AdminIcon name="plane" size={12} />
+                            <span>{alt.airline} ({alt.stopsLabel})</span>
                           </div>
                           <button
                             type="button"
                             onClick={() => void handleCopyImageToClipboard(alt.ogSvgUrl || alt.ogPngUrl)}
+                            className="ta-ed-inline"
                             style={{
                               marginTop: 4,
-                              background: "#F1F5F9",
-                              border: "1px solid #CBD5E1",
+                              justifyContent: "center",
+                              background: "#F8FAFC",
+                              border: "1px solid #E5E7EB",
                               borderRadius: 6,
                               padding: "4px 8px",
                               fontSize: "0.72rem",
                               fontWeight: 700,
+                              color: "#0A192F",
                               cursor: "pointer",
                             }}
                           >
-                            📋 คัดลอกการ์ดวันนี้
+                            <AdminIcon name="copy" size={12} />
+                            <span>คัดลอกการ์ดวันนี้</span>
                           </button>
                         </div>
                       ))}
@@ -1482,8 +1472,8 @@ export function AdminFacebookPanel() {
           <section
             style={{
               background: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              borderRadius: 16,
+              border: "1px solid #E5E7EB",
+              borderRadius: 12,
               padding: 18,
               display: "flex",
               flexDirection: "column",
@@ -1566,37 +1556,34 @@ export function AdminFacebookPanel() {
               type="button"
               disabled={generatingDraft}
               onClick={() => void handleGeneratePageDraft(false)}
-              style={{
-                background: "#36CE66",
-                color: "#062814",
-                border: "none",
-                borderRadius: 12,
-                padding: "13px 16px",
-                fontWeight: 800,
-                fontSize: "0.92rem",
-                cursor: generatingDraft ? "wait" : "pointer",
-                boxShadow: "0 8px 20px rgba(54, 206, 102, 0.25)",
-              }}
+              className="ta-ed-btn ta-ed-btn-primary"
+              style={{ height: 44, fontSize: "0.92rem", fontWeight: 800 }}
             >
-              {generatingDraft
-                ? "⏳ กำลังสแกนราคาตั๋ว & เขียนโพสต์ Facebook..."
-                : "✨ สแกนตั๋ว & สร้างโพสต์ Facebook ประจำวัน"}
+              <AdminIcon name={generatingDraft ? "clock" : "sparkles"} size={16} />
+              <span>
+                {generatingDraft
+                  ? "กำลังสแกนราคาตั๋ว & เขียนโพสต์ Facebook..."
+                  : "สแกนตั๋ว & สร้างโพสต์ Facebook ประจำวัน"}
+              </span>
             </button>
 
             <div
               style={{
                 background: fbGraphConfigured ? "#ECFDF5" : "#FFFBEB",
                 border: fbGraphConfigured ? "1px solid #A7F3D0" : "1px solid #FDE68A",
-                borderRadius: 12,
+                borderRadius: 10,
                 padding: 12,
                 fontSize: "0.76rem",
                 color: fbGraphConfigured ? "#065F46" : "#92400E",
                 lineHeight: 1.5,
               }}
             >
-              <strong>
-                สถานะ Facebook Graph API:{" "}
-                {fbGraphConfigured ? "✅ เชื่อมต่อ Page Token แล้ว" : "⚡ โหมด Copy & Paste / รอผูก Page Token"}
+              <strong className="ta-ed-inline">
+                <AdminIcon name={fbGraphConfigured ? "check_circle" : "zap"} size={14} />
+                <span>
+                  สถานะ Facebook Graph API:{" "}
+                  {fbGraphConfigured ? "เชื่อมต่อ Page Token แล้ว" : "โหมด Copy & Paste / รอผูก Page Token"}
+                </span>
               </strong>
               <div style={{ marginTop: 4 }}>
                 {fbGraphConfigured
@@ -1610,8 +1597,8 @@ export function AdminFacebookPanel() {
           <section
             style={{
               background: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              borderRadius: 16,
+              border: "1px solid #E5E7EB",
+              borderRadius: 12,
               padding: 20,
               display: "flex",
               flexDirection: "column",
@@ -1620,7 +1607,7 @@ export function AdminFacebookPanel() {
           >
             {!activeDraft ? (
               <div style={{ textAlign: "center", padding: "48px 20px", color: "#64748B" }}>
-                กดปุ่ม <strong>&ldquo;✨ สแกนตั๋ว & สร้างโพสต์ Facebook ประจำวัน&rdquo;</strong> ทางซ้ายมือเพื่อสร้างโพสต์แรก
+                กดปุ่ม <strong>&ldquo;สแกนตั๋ว &amp; สร้างโพสต์ Facebook ประจำวัน&rdquo;</strong> ทางซ้ายมือเพื่อสร้างโพสต์แรก
               </div>
             ) : (
               <>
@@ -1645,23 +1632,23 @@ export function AdminFacebookPanel() {
                     type="button"
                     disabled={publishingFb}
                     onClick={() => void handlePublishActiveDraftToFacebook()}
+                    className="ta-ed-btn"
                     style={{
                       background: "#1877F2",
                       color: "#FFFFFF",
-                      border: "none",
-                      borderRadius: 10,
-                      padding: "9px 16px",
+                      height: 38,
                       fontWeight: 800,
                       fontSize: "0.84rem",
-                      cursor: publishingFb ? "wait" : "pointer",
                     }}
                   >
-                    {publishingFb ? "กำลังโพสต์..." : "🚀 โพสต์ขึ้นเพจ FareTarget (+ คอมเมนต์แรก)"}
+                    <AdminIcon name="send" size={15} />
+                    <span>{publishingFb ? "กำลังโพสต์..." : "โพสต์ขึ้นเพจ FareTarget (+ คอมเมนต์แรก)"}</span>
                   </button>
                 </div>
 
                 {lastPublishResult && (
                   <div
+                    className="ta-ed-inline"
                     style={{
                       padding: "10px 14px",
                       borderRadius: 10,
@@ -1672,42 +1659,37 @@ export function AdminFacebookPanel() {
                       border: lastPublishResult.published ? "1px solid #A7F3D0" : "1px solid #FECACA",
                     }}
                   >
+                    <AdminIcon name={lastPublishResult.published ? "check_circle" : "alert_triangle"} size={15} />
                     {lastPublishResult.published ? (
-                      <span>
-                        ✅ โพสต์สำเร็จ! Post ID: {lastPublishResult.postId}{" "}
+                      <span className="ta-ed-inline" style={{ flexWrap: "wrap" }}>
+                        <span>โพสต์สำเร็จ Post ID: {lastPublishResult.postId}</span>
                         {lastPublishResult.permalinkUrl && (
-                          <a href={lastPublishResult.permalinkUrl} target="_blank" rel="noopener noreferrer">
-                            เปิดดูโพสต์บน Facebook ↗
+                          <a href={lastPublishResult.permalinkUrl} target="_blank" rel="noopener noreferrer" className="ta-ed-inline">
+                            <span>เปิดดูโพสต์บน Facebook</span>
+                            <AdminIcon name="external_link" size={12} />
                           </a>
                         )}
                       </span>
                     ) : (
-                      <span>ℹ️ {lastPublishResult.error}</span>
+                      <span>{lastPublishResult.error}</span>
                     )}
                   </div>
                 )}
 
                 {/* Image Card Preview */}
-                <div style={{ background: "#0A192F", borderRadius: 14, padding: 14 }}>
+                <div style={{ background: "#0A192F", borderRadius: 12, padding: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                    <span style={{ color: "#86EFAC", fontWeight: 800, fontSize: "0.84rem" }}>
-                      1. รูปภาพประจำโพสต์ (1200×630 PNG)
+                    <span className="ta-ed-inline" style={{ color: "#86EFAC", fontWeight: 800, fontSize: "0.84rem" }}>
+                      <AdminIcon name="image" size={15} />
+                      <span>1. รูปภาพประจำโพสต์ (1200×630 PNG)</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleCopyImageToClipboard(activeDraft.image_url)}
-                      style={{
-                        background: "#36CE66",
-                        color: "#062814",
-                        border: "none",
-                        borderRadius: 8,
-                        padding: "6px 12px",
-                        fontSize: "0.78rem",
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-primary"
                     >
-                      📋 คัดลอกรูปการ์ด PNG
+                      <AdminIcon name="copy" size={14} />
+                      <span>คัดลอกรูปการ์ด PNG</span>
                     </button>
                   </div>
                   <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid rgba(255,255,255,0.2)" }}>
@@ -1729,18 +1711,10 @@ export function AdminFacebookPanel() {
                     <button
                       type="button"
                       onClick={() => void handleCopyText(activeDraft.caption_text, "แคปชันโพสต์หลัก")}
-                      style={{
-                        background: "#0A192F",
-                        color: "#FFFFFF",
-                        border: "none",
-                        borderRadius: 8,
-                        padding: "6px 12px",
-                        fontSize: "0.76rem",
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-navy"
                     >
-                      📋 คัดลอกแคปชัน
+                      <AdminIcon name="copy" size={14} />
+                      <span>คัดลอกแคปชัน</span>
                     </button>
                   </div>
                   <textarea
@@ -1770,18 +1744,10 @@ export function AdminFacebookPanel() {
                     <button
                       type="button"
                       onClick={() => void handleCopyText(activeDraft.first_comment_text, "ข้อความคอมเมนต์แรก")}
-                      style={{
-                        background: "#047857",
-                        color: "#FFFFFF",
-                        border: "none",
-                        borderRadius: 8,
-                        padding: "6px 12px",
-                        fontSize: "0.76rem",
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-primary"
                     >
-                      📋 คัดลอกคอมเมนต์แรก
+                      <AdminIcon name="copy" size={14} />
+                      <span>คัดลอกคอมเมนต์แรก</span>
                     </button>
                   </div>
                   <textarea
@@ -1808,13 +1774,13 @@ export function AdminFacebookPanel() {
         </div>
       ) : (
         /* SUB-TAB 3: DYNAMIC SCHEDULE MANAGER */
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Status & Clock Bar */}
           <div
             style={{
               background: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              borderRadius: 16,
+              border: "1px solid #E5E7EB",
+              borderRadius: 12,
               padding: "14px 18px",
               display: "flex",
               flexWrap: "wrap",
@@ -1825,6 +1791,7 @@ export function AdminFacebookPanel() {
           >
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
               <span
+                className="ta-ed-inline"
                 style={{
                   background: "#EFF6FF",
                   color: "#1D4ED8",
@@ -1835,9 +1802,13 @@ export function AdminFacebookPanel() {
                   fontWeight: 800,
                 }}
               >
-                🇹🇭 เวลาไทยปัจจุบัน: {bangkokClock ? `${bangkokClock.dateIso} • ${bangkokClock.hhmm} น.` : "กำลังโหลด..."}
+                <AdminIcon name="clock" size={13} />
+                <span>
+                  TH เวลาไทยปัจจุบัน: {bangkokClock ? `${bangkokClock.dateIso} · ${bangkokClock.hhmm} น.` : "กำลังโหลด..."}
+                </span>
               </span>
               <span
+                className="ta-ed-inline"
                 style={{
                   background: fbGraphConfigured ? "#ECFDF5" : "#FEF2F2",
                   color: fbGraphConfigured ? "#047857" : "#B91C1C",
@@ -1848,7 +1819,10 @@ export function AdminFacebookPanel() {
                   fontWeight: 800,
                 }}
               >
-                {fbGraphConfigured ? "✅ เชื่อมต่อเพจ Facebook พร้อมโพสต์อัตโนมัติ" : "⚠️ ยังไม่ได้ตั้งค่า FB_PAGE_ACCESS_TOKEN"}
+                <AdminIcon name={fbGraphConfigured ? "check_circle" : "alert_triangle"} size={13} />
+                <span>
+                  {fbGraphConfigured ? "เชื่อมต่อเพจ Facebook พร้อมโพสต์อัตโนมัติ" : "ยังไม่ได้ตั้งค่า FB_PAGE_ACCESS_TOKEN"}
+                </span>
               </span>
             </div>
 
@@ -1857,53 +1831,41 @@ export function AdminFacebookPanel() {
                 type="button"
                 disabled={savingSchedule}
                 onClick={() => void handleAddPreset4Daily()}
-                style={{
-                  background: "#F0FDF4",
-                  color: "#065F46",
-                  border: "1px solid #86EFAC",
-                  borderRadius: 10,
-                  padding: "8px 14px",
-                  fontSize: "0.8rem",
-                  fontWeight: 800,
-                  cursor: savingSchedule ? "wait" : "pointer",
-                }}
+                className="ta-ed-btn ta-ed-btn-outline"
               >
-                ⚡ เพิ่มสูตร 4 รอบ/วัน (09:00, 12:30, 17:30, 20:30)
+                <AdminIcon name="zap" size={14} />
+                <span>เพิ่มสูตร 4 รอบ/วัน (09:00, 12:30, 17:30, 20:30)</span>
               </button>
               <button
                 type="button"
                 disabled={runningTickId !== null}
                 onClick={() => void handleRunScheduleTick()}
-                style={{
-                  background: "#0A192F",
-                  color: "#FFFFFF",
-                  border: "none",
-                  borderRadius: 10,
-                  padding: "8px 14px",
-                  fontSize: "0.8rem",
-                  fontWeight: 800,
-                  cursor: runningTickId !== null ? "wait" : "pointer",
-                }}
+                className="ta-ed-btn ta-ed-btn-navy"
               >
-                {runningTickId === "__all__" ? "⏳ กำลังเช็กและรัน..." : "🔄 เช็กและรันรอบที่ถึงเวลาตอนนี้"}
+                <AdminIcon name={runningTickId === "__all__" ? "clock" : "refresh"} size={14} />
+                <span>{runningTickId === "__all__" ? "กำลังเช็กและรัน..." : "เช็กและรันรอบที่ถึงเวลาตอนนี้"}</span>
               </button>
             </div>
           </div>
 
           {scheduleTableMissing && (
             <div
+              className="ta-ed-inline"
               style={{
                 background: "#FFFBEB",
                 border: "1px solid #FDE68A",
-                borderRadius: 14,
-                padding: 16,
+                borderRadius: 10,
+                padding: 14,
                 color: "#92400E",
                 fontSize: "0.84rem",
                 lineHeight: 1.55,
               }}
             >
-              <strong>⚠️ ยังไม่ได้สร้างตาราง <code>social_schedule_rules</code> ใน Supabase:</strong>{" "}
-              กรุณานำไฟล์ <code>supabase/migrations/008_social_schedule_rules.sql</code> ไปรันใน Supabase SQL Editor เพื่อให้ตารางเวลาถูกบันทึกถาวร (ขณะนี้ระบบเก็บชั่วคราวในหน่วยความจำ)
+              <AdminIcon name="alert_triangle" size={16} />
+              <span>
+                <strong>ยังไม่ได้สร้างตาราง <code>social_schedule_rules</code> ใน Supabase:</strong>{" "}
+                กรุณานำไฟล์ <code>supabase/migrations/008_social_schedule_rules.sql</code> ไปรันใน Supabase SQL Editor เพื่อให้ตารางเวลาถูกบันทึกถาวร (ขณะนี้ระบบเก็บชั่วคราวในหน่วยความจำ)
+              </span>
             </div>
           )}
 
@@ -1912,8 +1874,8 @@ export function AdminFacebookPanel() {
             <section
               style={{
                 background: "#FFFFFF",
-                border: "1px solid #E2E8F0",
-                borderRadius: 16,
+                border: "1px solid #E5E7EB",
+                borderRadius: 12,
                 padding: 18,
                 display: "flex",
                 flexDirection: "column",
@@ -1921,8 +1883,9 @@ export function AdminFacebookPanel() {
               }}
             >
               <div>
-                <div style={{ fontWeight: 800, fontSize: "1rem", color: "#0A192F" }}>
-                  ➕ เพิ่มรอบเวลาโพสต์อัตโนมัติ
+                <div className="ta-ed-inline" style={{ fontWeight: 800, fontSize: "1rem", color: "#0A192F" }}>
+                  <AdminIcon name="plus" size={16} />
+                  <span>เพิ่มรอบเวลาโพสต์อัตโนมัติ</span>
                 </div>
                 <p style={{ fontSize: "0.78rem", color: "#64748B", margin: "4px 0 0", lineHeight: 1.45 }}>
                   กำหนดวันและเวลาไทย (เช่น วันจันทร์ 15:00 น. วันอังคาร 16:00 น.) ระบบจะสแกนราคาสดและโพสต์ลงเพจให้ตรงรอบ
@@ -2011,7 +1974,7 @@ export function AdminFacebookPanel() {
                       onChange={(e) => setNewRuleDest(e.target.value)}
                       style={{ width: "100%", borderRadius: 10, border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: "0.84rem" }}
                     >
-                      <option value="">🎲 อัตโนมัติ (สุ่มเมืองยอดนิยมไม่ซ้ำ)</option>
+                      <option value="">อัตโนมัติ (สุ่มเมืองยอดนิยมไม่ซ้ำ)</option>
                       {SEO_ROUTE_GUIDES.map((g) => (
                         <option key={g.slug} value={g.destCode}>
                           {g.titleTh.replace("ตั๋วเครื่องบิน ", "")} ({g.destCode})
@@ -2047,19 +2010,11 @@ export function AdminFacebookPanel() {
                 <button
                   type="submit"
                   disabled={savingSchedule}
-                  style={{
-                    marginTop: 4,
-                    background: "linear-gradient(135deg, #16A34A 0%, #36CE66 100%)",
-                    color: "#062814",
-                    border: "none",
-                    borderRadius: 12,
-                    padding: "11px 16px",
-                    fontSize: "0.9rem",
-                    fontWeight: 900,
-                    cursor: savingSchedule ? "wait" : "pointer",
-                  }}
+                  className="ta-ed-btn ta-ed-btn-primary"
+                  style={{ marginTop: 4, height: 42, fontSize: "0.9rem", fontWeight: 800 }}
                 >
-                  {savingSchedule ? "⏳ กำลังบันทึก..." : "💾 บันทึกตารางเวลาโพสต์"}
+                  <AdminIcon name={savingSchedule ? "clock" : "save"} size={15} />
+                  <span>{savingSchedule ? "กำลังบันทึก..." : "บันทึกตารางเวลาโพสต์"}</span>
                 </button>
               </form>
             </section>
@@ -2069,57 +2024,45 @@ export function AdminFacebookPanel() {
               <div
                 style={{
                   background: "#FFFFFF",
-                  border: "1px solid #E2E8F0",
-                  borderRadius: 16,
+                  border: "1px solid #E5E7EB",
+                  borderRadius: 12,
                   padding: 18,
                   display: "flex",
                   flexDirection: "column",
                   gap: 12,
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div style={{ fontWeight: 800, fontSize: "1rem", color: "#0A192F" }}>
-                    📅 ตารางเวลาที่ตั้งไว้ ({scheduleRules.length} รอบ)
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <div className="ta-ed-inline" style={{ fontWeight: 800, fontSize: "1rem", color: "#0A192F" }}>
+                    <AdminIcon name="calendar" size={16} />
+                    <span>ตารางเวลาที่ตั้งไว้ ({scheduleRules.length} รอบ)</span>
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
                       type="button"
                       disabled={savingSchedule || scheduleRules.length < 2}
                       onClick={() => void handleDedupeScheduleRules()}
-                      style={{
-                        background: "#FFFBEB",
-                        color: "#92400E",
-                        border: "1px solid #FDE68A",
-                        borderRadius: 8,
-                        padding: "5px 10px",
-                        fontSize: "0.75rem",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-amber"
+                      style={{ height: 30, fontSize: "0.75rem" }}
                     >
-                      🧹 ลบรายการซ้ำ
+                      <AdminIcon name="filter" size={13} />
+                      <span>ลบรายการซ้ำ</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void loadScheduleRules()}
-                      style={{
-                        background: "#F1F5F9",
-                        border: "1px solid #CBD5E1",
-                        borderRadius: 8,
-                        padding: "5px 10px",
-                        fontSize: "0.75rem",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
+                      className="ta-ed-btn ta-ed-btn-outline"
+                      style={{ height: 30, fontSize: "0.75rem" }}
                     >
-                      {loadingSchedules ? "⏳..." : "↻ รีเฟรช"}
+                      <AdminIcon name={loadingSchedules ? "clock" : "refresh"} size={13} />
+                      <span>{loadingSchedules ? "กำลังโหลด..." : "รีเฟรช"}</span>
                     </button>
                   </div>
                 </div>
 
                 {scheduleRules.length === 0 ? (
-                  <div style={{ padding: 20, textAlign: "center", color: "#64748B", fontSize: "0.86rem", background: "#F8FAFC", borderRadius: 12 }}>
-                    ยังไม่มีรอบเวลาที่ตั้งไว้ — เพิ่มจากฟอร์มด้านซ้าย หรือกดปุ่ม <strong>⚡ เพิ่มสูตร 4 รอบ/วัน</strong> ด้านบนได้เลยครับ
+                  <div style={{ padding: 20, textAlign: "center", color: "#64748B", fontSize: "0.86rem", background: "#F8FAFC", borderRadius: 10 }}>
+                    ยังไม่มีรอบเวลาที่ตั้งไว้ — เพิ่มจากฟอร์มด้านซ้าย หรือกดปุ่ม <strong>เพิ่มสูตร 4 รอบ/วัน</strong> ด้านบนได้เลย
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -2179,7 +2122,10 @@ export function AdminFacebookPanel() {
                             )}
                           </div>
                           {rule.last_error && (
-                            <div style={{ fontSize: "0.74rem", color: "#B91C1C" }}>⚠️ {rule.last_error}</div>
+                            <div className="ta-ed-inline" style={{ fontSize: "0.74rem", color: "#B91C1C" }}>
+                              <AdminIcon name="alert_triangle" size={13} />
+                              <span>{rule.last_error}</span>
+                            </div>
                           )}
                         </div>
 
@@ -2187,10 +2133,11 @@ export function AdminFacebookPanel() {
                           <button
                             type="button"
                             onClick={() => void handleToggleScheduleRule(rule)}
+                            className="ta-ed-inline"
                             style={{
-                              background: rule.enabled ? "#ECFDF5" : "#F1F5F9",
+                              background: rule.enabled ? "#ECFDF5" : "#F8FAFC",
                               color: rule.enabled ? "#047857" : "#475569",
-                              border: "1px solid #CBD5E1",
+                              border: "1px solid #E5E7EB",
                               borderRadius: 8,
                               padding: "6px 10px",
                               fontSize: "0.75rem",
@@ -2198,12 +2145,14 @@ export function AdminFacebookPanel() {
                               cursor: "pointer",
                             }}
                           >
-                            {rule.enabled ? "✅ เปิดอยู่" : "⏸️ ปิดอยู่"}
+                            <AdminIcon name={rule.enabled ? "check_circle" : "clock"} size={13} />
+                            <span>{rule.enabled ? "เปิดอยู่" : "ปิดอยู่"}</span>
                           </button>
                           <button
                             type="button"
                             disabled={runningTickId !== null}
                             onClick={() => void handleRunScheduleTick(rule.id)}
+                            className="ta-ed-inline"
                             style={{
                               background: "#2563EB",
                               color: "#FFFFFF",
@@ -2215,11 +2164,13 @@ export function AdminFacebookPanel() {
                               cursor: runningTickId !== null ? "wait" : "pointer",
                             }}
                           >
-                            {runningTickId === rule.id ? "⏳..." : "▶️ รันทดสอบทันที"}
+                            <AdminIcon name={runningTickId === rule.id ? "clock" : "youtube"} size={13} />
+                            <span>{runningTickId === rule.id ? "กำลังรัน..." : "รันทดสอบทันที"}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleDeleteScheduleRule(rule)}
+                            className="ta-ed-inline"
                             style={{
                               background: "#FEF2F2",
                               color: "#B91C1C",
@@ -2231,7 +2182,8 @@ export function AdminFacebookPanel() {
                               cursor: "pointer",
                             }}
                           >
-                            🗑️ ลบ
+                            <AdminIcon name="trash" size={13} />
+                            <span>ลบ</span>
                           </button>
                         </div>
                       </div>
@@ -2243,24 +2195,35 @@ export function AdminFacebookPanel() {
               {/* Heartbeat Cron Status */}
               <div
                 style={{
-                  background: "#0F172A",
-                  color: "#E2E8F0",
-                  borderRadius: 16,
+                  background: "#FFFFFF",
+                  border: "1px solid #E5E7EB",
+                  color: "#334155",
+                  borderRadius: 12,
                   padding: 16,
                   fontSize: "0.8rem",
                   lineHeight: 1.6,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
                 }}
               >
-                <div style={{ fontWeight: 800, color: "#86EFAC", fontSize: "0.88rem", marginBottom: 6 }}>
-                  ⚡ ระบบปลุกอัตโนมัติ (Cloudflare Cron Trigger ทุก 15 นาที)
+                <div className="ta-ed-inline" style={{ fontWeight: 800, color: "#0A192F", fontSize: "0.88rem" }}>
+                  <AdminIcon name="zap" size={15} />
+                  <span>ระบบปลุกอัตโนมัติ (Cloudflare Cron Trigger ทุก 15 นาที)</span>
                 </div>
-                <div>
-                  ✅ <strong>เปิดใช้งานแล้วบน Cloudflare Worker:</strong> ระบบจะปลุก Endpoint{" "}
-                  <code>/api/admin/social/tick</code> อัตโนมัติทุกๆ <strong>15 นาที</strong> (<code>*/15 * * * *</code>) โดยไม่ต้องสมัครเว็บนอกเพิ่ม
+                <div className="ta-ed-inline" style={{ alignItems: "flex-start" }}>
+                  <AdminIcon name="check_circle" size={14} />
+                  <span>
+                    <strong>เปิดใช้งานแล้วบน Cloudflare Worker:</strong> ระบบจะปลุก Endpoint{" "}
+                    <code>/api/admin/social/tick</code> อัตโนมัติทุกๆ <strong>15 นาที</strong> (<code>*/15 * * * *</code>) โดยไม่ต้องสมัครเว็บนอกเพิ่ม
+                  </span>
                 </div>
-                <div>
-                  🔐 สถานะความปลอดภัย <code>CRON_SECRET</code>:{" "}
-                  {cronSecretConfigured ? "✅ ตั้งค่าบน Cloudflare Worker แล้ว" : "⚠️ รอตรวจสอบการตั้งค่า CRON_SECRET"}
+                <div className="ta-ed-inline">
+                  <AdminIcon name={cronSecretConfigured ? "lock" : "alert_triangle"} size={14} />
+                  <span>
+                    สถานะความปลอดภัย <code>CRON_SECRET</code>:{" "}
+                    {cronSecretConfigured ? "ตั้งค่าบน Cloudflare Worker แล้ว" : "รอตรวจสอบการตั้งค่า CRON_SECRET"}
+                  </span>
                 </div>
               </div>
             </section>

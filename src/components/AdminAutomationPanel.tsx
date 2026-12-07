@@ -9,6 +9,7 @@ import type {
 } from "@/lib/blog-types";
 import { renderInfographicSpecToPngBlob } from "@/lib/infographic-canvas";
 import { SEO_ROUTE_GUIDES } from "@/lib/seo-routes";
+import { AdminIcon } from "@/components/AdminEditorialIcons";
 
 interface SystemReadiness {
   geminiConfigured: boolean;
@@ -207,7 +208,7 @@ export function AdminAutomationPanel({
     setRunningPipeline(true);
     setLastFlexPreview(null);
     setStatusLog([
-      `⏳ เริ่ม Pipeline: ${label}`,
+      `เริ่ม Pipeline: ${label}`,
       "1/4 กำลังดึงข้อมูลจาก Reference URLs และสแกนราคาจริงจาก FareTarget/Travelpayouts...",
     ]);
 
@@ -220,7 +221,7 @@ export function AdminAutomationPanel({
       const json = (await resp.json()) as AutomationRunApiResponse;
       if (!resp.ok || !json.post) {
         setErrorMsg(json.error || "รัน AI Pipeline ไม่สำเร็จ");
-        setStatusLog((prev) => [...prev, `❌ Error: ${json.error || "Unknown error"}`]);
+        setStatusLog((prev) => [...prev, `ข้อผิดพลาด: ${json.error || "Unknown error"}`]);
         await loadQueue();
         return;
       }
@@ -229,15 +230,15 @@ export function AdminAutomationPanel({
       const refDetailLogs = (json.extracts || []).map((ex) => {
         const kindTag =
           ex.sourceKind === "youtube_video"
-            ? "🎥 YouTube"
+            ? "[YouTube]"
             : ex.sourceKind === "tiktok_post"
-              ? "🎵 TikTok"
+              ? "[TikTok]"
               : ex.sourceKind === "facebook_post" || ex.sourceKind === "instagram_post"
-                ? "📱 Social"
-                : "🌐 Web";
+                ? "[Social]"
+                : "[Web]";
         return ex.fetched
-          ? `   • ${kindTag}: ${ex.title}${ex.authorName ? ` (${ex.authorName})` : ""}`
-          : `   • ${kindTag} (ไม่สำเร็จ): ${ex.error || ex.url}`;
+          ? `   - ${kindTag} ${ex.title}${ex.authorName ? ` (${ex.authorName})` : ""}`
+          : `   - ${kindTag} (ไม่สำเร็จ): ${ex.error || ex.url}`;
       });
       const logs = [
         `1/4 วิจัยอ้างอิง ${json.extracts?.filter((e) => e.fetched).length || 0}/${json.extracts?.length || 0} ลิงก์ + ราคาอ้างอิง (${json.benchmarks?.provider || "demo"}) สำเร็จ`,
@@ -279,7 +280,7 @@ export function AdminAutomationPanel({
 
       onPostGenerated(
         finalPost,
-        `🤖 สร้างบทความ "${finalPost.h1}" (${json.aiProviderMode === "gemini" ? "Gemini AI" : "Local Synthesizer"}) ส่งเข้าคิวรอ Admin ตรวจแล้ว`,
+        `สร้างบทความ "${finalPost.h1}" (${json.aiProviderMode === "gemini" ? "Gemini AI" : "Local Synthesizer"}) ส่งเข้าคิวรอ Admin ตรวจแล้ว`,
         json.lineNotification?.flexPreview
       );
     } catch (err) {
@@ -336,8 +337,8 @@ export function AdminAutomationPanel({
       <div
         style={{
           background: "#FFFFFF",
-          border: "1px solid #E2E8F0",
-          borderRadius: 16,
+          border: "1px solid #E5E7EB",
+          borderRadius: 12,
           padding: "14px 18px",
           display: "flex",
           flexWrap: "wrap",
@@ -346,9 +347,10 @@ export function AdminAutomationPanel({
           gap: 10,
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <strong style={{ fontSize: "0.96rem", color: "#0A192F" }}>
-            🤖 เฟส 2: AI Content Automation Pipeline (Gemini ➔ Thai PNG Infographic ➔ LINE OA)
+        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <strong className="ta-ed-inline" style={{ fontSize: "0.96rem", color: "#0A192F" }}>
+            <AdminIcon name="bot" size={18} />
+            <span>AI Content Automation Pipeline (Gemini, Thai PNG Infographic, LINE OA)</span>
           </strong>
           <span style={{ fontSize: "0.78rem", color: "#475569" }}>
             AI จะวิจัยจาก Reference URLs + ราคาจริงใน FareTarget แล้วส่งดราฟต์เข้าคิว{" "}
@@ -358,6 +360,7 @@ export function AdminAutomationPanel({
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: "0.74rem", fontWeight: 700 }}>
           <span
+            className="ta-ed-inline"
             style={{
               padding: "4px 10px",
               borderRadius: 999,
@@ -366,48 +369,57 @@ export function AdminAutomationPanel({
               border: systemStatus.geminiConfigured ? "1px solid #A7F3D0" : "1px solid #FDE68A",
             }}
           >
-            {systemStatus.geminiConfigured
-              ? "✓ Gemini AI: พร้อมใช้งาน"
-              : "⚠ Gemini Key ว่าง (ใช้โหมดจำลองจากข้อมูลจริง)"}
+            <AdminIcon name={systemStatus.geminiConfigured ? "check" : "alert_triangle"} size={13} />
+            <span>
+              {systemStatus.geminiConfigured
+                ? "Gemini AI: พร้อมใช้งาน"
+                : "Gemini Key ว่าง (ใช้โหมดจำลองจากข้อมูลจริง)"}
+            </span>
           </span>
           <span
+            className="ta-ed-inline"
             style={{
               padding: "4px 10px",
               borderRadius: 999,
-              background: systemStatus.lineConfigured ? "#ECFDF5" : "#F1F5F9",
+              background: systemStatus.lineConfigured ? "#ECFDF5" : "#F8FAFC",
               color: systemStatus.lineConfigured ? "#047857" : "#475569",
-              border: systemStatus.lineConfigured ? "1px solid #A7F3D0" : "1px solid #CBD5E1",
+              border: systemStatus.lineConfigured ? "1px solid #A7F3D0" : "1px solid #E5E7EB",
             }}
           >
-            {systemStatus.lineConfigured ? "✓ LINE OA Push: เชื่อมแล้ว" : "○ LINE OA: ยังไม่ตั้ง Token"}
+            <AdminIcon name={systemStatus.lineConfigured ? "check" : "clock"} size={13} />
+            <span>{systemStatus.lineConfigured ? "LINE OA Push: เชื่อมแล้ว" : "LINE OA: ยังไม่ตั้ง Token"}</span>
           </span>
           <span
+            className="ta-ed-inline"
             style={{
               padding: "4px 10px",
               borderRadius: 999,
-              background: systemStatus.travelpayoutsConfigured ? "#ECFDF5" : "#F1F5F9",
+              background: systemStatus.travelpayoutsConfigured ? "#ECFDF5" : "#F8FAFC",
               color: systemStatus.travelpayoutsConfigured ? "#047857" : "#475569",
-              border: "1px solid #CBD5E1",
+              border: "1px solid #E5E7EB",
             }}
           >
-            {systemStatus.travelpayoutsConfigured ? "✓ Travelpayouts API: สด" : "○ Travelpayouts Demo"}
+            <AdminIcon name={systemStatus.travelpayoutsConfigured ? "check" : "plane"} size={13} />
+            <span>{systemStatus.travelpayoutsConfigured ? "Travelpayouts API: สด" : "Travelpayouts Demo"}</span>
           </span>
         </div>
       </div>
 
       {errorMsg && (
         <div
+          className="ta-ed-inline"
           style={{
             background: "#FEF2F2",
             border: "1px solid #FECACA",
             color: "#B91C1C",
-            borderRadius: 12,
+            borderRadius: 10,
             padding: "10px 14px",
             fontSize: "0.84rem",
             fontWeight: 700,
           }}
         >
-          ⚠️ {errorMsg}
+          <AdminIcon name="alert_triangle" size={16} />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -441,8 +453,8 @@ export function AdminAutomationPanel({
         <div
           style={{
             background: "#FFFFFF",
-            border: "1px solid #E2E8F0",
-            borderRadius: 16,
+            border: "1px solid #E5E7EB",
+            borderRadius: 12,
             padding: 18,
             display: "flex",
             flexDirection: "column",
@@ -450,8 +462,9 @@ export function AdminAutomationPanel({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-            <strong style={{ fontSize: "0.94rem", color: "#0A192F" }}>
-              🚀 สั่ง AI วิจัยและร่างบทความใหม่
+            <strong className="ta-ed-inline" style={{ fontSize: "0.94rem", color: "#0A192F" }}>
+              <AdminIcon name="sparkles" size={16} />
+              <span>สั่ง AI วิจัยและร่างบทความใหม่</span>
             </strong>
             <select
               defaultValue=""
@@ -459,13 +472,14 @@ export function AdminAutomationPanel({
               style={{
                 padding: "5px 9px",
                 borderRadius: 8,
-                border: "1px solid #CBD5E1",
+                border: "1px solid #E5E7EB",
                 fontSize: "0.75rem",
                 background: "#F8FAFC",
+                color: "#0A192F",
               }}
             >
               <option value="" disabled>
-                ⚡ เติมเส้นทางฮิตอัตโนมัติ...
+                เติมเส้นทางฮิตอัตโนมัติ...
               </option>
               {SEO_ROUTE_GUIDES.map((g) => (
                 <option key={g.slug} value={g.slug}>
@@ -608,44 +622,34 @@ export function AdminAutomationPanel({
                   topic.trim()
                 )
               }
+              className="ta-ed-btn ta-ed-btn-primary"
               style={{
                 flex: 1,
-                background: runningPipeline || !topic.trim() ? "#94A3B8" : "#10B981",
-                color: "#FFFFFF",
-                border: "none",
-                borderRadius: 10,
-                padding: "10px 14px",
-                fontWeight: 800,
-                fontSize: "0.85rem",
-                cursor: runningPipeline || !topic.trim() ? "not-allowed" : "pointer",
+                height: 38,
+                opacity: runningPipeline || !topic.trim() ? 0.55 : 1,
               }}
             >
-              {runningPipeline ? "กำลังรัน AI Pipeline..." : "🚀 สั่ง AI วิจัย & ร่างบทความทันที"}
+              <AdminIcon name="sparkles" size={15} />
+              <span>{runningPipeline ? "กำลังรัน AI Pipeline..." : "สั่ง AI วิจัย & ร่างบทความทันที"}</span>
             </button>
 
             <button
               type="button"
               disabled={runningPipeline || !topic.trim()}
               onClick={() => void handleAddToQueue()}
-              style={{
-                background: "#F8FAFC",
-                color: "#0F172A",
-                border: "1.5px solid #CBD5E1",
-                borderRadius: 10,
-                padding: "10px 12px",
-                fontWeight: 700,
-                fontSize: "0.82rem",
-                cursor: "pointer",
-              }}
+              className="ta-ed-btn ta-ed-btn-outline"
+              style={{ height: 38 }}
             >
-              + เก็บเข้าคิวรันภายหลัง
+              <AdminIcon name="plus" size={14} />
+              <span>เก็บเข้าคิวรันภายหลัง</span>
             </button>
           </div>
 
           {lastFlexPreview && (
-            <details style={{ fontSize: "0.75rem", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: 10 }}>
-              <summary style={{ cursor: "pointer", fontWeight: 700, color: "#047857" }}>
-                📱 ดูตัวอย่าง LINE OA Flex Message Payload ที่สร้าง
+            <details style={{ fontSize: "0.75rem", background: "#F8FAFC", border: "1px solid #E5E7EB", borderRadius: 10, padding: 10 }}>
+              <summary className="ta-ed-inline" style={{ cursor: "pointer", fontWeight: 700, color: "#047857" }}>
+                <AdminIcon name="message_square" size={14} />
+                <span>ดูตัวอย่าง LINE OA Flex Message Payload ที่สร้าง</span>
               </summary>
               <pre style={{ margin: "8px 0 0", whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: "0.7rem", color: "#334155" }}>
                 {JSON.stringify(lastFlexPreview, null, 2)}
@@ -659,8 +663,8 @@ export function AdminAutomationPanel({
           <div
             style={{
               background: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              borderRadius: 16,
+              border: "1px solid #E5E7EB",
+              borderRadius: 12,
               padding: 18,
               display: "flex",
               flexDirection: "column",
@@ -668,25 +672,18 @@ export function AdminAutomationPanel({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <strong style={{ fontSize: "0.94rem", color: "#0A192F" }}>
-                📋 คิวหัวข้อรอผลิตอัตโนมัติ ({queuedCount} คิวรอ)
+              <strong className="ta-ed-inline" style={{ fontSize: "0.94rem", color: "#0A192F" }}>
+                <AdminIcon name="list" size={16} />
+                <span>คิวหัวข้อรอผลิตอัตโนมัติ ({queuedCount} คิวรอ)</span>
               </strong>
               <button
                 type="button"
                 disabled={runningPipeline || queuedCount === 0}
                 onClick={() => void executePipeline({ useNextQueued: true }, "Next Queued Topic")}
-                style={{
-                  background: queuedCount === 0 || runningPipeline ? "#CBD5E1" : "#0284C7",
-                  color: "#FFFFFF",
-                  border: "none",
-                  borderRadius: 9,
-                  padding: "7px 12px",
-                  fontWeight: 800,
-                  fontSize: "0.78rem",
-                  cursor: queuedCount === 0 || runningPipeline ? "not-allowed" : "pointer",
-                }}
+                className="ta-ed-btn ta-ed-btn-navy"
               >
-                ⚡ รันคิวถัดไป
+                <AdminIcon name="zap" size={14} />
+                <span>รันคิวถัดไป</span>
               </button>
             </div>
 
@@ -721,8 +718,10 @@ export function AdminAutomationPanel({
                       >
                         {q.status.toUpperCase()} • P{q.priority}
                       </span>
-                      <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: 700 }}>
-                        {q.origin} ➔ {q.dest || "-"} ({q.reference_urls.length} refs)
+                      <span className="ta-ed-inline" style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: 700 }}>
+                        <span>{q.origin}</span>
+                        <AdminIcon name="arrow_right" size={12} />
+                        <span>{q.dest || "-"} ({q.reference_urls.length} refs)</span>
                       </span>
                     </div>
 
@@ -742,6 +741,7 @@ export function AdminAutomationPanel({
                           type="button"
                           disabled={runningPipeline}
                           onClick={() => void executePipeline({ queueId: q.id }, q.topic)}
+                          className="ta-ed-inline"
                           style={{
                             background: "#EFF6FF",
                             color: "#1D4ED8",
@@ -753,12 +753,14 @@ export function AdminAutomationPanel({
                             cursor: "pointer",
                           }}
                         >
-                          ▶ รันหัวข้อนี้
+                          <AdminIcon name="youtube" size={12} />
+                          <span>รันหัวข้อนี้</span>
                         </button>
                         {q.generated_post_id && (
                           <button
                             type="button"
                             onClick={() => onOpenExistingPost(q.generated_post_id!)}
+                            className="ta-ed-inline"
                             style={{
                               background: "#ECFDF5",
                               color: "#047857",
@@ -770,7 +772,8 @@ export function AdminAutomationPanel({
                               cursor: "pointer",
                             }}
                           >
-                            เปิดตรวจบทความ ➔
+                            <span>เปิดตรวจบทความ</span>
+                            <AdminIcon name="arrow_right" size={12} />
                           </button>
                         )}
                       </div>
@@ -799,9 +802,9 @@ export function AdminAutomationPanel({
           {/* Cron / CLI / n8n Guide */}
           <div
             style={{
-              background: "#F8FAFC",
-              border: "1px solid #E2E8F0",
-              borderRadius: 16,
+              background: "#FFFFFF",
+              border: "1px solid #E5E7EB",
+              borderRadius: 12,
               padding: 16,
               display: "flex",
               flexDirection: "column",
@@ -810,8 +813,9 @@ export function AdminAutomationPanel({
               color: "#334155",
             }}
           >
-            <strong style={{ color: "#0A192F", fontSize: "0.86rem" }}>
-              ⏰ ตั้งเวลาอัตโนมัติ (CLI / Cron / n8n Webhook)
+            <strong className="ta-ed-inline" style={{ color: "#0A192F", fontSize: "0.86rem" }}>
+              <AdminIcon name="clock" size={15} />
+              <span>ตั้งเวลาอัตโนมัติ (CLI / Cron / n8n Webhook)</span>
             </strong>
             <div>
               • <strong>คำสั่งรันจาก Terminal / Task Scheduler:</strong>
