@@ -32,7 +32,7 @@
 - **Zero Raw Emojis:** ยึดตาม Mandatory Global Rule — ห้ามใช้ raw emoji ในทุก UI element ของแอดมิน (Header, Sub-tabs, Toast, Alert, Placeholder, Button, List Item) ใช้ไอคอน SVG เส้นสีเดียว `16px–18px` (`AdminIcon` ใน `src/components/AdminEditorialIcons.tsx`) เสมอ
 - **Surface Palette & Hairlines:** พื้นหลังหลัก `#f4f6f8`, พื้นผิวการ์ด/Toolbar `#ffffff`, เส้นคั่นบาง `#e5e7eb` (และ `--ot-hairline`), ปุ่ม Primary CTA ใช้ `--ot-emerald` (`#36ce66`) ตัวอักษร `--ot-navy` (`#0a192f`) แบบตัวหนา
 - **Desktop Workspace Pattern (`>= 1024px`):**
-  - Top Sticky Bar (`position: sticky; top: 0; z-index: 30`) รวม Brand + Workspace Tabs + Primary Actions
+  - Top Sticky Bar (`position: sticky; top: 0; z-index: 30`): ฝั่งซ้ายใช้ `<TargetAirLogo surface="light" />` + `/` + **Breadcrumb Switcher Dropdown** (ไม่มีข้อความ `Blog Workspace` และไม่มีป้าย `Supabase`/`Local`), เมนูแบ่งกลุ่ม `CONTENT` (`บทความ`, `AI วิจัย`, `คลังรูปภาพ`) และ `GROWTH & AFFILIATE` (`Facebook & ตารางโพสต์`, `Travel Gear`) พร้อมปิดด้วย click-outside / `Escape`; ฝั่งขวาเรียงปุ่มตามลำดับ `+ เขียนใหม่` → `บันทึก Draft` → `ดู blog` → `Approve & Publish` → Logout
   - Collapsible Left Sidebar (`~250px`) พร้อมปุ่มพับเก็บเข้า Focus Mode
   - Center Canvas + Sticky Action/Block Toolbar; เมื่อเปิดโหมด `Split` ให้ซ่อน **ทั้ง Left Rail และ Right Inspector** อัตโนมัติ (`.is-focus.is-no-inspector`) เพื่อให้ Editor + Preview กว้างเต็ม Viewport 50/50 และคืนค่าเปิด/พับเดิมของทั้งสองแถบเมื่อสลับกลับ (พร้อมปุ่ม Toggle เพื่อเปิด/ปิดเองได้ตลอดเวลา)
   - WordPress-style Right Inspector (`~320px`) แบ่งกลุ่มเป็น 4 Accordions (หมวดสำคัญ `เผยแพร่ & ตั้งเวลา` + `SEO & ภาษา` เปิดเริ่มต้น, หมวดรอง `Conversion & E-E-A-T` + `บันทึกทีม` พับเริ่มต้น)
@@ -41,8 +41,9 @@
   - จัดวาง Input และ Preview ในโครง 2 คอลัมน์การ์ด `#ffffff` ขอบ `#e5e7eb` ที่สม่ำเสมอกันทุกแท็บ (`AI วิจัย`, `Facebook`, `Travel Gear`, `คลังรูปภาพ`)
   - กล่อง `"สรุปโจทย์ที่ระบบเข้าใจก่อนสแกน"` ใช้โทนเทามินต์สะอาด `.ta-ed-summary-panel` และกล่องคำแนะนำเสริมเช่น `"วิธีหาโพสต์..."` ต้องพับเก็บใน Accordion ที่ปิดเริ่มต้น (`.ta-ed-collapse-box`) เพื่อลดความยาวหน้าจอ
 - **Mobile Workspace Pattern (`< 1024px`):**
+  - Top Sticky Bar แบบ **Single-Row** (ไม่มีข้อความ `Blog Workspace`/`Supabase` และไม่ตัดล้นขอบ): ฝั่งซ้ายใช้โลโก้ + Breadcrumb Switcher Dropdown (กางเต็มขอบปลอดภัย `left: 12px; right: 12px`), ฝั่งขวาแสดง `+ เขียนใหม่`, `ดู blog`, และ Logout เป็นปุ่ม **icon-only SVG** (`min-width: 36px; min-height: 36px`)
   - Single-Column Canvas เต็มความกว้าง พร้อมปุ่มเปิด **Slide-Over Drawers** (`คิวบทความ`, `ตั้งค่า & SEO` พร้อมจุดสีส้ม `.ta-ed-amber-dot` เมื่อยังไม่ครบเกณฑ์)
-  - แถบคำสั่งบนมือถือเลื่อนแนวนอนได้ (`overflow-x: auto`) และมี **Sticky Bottom Action Bar** ความสูง `>= 56px` รองรับ `env(safe-area-inset-bottom)`
+  - แถบคำสั่งบนมือถือเลื่อนแนวนอนได้ (`overflow-x: auto`) และมี **Sticky Bottom Action Bar** ความสูง `>= 56px` รองรับ `env(safe-area-inset-bottom)` (`บันทึก Draft` + `Approve & Publish`)
 
 ## Blog Visual & Infographic Standards (Price Radar & Auto Blog Covers)
 ใช้มาตรฐานนี้สำหรับตัวสร้างภาพบทความทั้งหมด (`src/lib/infographic-generator.ts`, `src/lib/infographic-canvas.ts`, `src/lib/blog-cover-generator.ts`, `src/lib/blog-visual-labels.ts`):

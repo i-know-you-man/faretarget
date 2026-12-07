@@ -6,7 +6,7 @@ import Link from "next/link";
 import { upgradePostInfographicToPng } from "@/components/AdminAutomationPanel";
 import { renderBlogCoverToPngBlob } from "@/lib/infographic-canvas";
 import { buildCleanSeoImageSlug, sanitizeVisualCopy } from "@/lib/blog-visual-labels";
-import { AdminIcon } from "@/components/AdminEditorialIcons";
+import { AdminIcon, type AdminIconName } from "@/components/AdminEditorialIcons";
 import { BlogArticleRenderer } from "@/components/BlogArticleRenderer";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
 import { extractYouTubeId } from "@/lib/blog-markdown";
@@ -252,6 +252,8 @@ export function AdminBlogStudio() {
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [queueCollapsed, setQueueCollapsed] = useState(false);
   const [inspectorHidden, setInspectorHidden] = useState(false);
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
+  const navMenuRef = useRef<HTMLDivElement | null>(null);
   const prevPanelsBeforeSplitRef = useRef<{ queueCollapsed: boolean; inspectorHidden: boolean } | null>(null);
   const [queueSearch, setQueueSearch] = useState("");
   const [inspectorOpen, setInspectorOpen] = useState({
@@ -1603,104 +1605,189 @@ export function AdminBlogStudio() {
     </div>
   );
 
+  useEffect(() => {
+    if (!navMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (navMenuRef.current && !navMenuRef.current.contains(e.target as Node)) {
+        setNavMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setNavMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [navMenuOpen]);
+
+  const workspaceGroups: Array<{
+    groupLabel: string;
+    items: Array<{
+      id: "editor" | "automation" | "media" | "facebook" | "gear";
+      label: string;
+      count: number | null;
+      icon: AdminIconName;
+    }>;
+  }> = [
+    {
+      groupLabel: "CONTENT",
+      items: [
+        { id: "editor", label: "บทความ", count: counts.all, icon: "file_text" },
+        { id: "automation", label: "AI วิจัย", count: queuedCount, icon: "sparkles" },
+        { id: "media", label: "คลังรูปภาพ", count: null, icon: "image" },
+      ],
+    },
+    {
+      groupLabel: "GROWTH & AFFILIATE",
+      items: [
+        { id: "facebook", label: "Facebook & ตารางโพสต์", count: null, icon: "megaphone" },
+        { id: "gear", label: "Travel Gear", count: null, icon: "backpack" },
+      ],
+    },
+  ];
+
+  const activeNavItem =
+    workspaceGroups.flatMap((g) => g.items).find((it) => it.id === studioMode) ||
+    workspaceGroups[0].items[0];
+
   return (
     <div className="ta-ed-page">
       {/* Sticky Top Workspace Bar */}
       <header className="ta-ed-topbar">
         <div className="ta-ed-topbar-inner">
           <div className="ta-ed-topbar-row">
-            {/* Left: Official Logo + Workspace Tabs */}
+            {/* Left: Official Logo + Breadcrumb Switcher Dropdown */}
             <div className="ta-ed-topbar-left">
               <Link href="/" className="ta-ed-brand">
-                <TargetAirLogo size={28} surface="light" />
+                <TargetAirLogo size={26} surface="light" />
                 <span>
                   FARE<strong>TARGET</strong>
                 </span>
               </Link>
-              <span className="ta-ed-slash">/</span>
-              <span className="ta-ed-ws-title">Blog Workspace</span>
-              <span className={`ta-ed-storage-badge${storageMode === "supabase" ? " sb" : ""}`}>
-                {storageMode === "supabase" ? "Supabase" : "Local"}
-              </span>
+              <span className="ta-ed-slash" aria-hidden="true">/</span>
 
-              <nav className="ta-ed-nav-tabs" aria-label="Admin Workspace Tabs">
-                {(
-                  [
-                    { id: "editor", lbl: `บทความ (${counts.all})`, icon: "file_text" as const },
-                    { id: "automation", lbl: `AI วิจัย (${queuedCount})`, icon: "sparkles" as const },
-                    { id: "facebook", lbl: "Facebook", icon: "megaphone" as const },
-                    { id: "gear", lbl: "Travel Gear", icon: "backpack" as const },
-                    { id: "media", lbl: "คลังรูปภาพ", icon: "image" as const },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`ta-ed-nav-tab${studioMode === t.id ? " active" : ""}`}
-                    onClick={() => setStudioMode(t.id)}
-                  >
-                    <AdminIcon name={t.icon} size={15} />
-                    <span>{t.lbl}</span>
-                  </button>
-                ))}
-              </nav>
+              <div className="ta-ed-breadcrumb-wrap" ref={navMenuRef}>
+                <button
+                  type="button"
+                  className={`ta-ed-breadcrumb-btn${navMenuOpen ? " open" : ""}`}
+                  onClick={() => setNavMenuOpen((v) => !v)}
+                  aria-haspopup="menu"
+                  aria-expanded={navMenuOpen}
+                  aria-label="สลับหน้าทำงาน Admin"
+                >
+                  <AdminIcon name={activeNavItem.icon} size={15} />
+                  <span className="ta-ed-breadcrumb-label">
+                    {activeNavItem.label}
+                    {activeNavItem.count !== null ? ` (${activeNavItem.count})` : ""}
+                  </span>
+                  <AdminIcon name="chevron_down" size={14} />
+                </button>
+
+                {navMenuOpen && (
+                  <div className="ta-ed-breadcrumb-menu" role="menu" aria-label="Admin Sections">
+                    {workspaceGroups.map((grp) => (
+                      <div key={grp.groupLabel} className="ta-ed-breadcrumb-group">
+                        <div className="ta-ed-breadcrumb-group-hdr">{grp.groupLabel}</div>
+                        {grp.items.map((item) => {
+                          const isActive = studioMode === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="menuitem"
+                              className={`ta-ed-breadcrumb-item${isActive ? " active" : ""}`}
+                              onClick={() => {
+                                setStudioMode(item.id);
+                                setNavMenuOpen(false);
+                              }}
+                            >
+                              <span className="ta-ed-breadcrumb-item-left">
+                                <AdminIcon name={item.icon} size={15} />
+                                <span>{item.label}</span>
+                                {item.count !== null && (
+                                  <span className="ta-ed-count-badge">{item.count}</span>
+                                )}
+                              </span>
+                              {isActive && (
+                                <span className="ta-ed-breadcrumb-check">
+                                  <AdminIcon name="check" size={14} />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Right: Primary Actions */}
+            {/* Right: Exact Action Order (+ เขียนใหม่ -> บันทึก Draft -> ดู blog -> Approve & Publish -> Logout) */}
             <div className="ta-ed-topbar-right">
               <button
                 type="button"
-                className="ta-ed-btn ta-ed-btn-ghost ta-ed-desktop-only"
+                className="ta-ed-btn ta-ed-btn-ghost ta-ed-top-act"
                 onClick={() => {
                   setStudioMode("editor");
                   setForm(EMPTY_FORM);
                   setBannerMsg(null);
                   setLineFlexPreview(null);
+                  setNavMenuOpen(false);
                 }}
+                aria-label="เขียนบทความใหม่"
+                title="เขียนบทความใหม่"
               >
-                <AdminIcon name="plus" size={15} />
-                <span>เขียนใหม่</span>
+                <AdminIcon name="plus" size={16} />
+                <span className="ta-ed-desktop-only">เขียนใหม่</span>
               </button>
+              {studioMode === "editor" && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleSave("draft")}
+                  className="ta-ed-btn ta-ed-btn-outline ta-ed-desktop-only"
+                >
+                  <AdminIcon name="save" size={14} />
+                  <span>บันทึก Draft</span>
+                </button>
+              )}
               <Link
                 href="/blog"
                 target="_blank"
-                className="ta-ed-btn ta-ed-btn-outline ta-ed-desktop-only"
+                className="ta-ed-btn ta-ed-btn-outline ta-ed-top-act"
+                aria-label="ดู blog"
+                title="ดู blog"
               >
-                <AdminIcon name="external_link" size={14} />
-                <span>ดูหน้า /blog</span>
+                <AdminIcon name="external_link" size={15} />
+                <span className="ta-ed-desktop-only">ดู blog</span>
               </Link>
               {studioMode === "editor" && (
-                <>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleSave("draft")}
-                    className="ta-ed-btn ta-ed-btn-outline ta-ed-desktop-only"
-                  >
-                    <AdminIcon name="save" size={14} />
-                    <span>บันทึก Draft</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleSave("published")}
-                    className={`ta-ed-btn ta-ed-btn-primary ta-ed-desktop-only${
-                      seoAudit.canPublish ? "" : " muted"
-                    }`}
-                  >
-                    <AdminIcon name="check_circle" size={15} />
-                    <span>{saving ? "กำลังบันทึก..." : "Approve & Publish"}</span>
-                  </button>
-                </>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleSave("published")}
+                  className={`ta-ed-btn ta-ed-btn-primary ta-ed-desktop-only${
+                    seoAudit.canPublish ? "" : " muted"
+                  }`}
+                >
+                  <AdminIcon name="check_circle" size={15} />
+                  <span>{saving ? "กำลังบันทึก..." : "Approve & Publish"}</span>
+                </button>
               )}
               <button
                 type="button"
                 onClick={handleLogout}
-                className="ta-ed-btn ta-ed-btn-ghost"
+                className="ta-ed-btn ta-ed-btn-ghost ta-ed-top-act"
                 aria-label="ออกจากระบบ"
                 title="ออกจากระบบ"
               >
-                <AdminIcon name="log_out" size={15} />
+                <AdminIcon name="log_out" size={16} />
                 <span className="ta-ed-desktop-only">ออก</span>
               </button>
             </div>
