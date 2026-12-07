@@ -25,3 +25,6 @@
   - Same-Day Destination Lock: ห้ามโพสต์ปลายทาง (`dest`) ซ้ำในวันเดียวกัน (เวลาไทย `Asia/Bangkok`)
   - Multi-Region Rotation: หมุนเวียน 5 โซนจาก `SEO_ROUTE_GUIDES` (`domestic_th`, `china`, `popular_asia`, `europe`, `americas_other`) ไม่ให้ซ้ำโซนเดิมติดกัน และคัด 3 Candidate มาสแกนเทียบความคุ้มค่ากับ `benchmarkPrice` ก่อนเลือก 1 เมืองที่คุ้มที่สุด
   - Content Pillars: `daily_deal`, `split_hack`, `airport_compare`, `long_haul_deal`, `weekend_escape`
+
+## Admin Workspace (`/admin/blog`) Component Rules
+- **Rules of Hooks (React 19):** `AdminBlogStudio.tsx` มี early return สำหรับ `if (authLoading)` และ `if (!authenticated)` — React Hook ทุกตัว (`useState`, `useRef`, `useEffect`, `useMemo`, `useCallback`) ต้องประกาศไว้ด้านบนสุดของ Component **ก่อน** early return เสมอ เพื่อป้องกัน `React error #310`

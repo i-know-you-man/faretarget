@@ -553,6 +553,26 @@ export function AdminBlogStudio() {
       .finally(() => setAuthLoading(false));
   }, [loadPosts]);
 
+  useEffect(() => {
+    if (!navMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (navMenuRef.current && !navMenuRef.current.contains(e.target as Node)) {
+        setNavMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setNavMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [navMenuOpen]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
@@ -1604,26 +1624,6 @@ export function AdminBlogStudio() {
       </section>
     </div>
   );
-
-  useEffect(() => {
-    if (!navMenuOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (navMenuRef.current && !navMenuRef.current.contains(e.target as Node)) {
-        setNavMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setNavMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [navMenuOpen]);
 
   const workspaceGroups: Array<{
     groupLabel: string;
