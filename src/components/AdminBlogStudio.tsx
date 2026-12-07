@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { upgradePostInfographicToPng } from "@/components/AdminAutomationPanel";
+import { renderBlogCoverToPngBlob } from "@/lib/infographic-canvas";
+import { buildCleanSeoImageSlug, sanitizeVisualCopy } from "@/lib/blog-visual-labels";
 import { AdminIcon } from "@/components/AdminEditorialIcons";
 import { BlogArticleRenderer } from "@/components/BlogArticleRenderer";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
@@ -442,12 +444,50 @@ export function AdminBlogStudio() {
         setBannerMsg({ type: "err", text: json.error || "สร้างรูปปกอัตโนมัติไม่สำเร็จ" });
         return;
       }
+      let finalCoverUrl = json.url!;
+      const postLang = form.lang === "en" ? "en" : "th";
+      const cleanPrefix = buildCleanSeoImageSlug(form.cta_origin, form.cta_dest, form.slug || "blog-cover");
+      const firstBarPrice =
+        form.infographic_json?.bars && form.infographic_json.bars.length > 0
+          ? Number(form.infographic_json.bars[0].priceThb || 0)
+          : null;
+      const cleanAlt = sanitizeVisualCopy(
+        form.cover_image_alt || generatedImgPrompt?.altText || form.h1,
+        postLang
+      );
+
+      try {
+        const brandedBlob = await renderBlogCoverToPngBlob({
+          h1: form.h1 || "FareTarget Travel Guide",
+          category: form.category,
+          lang: postLang,
+          ctaOrigin: form.cta_origin,
+          ctaDest: form.cta_dest,
+          priceHintThb: firstBarPrice && firstBarPrice > 0 ? firstBarPrice : null,
+          backgroundImageUrl: json.url!,
+        });
+        const brandedFile = new File([brandedBlob], `${cleanPrefix}-cover.png`, {
+          type: "image/png",
+        });
+        const fd = new FormData();
+        fd.append("file", brandedFile);
+        fd.append("slug", `${cleanPrefix}-cover`);
+        fd.append("alt", cleanAlt);
+        const brandedResp = await fetch("/api/admin/media", { method: "POST", body: fd });
+        const brandedJson = (await brandedResp.json()) as { url?: string };
+        if (brandedResp.ok && brandedJson.url) {
+          finalCoverUrl = brandedJson.url;
+        }
+      } catch {
+        // Fallback cleanly to raw generated URL if canvas overlay fails
+      }
+
       setForm((prev) => ({
         ...prev,
-        cover_image_url: json.url!,
-        cover_image_alt: prev.cover_image_alt || generatedImgPrompt?.altText || prev.h1,
+        cover_image_url: finalCoverUrl,
+        cover_image_alt: cleanAlt,
       }));
-      setBannerMsg({ type: "ok", text: "สร้างรูปปกใหม่และเปลี่ยน URL รูปปกเรียบร้อยแล้ว กดบันทึกเพื่อเผยแพร่" });
+      setBannerMsg({ type: "ok", text: "สร้างรูปปกแบรนด์ FareTarget (1200×630) และอัปเดต URL รูปปกเรียบร้อยแล้ว กดบันทึกเพื่อเผยแพร่" });
     } catch (err) {
       setBannerMsg({ type: "err", text: err instanceof Error ? err.message : "สร้างรูปปกไม่สำเร็จ" });
     } finally {

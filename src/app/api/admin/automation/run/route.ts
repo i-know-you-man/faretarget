@@ -15,6 +15,7 @@ import {
   generateBlogDraftPipeline,
   generateCoverImageWithGemini,
 } from "@/lib/gemini-blog-ai";
+import { buildCleanSeoImageSlug, localizePlaceLabel } from "@/lib/blog-visual-labels";
 import { sendLineReviewNotification } from "@/lib/line-notify";
 import {
   fetchReferenceUrlExtract,
@@ -155,10 +156,11 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
-    // 2. Draft article JSON + Thai Infographic spec (Gemini API or Local Synthesizer fallback)
+    // 2. Draft article JSON + localized Infographic spec (Gemini API or Local Synthesizer fallback)
     const draft = await generateBlogDraftPipeline({
       topic,
       targetSlug,
+      lang: postLang,
       category,
       origin,
       dest,
@@ -168,15 +170,16 @@ export async function POST(req: NextRequest) {
       benchmarks,
     });
 
-    // Ensure unique slug on repeat runs
+    // Ensure unique clean SEO slug without raw COUNTRY_ / BKK,DMK tokens
     const uniqueSuffix = Date.now().toString(36).slice(-4);
-    const candidateSlug = targetSlug || draft.slug || `ai-guide-${uniqueSuffix}`;
+    const candidateSlug = targetSlug || draft.slug || `faretarget-guide-${uniqueSuffix}`;
+    const cleanCoverPrefix = buildCleanSeoImageSlug(origin, dest || draft.cta_dest, candidateSlug);
 
-    // 3. Optional AI Cover Illustration via Gemini Image API
+    // 3. Optional AI Cover Illustration via Workers AI
     const imageResult = generateAiCover
       ? await generateCoverImageWithGemini({
           prompt: draft.cover_image_prompt,
-          slugPrefix: candidateSlug,
+          slugPrefix: cleanCoverPrefix,
         })
       : { generated: false, error: "AI Cover generation disabled" };
 
@@ -220,9 +223,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 5. Attach /api/infographic/[id].svg cleanly inside Markdown + fallback Cover URL if no AI cover
+    // 5. Attach /api/infographic/[id].svg inside Markdown + dedicated Dark Navy /api/blog-cover/[id].svg fallback
     let updatedMarkdown = savedPost.content_markdown;
     let updatedCoverUrl = savedPost.cover_image_url;
+    const origHuman = localizePlaceLabel(origin, postLang);
+    const destHuman = localizePlaceLabel(dest || draft.cta_dest, postLang);
+    const naturalCoverAlt =
+      savedPost.cover_image_alt ||
+      (postLang === "en"
+        ? `FareTarget flight price comparison and route guide from ${origHuman} to ${destHuman}`
+        : `ภาพหน้าปกคู่มือเดินทางและเทียบราคาตั๋วเครื่องบิน ${origHuman} ไป ${destHuman} จาก FareTarget`);
+
+    if (!updatedCoverUrl) {
+      updatedCoverUrl = `/api/blog-cover/${savedPost.id}.svg`;
+    }
+
     if (generateInfographic) {
       const infUrl = `/api/infographic/${savedPost.id}.svg`;
       updatedMarkdown = insertInfographicIntoMarkdown(
@@ -230,9 +245,9 @@ export async function POST(req: NextRequest) {
         infUrl,
         draft.infographic_spec.altText
       );
-      if (!updatedCoverUrl) {
-        updatedCoverUrl = infUrl;
-      }
+    }
+
+    if (generateInfographic || updatedCoverUrl !== savedPost.cover_image_url) {
       savedPost = await upsertBlogPost({
         id: savedPost.id,
         slug: savedPost.slug,
@@ -244,7 +259,7 @@ export async function POST(req: NextRequest) {
         meta_description: savedPost.meta_description,
         excerpt: savedPost.excerpt,
         cover_image_url: updatedCoverUrl,
-        cover_image_alt: savedPost.cover_image_alt || draft.infographic_spec.altText,
+        cover_image_alt: naturalCoverAlt,
         category: savedPost.category,
         tags: savedPost.tags,
         content_markdown: updatedMarkdown,

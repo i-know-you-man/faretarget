@@ -1,71 +1,56 @@
 # Current Task Spec
 
-- **Task ID / Name:** redesign-admin-all-tabs-clean-cohesive-no-emoji
+- **Task ID / Name:** upgrade-blog-infographic-and-cover-dark-navy-brand-seo
 - **Domain / Context:** ux-ui
 - **Context File to Read:** `.agent-tasks/context/ux-ui.md`
 
 ## 1. Goal
-Complete a thorough overhaul of `/admin/blog` and `/admin` components to establish a WordPress + Notion-style Editorial Workspace across ALL administrative tabs ("บทความ", "AI วิจัย", "Facebook", "Travel Gear", "คลังรูปภาพ"), eliminating 100% of raw/random emojis in favor of crisp Lucide SVG icons, updating to the official Homepage FareTarget logo, supporting dual-pane full-width `Split` mode, folding "วิธีหาโพสต์" into a collapsed accordion, and updating the global workflows to support the "Approve & Deploy" instant pipeline safely.
+Upgrade the automated blog illustration generators (both the **Price Radar comparison infographic** and the **Blog Cover Image** generator) to a human-crafted **Dark Navy Brand** template matching `faretarget.com` Homepage branding, fixing the FareTarget logo, removing the Travelpayouts attribution in favor of `faretarget.com`, auto-localizing system codes into natural Thai/English text without truncation, and optimizing layout/metadata for SEO and Google Discover.
 
 ## 2. Target Files
 - Locate and verify the exact relative path(s) of:
-  - `/admin/blog` page and all admin tabs and sub-tabs (Queue, AI วิจัย, Facebook [all 3 sub-tabs], Travel Gear, คลังรูปภาพ)
-  - The Homepage `FareTarget` logo component or SVG asset (to reuse consistently)
-- `.agent/workflows/run-task.md` (Integrate "Approve & Deploy" automated workflow)
-- `.agent-tasks/context/ux-ui.md` (Add global zero-emoji and admin template guidelines)
+  - The blog Price Radar / comparison chart SVG/PNG generator (where `FARETARGET PRICE RADAR` and `ข้อมูลอ้างอิงจาก Travelpayouts` are rendered)
+  - The automated Blog Cover Image generator (e.g., `1200x630` cover SVG/image renderer and/or prompt/overlay helper)
+  - Any shared airport/country code-to-label mapper used by blog visuals
+  - The official Homepage `FareTarget` logo SVG markup (source of truth)
+- `.agent-tasks/context/ux-ui.md` (append the Blog Infographic & Cover Brand Standards after implementation)
 
 ## 3. Exact Changes
-- **Global Zero-Emoji Rule & Consistent Typography (All elements, any admin view):**
-  - Search and destroy 100% of raw or random emojis across headers, sidebar buttons, alerts, status pills, upload boxes, list items, and modal elements. Replace them with consistent Lucide/standard SVG line icons (16px-18px).
-  - Use official 'FareTarget' logo on a white/gray navbar, matching Homepage style but adapted for a light backend screen (dark navy text "FARE" + emerald green "TARGET").
-  - Maintain a clean typography grid on a `#f4f6f8` backdrop with `#ffffff` cards and thin `#e5e7eb` borders.
-
-- **Desktop Layout (`>= lg`) — Collapsible Left Rail, Dual Split-Mode Auto-Hide:**
-  - **Left Rail (`คิวบทความ`):** Add a toggle button (SVG `PanelLeftClose`/`PanelLeftOpen`) in the queue header allowing users to collapse the rail for full Focus Mode writing, and show a compact expand button when hidden.
-  - **Splitting Auto-Hide Behavior:** When switching to `Split` mode on Desktop:
-    - **Immediately and automatically hide BOTH the Left Rail (`คิวบทความ`) and the Right Inspector**.
-    - This allows the Markdown editor and preview window to share 100% of the desktop horizontal screen (50/50 split).
-    - Auto-reopen previous sidebar states when transitioning back to `แก้ไข` or `ตัวอย่าง`, or toggled manually via a subtle floating panel-reopen controller.
-  - **WordPress-style Right Inspector:** Split meta inputs into 4 collapsible accordions:
-    1. `เผยแพร่ & ตั้งเวลา` (Open by default)
-    2. `SEO & ภาษา` (Open by default)
-    3. `Conversion & E-E-A-T` (Collapsed by default)
-    4. `บันทึกทีม` (Collapsed by default)
-
-- **Facebook & Workspace Tabs Refinement (All 3 sub-tabs):**
-  - **Sub-Header Strip:** Convert the heavy dark navy top container into a light sub-header on `#ffffff` with thin borders. Re-style the sub-tab selectors as elegant underline segmented tabs (1. สแกนตอบคำถาม, 2. ระบบโพสต์ตั๋วถูก, 3. ตั้งเวลาโพสต์).
-  - **Left Inputs Console & "วิธีหาโพสต์" Collapsed default:** Under `สแกนตอบคำถาม` (Copilot), place inputs, textareas, and previews in streamlined stack cards. Make the "สรุปโจทย์ที่ระบบเข้าใจ" a modern mint/gray preview panel. **Strictly hide the "วิธีหาโพสต์" tips at the bottom inside a closed accordion by default** to minimize scroll length.
-  - Apply identical 2-column card grouping, SVG alignment, and zero-emoji rules to "AI วิจัย", "Travel Gear", "คลังรูปภาพ" and sub-tabs.
-
-- **Mobile Workspace Optimization (`< lg`):**
-  - Single-column canvas (`H1`, upload boxes, horizontally scrolling block toolbar, and edit window) with Drawer trigger buttons on the top bar: `คิวบทความ (12)` (left drawer) and `ตั้งค่า & SEO` (right drawer).
-  - Pin the fixed action footer `บันทึก Draft` and `Approve & Publish` permanently at the bottom.
-
-- **Integrate Automated Shortcut Pipeline (`.agent/workflows/run-task.md`):**
-  - Keep standard workflow pauses but add the explicit shortcut: **"Approve & Deploy" / "Approve, Backup & Deploy"**.
-  - When matching the user confirmation phrase "Approve & Deploy", the agent must automatically:
-    1. Run `npm run build` and `npm run lint` validation checks.
-    2. (If backup included) Execute safe `git add .`, `git commit -m "[spec summary]"` and `git push` while double-checking zero `.env` leaks.
-    3. Run deployment to Cloudflare (`npm run deploy` / OpenNext).
-    4. Validate success and report to the user, immediately halting with an error if linting or builds fail.
-
-- **Documentation Append (`.agent-tasks/context/ux-ui.md`):**
-  - Append specific visual/branding rules under "Admin Workspace UI Guidelines": The zero-emoji requirement, the 3-Pane collapsible structure, focus/split auto-hide behavior, Mobile Drawer patterns, and unified brand palettes.
+- **Official FareTarget Logo (Exact Homepage Match):**
+  - Replace the incomplete blank-circle / all-white logo with the exact Homepage logo geometry: emerald-bordered circular badge (`#36ce66`) containing the crisp white airplane SVG mark, paired with two-tone brand typography: **`FARE`** (`#ffffff`) + **`TARGET`** (`#36ce66`).
+- **Dark Navy Brand Template (Price Comparison Infographic — Example 2):**
+  - **Background:** Deep brand navy (`#0a192f`) with a subtle, refined emerald-navy radial aura in the top corners (no harsh neon, no raw emojis).
+  - **Header:** Left = Official two-tone FareTarget logo; Right = Frosted-glass pill badge `PRICE RADAR` (clean, no redundant brand name).
+  - **Headline & Subtitle:** High-contrast bold white headline + light-slate subtitle sized for crisp readability even on mobile thumbnails.
+  - **Comparison Rows (Human-Crafted Layout, Zero Truncation):**
+    - **Rank #1 (Cheapest):** Highlighted row with subtle emerald glass tint, `#36ce66` border, compact `ถูกที่สุด` (TH) / `Best Deal` (EN) pill badge, vibrant `#36ce66` progress bar, and bold `#36ce66` price.
+    - **Ranks #2–#4:** Refined dark slate glass rows with subtle borders, muted cool-slate progress bars (replacing the bright cyan bars), and bold white prices.
+    - **No Text Clipping:** Allocate sufficient width / clean layout for airline names and stop counts (e.g., `Air Macau • ต่อเครื่อง 1 ครั้ง` / `Air Macau • 1 stop`) so strings are never cut off mid-word (no `Transit 1 sto`).
+  - **Footer Bar:**
+    - Left: Crisp emerald SVG checkmark icon + bold white savings summary (e.g., `ตัวเลือกอันดับ 1 ประหยัดสูงสุด ... บาท/ท่าน` or EN equivalent).
+    - Right: **Completely remove** `ข้อมูลอ้างอิงจาก Travelpayouts...` and render clean muted **`faretarget.com`** only.
+- **Automatic TH / EN Localization (Replace Raw System Codes):**
+  - Automatically convert raw origin/destination codes (e.g., `BKK,DMK`, `COUNTRY_JP`, `METRO_TYO`, IATA airport codes) into human-readable Thai or English city/country labels based on the article's language (e.g., TH: `เทียบราคาตั๋ว กรุงเทพฯ → ญี่ปุ่น`, `กรุงเทพฯ → โอซาก้า (KIX)`; EN: `Flight Price Comparison: Bangkok → Japan`, `Bangkok → Osaka (KIX)`).
+  - Format dates and transit info naturally in the article's language (TH: `1 ม.ค. 2027`, `บินตรง` / `ต่อเครื่อง 1 ครั้ง`; EN: `1 Jan 2027`, `Nonstop` / `1 stop`).
+- **Apply Brand Standards to Auto-Generated Blog Cover Images:**
+  - Update the automated Blog Cover Image template/overlay (`1200×630` / `16:9`) to use the same official two-tone FareTarget logo (`FARE` white + `TARGET` `#36ce66`), Dark Navy brand framing/palette, zero raw emojis, zero Travelpayouts attribution, and clean `faretarget.com` footer watermark.
+- **SEO & Google Discover Optimization:**
+  - Ensure output dimensions meet standard SEO/Discover ratios (`1200×630` or `16:9` at `>= 1200px` wide) with strong contrast and legible typography at small thumbnail sizes.
+  - Ensure auto-generated `alt` text and image filenames use clean, natural route/topic wording (no raw tokens like `COUNTRY_JP` or `BKK,DMK`).
+- **Update `.agent-tasks/context/ux-ui.md`:**
+  - Record the **Blog Visual & Infographic Standards** (Dark Navy Brand `#0a192f` + `#36ce66`, official two-tone logo, `faretarget.com` footer only, zero Travelpayouts attribution, auto TH/EN human-readable labels, `>= 1200px` wide `16:9` / `1200×630`).
 
 ## 4. Do Not Touch
-- Do not affect Supabase queries/mutations, routing scripts, auth gates, file/image upload handlers, search API fetching scripts, or the underlying logical functionalities of the tabs.
+- Do NOT modify flight fare fetching/caching APIs, Travelpayouts affiliate links or tracking parameters, Supabase blog schema, or `/admin/blog` layout components unrelated to image generation.
 
 ## 5. Verification
-- [ ] Top-left brand logo matches the brand markup (circular plane + `FARETARGET`).
-- [ ] No raw emojis appear on any tab/view, fully replaced by flat SVG icons.
-- [ ] Left Rail can be collapsed on Desktop (expanding center panel) and is correctly toggled by the side panel close/open controls.
-- [ ] Swapping to `Split` desktop mode automatically hides BOTH the sidebar queue and right setting inspector to allow 50/50 dual pane viewing, and restores on return.
-- [ ] Mobile View shows responsive slide-over drawers for Left/Right panels and Sticky Footer action controls.
-- [ ] Right Inspector is correctly organized into 4 accordions (two open, two collapsed by default).
-- [ ] "วิธีหาโพสต์" is collapsed by default inside an accordion at the bottom left.
-- [ ] `.agent/workflows/run-task.md` includes the automatic build-and-deploy workflow transition on user bypass keywords "Approve & Deploy" and "Approve, Backup & Deploy".
-- [ ] No local `.env` leak is found in `git status` when pushing backups.
-- [ ] Build & Lint passes without any issues.
+- [ ] Both the Price Radar infographic and auto-generated Blog Cover Image render the exact Homepage FareTarget logo (circular airplane icon + `FARE` white + `TARGET` `#36ce66`).
+- [ ] Bottom-right shows `faretarget.com` only; zero Travelpayouts attribution appears anywhere on the image.
+- [ ] Raw codes (`BKK,DMK`, `COUNTRY_JP`, `Transit 1 stop`) are automatically converted to natural Thai or English labels matching the article's language, with zero mid-word text truncation.
+- [ ] Dark Navy Brand template renders cleanly with `#36ce66` highlight + `ถูกที่สุด`/`Best Deal` badge on Rank #1 and cool-slate bars on Ranks #2–#4, with zero raw emojis.
+- [ ] Output image dimensions (`>= 1200px` wide, `16:9` or `1200×630`) and auto-generated `alt` text are SEO-ready.
+- [ ] `.agent-tasks/context/ux-ui.md` is updated with these standards.
+- [ ] Build / Lint passes with zero errors (`npm run build` / `npm run lint`).
 
 ## 6. Execution Rule
-**Mandatory:** Before editing any file, summarize your understanding, implementation plan, and the list of code and `.md` files to be modified, and wait for user approval. However, once approved, if I reply with "Approve & Deploy" (or "Approve, Backup & Deploy"), you can go ahead and resolve, validate, back up (if requested), and deploy directly to production in a single continuous turn.
+**Mandatory:** Before editing any file, summarize your understanding, implementation plan, and the list of code and `.md` files to be modified, and wait for user approval. If the user replies with "Approve & Deploy" (or "Approve, Backup & Deploy"), proceed to implement, validate (`npm run build` / `npm run lint`), back up to GitHub (if requested, verifying zero `.env` leaks), and deploy directly to Cloudflare.

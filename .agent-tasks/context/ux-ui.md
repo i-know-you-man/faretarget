@@ -44,5 +44,18 @@
   - Single-Column Canvas เต็มความกว้าง พร้อมปุ่มเปิด **Slide-Over Drawers** (`คิวบทความ`, `ตั้งค่า & SEO` พร้อมจุดสีส้ม `.ta-ed-amber-dot` เมื่อยังไม่ครบเกณฑ์)
   - แถบคำสั่งบนมือถือเลื่อนแนวนอนได้ (`overflow-x: auto`) และมี **Sticky Bottom Action Bar** ความสูง `>= 56px` รองรับ `env(safe-area-inset-bottom)`
 
+## Blog Visual & Infographic Standards (Price Radar & Auto Blog Covers)
+ใช้มาตรฐานนี้สำหรับตัวสร้างภาพบทความทั้งหมด (`src/lib/infographic-generator.ts`, `src/lib/infographic-canvas.ts`, `src/lib/blog-cover-generator.ts`, `src/lib/blog-visual-labels.ts`):
+- **Dark Navy Brand Palette:** พื้นหลังหลัก `#0a192f` พร้อมรัศมีเงามุมบนแบบนุ่มนวล (`#0284c7` / `#36ce66` ความทึบต่ำ ห้ามใช้ neon ม่วง/ฉูดฉาด และห้ามใส่ raw emoji)
+- **Official Homepage Two-Tone Logo:** ใช้ไอคอนวงกลมขอบเขียว `#36ce66` ที่มีเส้นประและเครื่องบินสีขาวเอียง 45° คู่กับคำว่า `FARE` (`#ffffff`) + `TARGET` (`#36ce66`) เสมอ (ทั้ง SVG และ Canvas PNG)
+- **Price Radar Layout (`1200×675`, `16:9`):**
+  - หัวมุมขวาบนใช้ frosted pill เช่น `PRICE RADAR` (ไม่ใส่คำซ้ำกับโลโก้)
+  - อันดับ #1 ไฮไลต์พื้น emerald โปร่งแสง + ขอบ `#36ce66` + badge `ถูกที่สุด` / `Best Deal` + แถบและราคาสี `#36ce66`
+  - อันดับ #2–#4 ใช้พื้น dark slate โปร่งแสง + แถบสี cool-slate (`#64748b`) + ราคาสีขาว `#ffffff`
+  - เผื่อความกว้างคอลัมน์ชื่อเส้นทาง/สายการบินไม่ให้ข้อความถูกตัดกลางคำ (`>= 420px`)
+- **Footer & Zero Attribution Leak:** ด้านล่างซ้ายใช้ไอคอนวงกลมติ๊กถูก SVG `#36ce66` + ข้อความสรุปส่วนต่างราคาสีขาว ด้านล่างขวาแสดงเฉพาะ `faretarget.com` เท่านั้น (ห้ามแสดงเครดิต Travelpayouts บนภาพ)
+- **Auto TH/EN Localization:** แปลงรหัสระบบ (`BKK,DMK`, `COUNTRY_JP`, `METRO_TYO`, `Transit 1 stop`, วันที่ ISO) เป็นชื่อเมือง/ประเทศและข้อความภาษาไทยหรืออังกฤษอัตโนมัติตามภาษาบทความ (`src/lib/blog-visual-labels.ts`)
+- **SEO & Google Discover (`1200×630` Cover / `1200×675` Infographic):** ความกว้าง `>= 1200px`, ชื่อไฟล์ PNG และ `alt` text ใช้คำเรียกเส้นทางที่เป็นธรรมชาติ ปราศจากรหัสระบบดิบ
+
 ## UI Notes / Recent Decisions
 - ยึดตาม Mockup/Screenshot ที่มีเครื่องหมายกำกับเป็นหลัก ห้ามปรับสไตล์ส่วนอื่นนอกเหนือจากที่สั่ง

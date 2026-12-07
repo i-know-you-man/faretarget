@@ -7,7 +7,15 @@ import type {
   InfographicSpec,
   TopicQueueStatus,
 } from "@/lib/blog-types";
-import { renderInfographicSpecToPngBlob } from "@/lib/infographic-canvas";
+import {
+  renderBlogCoverToPngBlob,
+  renderInfographicSpecToPngBlob,
+} from "@/lib/infographic-canvas";
+import {
+  buildCleanSeoImageSlug,
+  localizePlaceLabel,
+  sanitizeVisualCopy,
+} from "@/lib/blog-visual-labels";
 import { SEO_ROUTE_GUIDES } from "@/lib/seo-routes";
 import { AdminIcon } from "@/components/AdminEditorialIcons";
 
@@ -63,16 +71,22 @@ function queueBadgeStyle(status: TopicQueueStatus): React.CSSProperties {
 
 export async function upgradePostInfographicToPng(
   post: BlogPost,
-  spec: InfographicSpec
+  spec: InfographicSpec,
+  options?: { brandCover?: boolean }
 ): Promise<{ post: BlogPost; pngUrl: string }> {
-  const blob = await renderInfographicSpecToPngBlob(spec);
-  const file = new File([blob], `${post.slug || "infographic"}-info.png`, {
+  const postLang = post.lang === "en" ? "en" : "th";
+  const cleanPrefix = buildCleanSeoImageSlug(post.cta_origin, post.cta_dest, post.slug);
+  const blob = await renderInfographicSpecToPngBlob(spec, postLang);
+  const file = new File([blob], `${cleanPrefix}-radar.png`, {
     type: "image/png",
   });
   const fd = new FormData();
   fd.append("file", file);
-  fd.append("slug", `${post.slug || "blog"}-infographic`);
-  fd.append("alt", spec.altText || post.cover_image_alt || post.h1);
+  fd.append("slug", `${cleanPrefix}-radar`);
+  fd.append(
+    "alt",
+    sanitizeVisualCopy(spec.altText || post.cover_image_alt || post.h1, postLang)
+  );
 
   const uploadResp = await fetch("/api/admin/media", { method: "POST", body: fd });
   const uploadJson = (await uploadResp.json()) as { url?: string; error?: string };
@@ -85,12 +99,62 @@ export async function upgradePostInfographicToPng(
     ? post.content_markdown.split(svgUrl).join(uploadJson.url)
     : post.content_markdown.includes(uploadJson.url)
       ? post.content_markdown
-      : `${post.content_markdown}\n\n![${spec.altText || post.h1}](${uploadJson.url})\n`;
+      : `${post.content_markdown}\n\n![${sanitizeVisualCopy(spec.altText || post.h1, postLang)}](${uploadJson.url})\n`;
 
-  const nextCover =
-    !post.cover_image_url || post.cover_image_url === svgUrl
-      ? uploadJson.url
-      : post.cover_image_url;
+  const coverSvgUrl = `/api/blog-cover/${post.id}.svg`;
+  let nextCover = post.cover_image_url;
+  const shouldRenderBrandedCover =
+    !nextCover ||
+    nextCover === svgUrl ||
+    nextCover === coverSvgUrl ||
+    Boolean(options?.brandCover);
+
+  if (shouldRenderBrandedCover) {
+    try {
+      const firstPrice =
+        spec.bars && spec.bars.length > 0 ? Number(spec.bars[0].priceThb || 0) : null;
+      const bgCandidate =
+        nextCover &&
+        nextCover !== svgUrl &&
+        !nextCover.startsWith("/api/blog-cover/")
+          ? nextCover
+          : null;
+      const coverBlob = await renderBlogCoverToPngBlob({
+        h1: post.h1,
+        category: post.category,
+        lang: postLang,
+        ctaOrigin: post.cta_origin,
+        ctaDest: post.cta_dest,
+        priceHintThb: firstPrice && firstPrice > 0 ? firstPrice : null,
+        backgroundImageUrl: bgCandidate,
+      });
+      const coverFile = new File([coverBlob], `${cleanPrefix}-cover.png`, {
+        type: "image/png",
+      });
+      const coverFd = new FormData();
+      coverFd.append("file", coverFile);
+      coverFd.append("slug", `${cleanPrefix}-cover`);
+      const origHuman = localizePlaceLabel(post.cta_origin || "BKK,DMK", postLang);
+      const destHuman = localizePlaceLabel(post.cta_dest || "", postLang);
+      const cleanCoverAlt = sanitizeVisualCopy(
+        post.cover_image_alt ||
+          (postLang === "en"
+            ? `FareTarget route guide and fare comparison from ${origHuman} to ${destHuman}`
+            : `ภาพหน้าปกคู่มือเดินทางและเทียบราคาตั๋วเครื่องบิน ${origHuman} ไป ${destHuman} จาก FareTarget`),
+        postLang
+      );
+      coverFd.append("alt", cleanCoverAlt);
+      const coverUpload = await fetch("/api/admin/media", { method: "POST", body: coverFd });
+      const coverJson = (await coverUpload.json()) as { url?: string };
+      if (coverUpload.ok && coverJson.url) {
+        nextCover = coverJson.url;
+      }
+    } catch {
+      if (!nextCover || nextCover === svgUrl) {
+        nextCover = coverSvgUrl;
+      }
+    }
+  }
 
   const patchResp = await fetch(`/api/admin/posts/${post.id}`, {
     method: "PATCH",
@@ -104,7 +168,10 @@ export async function upgradePostInfographicToPng(
       meta_description: post.meta_description,
       excerpt: post.excerpt,
       cover_image_url: nextCover,
-      cover_image_alt: post.cover_image_alt || spec.altText,
+      cover_image_alt: sanitizeVisualCopy(
+        post.cover_image_alt || spec.altText,
+        postLang
+      ),
       category: post.category,
       tags: post.tags,
       content_markdown: nextMarkdown,
@@ -254,9 +321,11 @@ export function AdminAutomationPanel({
 
       if (json.infographicSpec) {
         try {
-          const upgraded = await upgradePostInfographicToPng(finalPost, json.infographicSpec);
+          const upgraded = await upgradePostInfographicToPng(finalPost, json.infographicSpec, {
+            brandCover: true,
+          });
           finalPost = upgraded.post;
-          logs.push(`3.5/4 แปลง Thai Infographic เป็น PNG คมชัด (${upgraded.pngUrl}) เรียบร้อย!`);
+          logs.push(`3.5/4 แปลง Price Radar & Cover Brand PNG (${upgraded.pngUrl}) เรียบร้อย!`);
         } catch (pngErr) {
           logs.push(
             `3.5/4 ใช้ Infographic SVG ชั่วคราว (PNG convert note: ${pngErr instanceof Error ? pngErr.message : "skipped"})`

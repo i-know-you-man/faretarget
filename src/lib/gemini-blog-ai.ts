@@ -5,6 +5,14 @@ import type {
   BlogReferenceItem,
   InfographicSpec,
 } from "@/lib/blog-types";
+import {
+  buildCleanSeoImageSlug,
+  formatVisualDate,
+  localizePlaceLabel,
+  localizeStopsLabel,
+  normalizeInfographicSpecForRender,
+  type VisualLang,
+} from "@/lib/blog-visual-labels";
 import { saveBlogImageBuffer } from "@/lib/media-storage";
 import type {
   FlightBenchmarkSummary,
@@ -68,9 +76,10 @@ function extractJsonObject(raw: string): Record<string, unknown> {
 
 function normalizeInfographicSpec(
   raw: unknown,
-  fallback: InfographicSpec
+  fallback: InfographicSpec,
+  lang: VisualLang = "th"
 ): InfographicSpec {
-  if (!raw || typeof raw !== "object") return fallback;
+  if (!raw || typeof raw !== "object") return normalizeInfographicSpecForRender(fallback, lang);
   const obj = raw as Record<string, unknown>;
   const template =
     obj.template === "airport_compare" ||
@@ -79,134 +88,217 @@ function normalizeInfographicSpec(
       ? obj.template
       : fallback.template;
 
-  return {
-    template,
-    eyebrow: String(obj.eyebrow || fallback.eyebrow).slice(0, 48),
-    title: String(obj.title || fallback.title).slice(0, 96),
-    subtitle: String(obj.subtitle || fallback.subtitle).slice(0, 110),
-    altText: String(obj.altText || fallback.altText).slice(0, 180),
-    verdictLabel: String(obj.verdictLabel || fallback.verdictLabel).slice(0, 96),
-    footerNote: String(obj.footerNote || fallback.footerNote || "FareTarget Smart Scan").slice(0, 96),
-    leftColumn:
-      obj.leftColumn && typeof obj.leftColumn === "object"
-        ? (obj.leftColumn as InfographicSpec["leftColumn"])
-        : fallback.leftColumn,
-    rightColumn:
-      obj.rightColumn && typeof obj.rightColumn === "object"
-        ? (obj.rightColumn as InfographicSpec["rightColumn"])
-        : fallback.rightColumn,
-    bars: Array.isArray(obj.bars) && obj.bars.length > 0
-      ? (obj.bars as InfographicSpec["bars"])
-      : fallback.bars,
-    steps: Array.isArray(obj.steps) && obj.steps.length > 0
-      ? (obj.steps as InfographicSpec["steps"])
-      : fallback.steps,
-  };
+  return normalizeInfographicSpecForRender(
+    {
+      template,
+      eyebrow: String(obj.eyebrow || fallback.eyebrow).slice(0, 48),
+      title: String(obj.title || fallback.title).slice(0, 96),
+      subtitle: String(obj.subtitle || fallback.subtitle).slice(0, 110),
+      altText: String(obj.altText || fallback.altText).slice(0, 180),
+      verdictLabel: String(obj.verdictLabel || fallback.verdictLabel).slice(0, 96),
+      footerNote: "faretarget.com",
+      leftColumn:
+        obj.leftColumn && typeof obj.leftColumn === "object"
+          ? (obj.leftColumn as InfographicSpec["leftColumn"])
+          : fallback.leftColumn,
+      rightColumn:
+        obj.rightColumn && typeof obj.rightColumn === "object"
+          ? (obj.rightColumn as InfographicSpec["rightColumn"])
+          : fallback.rightColumn,
+      bars:
+        Array.isArray(obj.bars) && obj.bars.length > 0
+          ? (obj.bars as InfographicSpec["bars"])
+          : fallback.bars,
+      steps:
+        Array.isArray(obj.steps) && obj.steps.length > 0
+          ? (obj.steps as InfographicSpec["steps"])
+          : fallback.steps,
+    },
+    lang
+  );
 }
 
 function buildFallbackInfographic(params: {
   topic: string;
   category: string;
+  lang?: VisualLang;
   benchmarks: FlightBenchmarkSummary;
 }): InfographicSpec {
   const { benchmarks, category, topic } = params;
+  const lang: VisualLang = params.lang === "en" ? "en" : "th";
   const offers = benchmarks.topOffers || [];
+  const origName = localizePlaceLabel(benchmarks.origin, lang) || benchmarks.origin;
+  const destName = localizePlaceLabel(benchmarks.dest, lang) || benchmarks.dest;
+  const depDateHuman = formatVisualDate(benchmarks.depDate, lang);
 
   if (offers.length >= 2 && (category === "deals-tips" || offers.length >= 3)) {
-    const bars = offers.slice(0, 4).map((o, idx) => ({
-      label: `${o.origin} ➔ ${o.destIata}`,
-      sublabel: `${o.airline} (${o.stops})`,
-      priceThb: Number(o.priceThb || 5900),
-      highlight: idx === 0,
-    }));
+    const bars = offers.slice(0, 4).map((o, idx) => {
+      const oLabel = localizePlaceLabel(o.origin, lang, { includeCode: true });
+      const dLabel = localizePlaceLabel(o.destIata, lang, { includeCode: true });
+      const stopLabel = localizeStopsLabel(o.stops, lang);
+      return {
+        label: `${oLabel} → ${dLabel}`,
+        sublabel: `${o.airline} • ${stopLabel}`,
+        priceThb: Number(o.priceThb || 5900),
+        highlight: idx === 0,
+      };
+    });
     const minP = Math.min(...bars.map((b) => b.priceThb));
     const maxP = Math.max(...bars.map((b) => b.priceThb));
     const diff = Math.max(0, maxP - minP);
-    return {
-      template: "fare_comparison",
-      eyebrow: "FARETARGET PRICE RADAR",
-      title: `เทียบราคาตั๋ว: ${benchmarks.origin} ➔ ${benchmarks.dest}`.slice(0, 68),
-      subtitle: `สำรวจราคาเริ่มต้นช่วง ${benchmarks.depDate} (±3 วัน)`,
-      altText: `อินโฟกราฟิกแท่งเปรียบเทียบราคาตั๋วเครื่องบิน ${benchmarks.origin} ไป ${benchmarks.dest} เริ่มต้น ${minP.toLocaleString("en-US")} บาท`,
-      verdictLabel:
-        diff > 0
-          ? `ตัวเลือกอันดับ 1 ประหยัดสูงสุด ${diff.toLocaleString("en-US")} บาท/ท่าน`
-          : `ราคาเริ่มต้นคุ้มที่สุด ${minP.toLocaleString("en-US")} บาท`,
-      footerNote:
-        benchmarks.provider === "travelpayouts"
-          ? "ข้อมูลอ้างอิงจาก Travelpayouts Cache + FareTarget"
-          : "ข้อมูลประมาณการจาก FareTarget Benchmark Mode",
-      bars,
-    };
+    return normalizeInfographicSpecForRender(
+      {
+        template: "fare_comparison",
+        eyebrow: "PRICE RADAR",
+        title:
+          lang === "en"
+            ? `Flight Price Comparison: ${origName} → ${destName}`
+            : `เทียบราคาตั๋ว ${origName} → ${destName}`,
+        subtitle:
+          lang === "en"
+            ? `Lowest fares around ${depDateHuman} (±3 days)`
+            : `สำรวจราคาเริ่มต้นช่วง ${depDateHuman} (±3 วัน)`,
+        altText:
+          lang === "en"
+            ? `Flight price comparison chart from ${origName} to ${destName} starting from ${minP.toLocaleString("en-US")} THB`
+            : `อินโฟกราฟิกเปรียบเทียบราคาตั๋วเครื่องบิน ${origName} ไป ${destName} เริ่มต้น ${minP.toLocaleString("en-US")} บาท`,
+        verdictLabel:
+          lang === "en"
+            ? diff > 0
+              ? `Top option saves up to ${diff.toLocaleString("en-US")} THB/pax`
+              : `Best starting fare at ${minP.toLocaleString("en-US")} THB`
+            : diff > 0
+              ? `ตัวเลือกอันดับ 1 ประหยัดสูงสุด ${diff.toLocaleString("en-US")} บาท/ท่าน`
+              : `ราคาเริ่มต้นคุ้มที่สุด ${minP.toLocaleString("en-US")} บาท`,
+        footerNote: "faretarget.com",
+        bars,
+      },
+      lang
+    );
   }
 
   if (category === "airport-compare" || offers.length >= 2) {
     const first = offers[0];
     const second = offers[1];
-    return {
-      template: "airport_compare",
-      eyebrow: "FARETARGET ROUTE COMPARISON",
-      title: topic.slice(0, 92),
-      subtitle: "เทียบจุดเด่น สนามบินต้นทาง-ปลายทาง และราคาประมาณการ",
-      altText: `อินโฟกราฟิกเปรียบเทียบทางเลือกการบินสำหรับ ${topic}`,
-      verdictLabel: first?.priceThb
-        ? `คุ้มค่าสุดตอนนี้: ${first.origin} ➔ ${first.destIata} ~${first.priceThb.toLocaleString("en-US")} บาท`
-        : "สแกน 2 แถวพร้อมกันบน FareTarget เพื่อดูส่วนต่างเรียลไทม์",
-      footerNote: "FareTarget Multi-Airport Scanner • ±3 Days Flex",
-      leftColumn: {
-        badge: "OPTION A • BEST VALUE",
-        title: first ? `${first.origin} ➔ ${first.destIata}` : "BKK / DMK ➔ ฮับหลัก",
-        subtitle: first ? `${first.city} • ${first.airline}` : "เน้นราคาประหยัดสุด",
-        priceTag: first?.priceThb ? `~${first.priceThb.toLocaleString("en-US")} ฿` : "ประหยัดงบ",
-        accentColor: "emerald",
-        points: [
-          first ? `ประเภทไฟล์ท: ${first.stops}` : "มีเที่ยวบิน Low-Cost ให้เลือกหลายรอบ",
-          first ? `เวลาเดินทาง: ${first.times}` : "เหมาะกับการขยับวันบิน ±3 วัน",
-          "เช็กค่ารถไฟเข้าเมืองรวมกับค่าตั๋วก่อนจอง",
-        ],
+    return normalizeInfographicSpecForRender(
+      {
+        template: "airport_compare",
+        eyebrow: "ROUTE COMPARISON",
+        title: topic.slice(0, 92),
+        subtitle:
+          lang === "en"
+            ? `Compare airports, transit times, and estimated fares (${depDateHuman})`
+            : `เทียบจุดเด่น สนามบินต้นทาง-ปลายทาง และราคาประมาณการ (${depDateHuman})`,
+        altText:
+          lang === "en"
+            ? `Flight route comparison infographic for ${origName} to ${destName}`
+            : `อินโฟกราฟิกเปรียบเทียบทางเลือกการบิน ${origName} ไป ${destName}`,
+        verdictLabel: first?.priceThb
+          ? lang === "en"
+            ? `Best value right now: ${localizePlaceLabel(first.origin, lang)} → ${localizePlaceLabel(first.destIata, lang, { includeCode: true })} ~${first.priceThb.toLocaleString("en-US")} THB`
+            : `คุ้มค่าสุดตอนนี้: ${localizePlaceLabel(first.origin, lang)} → ${localizePlaceLabel(first.destIata, lang, { includeCode: true })} ~${first.priceThb.toLocaleString("en-US")} บาท`
+          : lang === "en"
+            ? "Scan 2 rows simultaneously on FareTarget for live fare gaps"
+            : "สแกน 2 แถวพร้อมกันบน FareTarget เพื่อดูส่วนต่างเรียลไทม์",
+        footerNote: "faretarget.com",
+        leftColumn: {
+          badge: "OPTION A • BEST VALUE",
+          title: first
+            ? `${localizePlaceLabel(first.origin, lang)} → ${localizePlaceLabel(first.destIata, lang, { includeCode: true })}`
+            : lang === "en"
+              ? "Bangkok → Main Hub"
+              : "กรุงเทพฯ → ฮับหลัก",
+          subtitle: first ? `${first.city} • ${first.airline}` : lang === "en" ? "Lowest fare focus" : "เน้นราคาประหยัดสุด",
+          priceTag: first?.priceThb
+            ? lang === "en"
+              ? `~${first.priceThb.toLocaleString("en-US")} THB`
+              : `~${first.priceThb.toLocaleString("en-US")} บาท`
+            : lang === "en"
+              ? "Best Value"
+              : "ประหยัดงบ",
+          accentColor: "emerald",
+          points:
+            lang === "en"
+              ? [
+                  first ? `Flight type: ${localizeStopsLabel(first.stops, lang)}` : "Frequent Low-Cost flights available",
+                  first ? `Schedule: ${first.times}` : "Ideal for ±3 days flexible scan",
+                  "Include airport rail cost before booking",
+                ]
+              : [
+                  first ? `ประเภทไฟล์ท: ${localizeStopsLabel(first.stops, lang)}` : "มีเที่ยวบิน Low-Cost ให้เลือกหลายรอบ",
+                  first ? `เวลาเดินทาง: ${first.times}` : "เหมาะกับการขยับวันบิน ±3 วัน",
+                  "เช็กค่ารถไฟเข้าเมืองรวมกับค่าตั๋วก่อนจอง",
+                ],
+        },
+        rightColumn: {
+          badge: "OPTION B • CONVENIENCE",
+          title: second
+            ? `${localizePlaceLabel(second.origin, lang)} → ${localizePlaceLabel(second.destIata, lang, { includeCode: true })}`
+            : lang === "en"
+              ? "Suvarnabhumi Direct"
+              : "สุวรรณภูมิ บินตรง",
+          subtitle: second ? `${second.city} • ${second.airline}` : lang === "en" ? "Full-Service & Convenience" : "เน้นความสะดวกสบาย & Full-Service",
+          priceTag: second?.priceThb
+            ? lang === "en"
+              ? `~${second.priceThb.toLocaleString("en-US")} THB`
+              : `~${second.priceThb.toLocaleString("en-US")} บาท`
+            : lang === "en"
+              ? "Convenient"
+              : "เวลาสวย",
+          accentColor: "blue",
+          points:
+            lang === "en"
+              ? [
+                  second ? `Flight type: ${localizeStopsLabel(second.stops, lang)}` : "Baggage and meals often included",
+                  second ? `Schedule: ${second.times}` : "Fast city access on arrival",
+                  "Compare bundled round-trip vs separate legs",
+                ]
+              : [
+                  second ? `ประเภทไฟล์ท: ${localizeStopsLabel(second.stops, lang)}` : "มักรวมกระเป๋าโหลดและอาหารบนเครื่อง",
+                  second ? `เวลาเดินทาง: ${second.times}` : "สนามบินเข้าเมืองไว ประหยัดเวลาวันแรก",
+                  "แนะนำเทียบโปรไป-กลับรวม vs แยกขา",
+                ],
+        },
       },
-      rightColumn: {
-        badge: "OPTION B • CONVENIENCE",
-        title: second ? `${second.origin} ➔ ${second.destIata}` : "สุวรรณภูมิ BKK Direct",
-        subtitle: second ? `${second.city} • ${second.airline}` : "เน้นความสะดวกสบาย & Full-Service",
-        priceTag: second?.priceThb ? `~${second.priceThb.toLocaleString("en-US")} ฿` : "เวลาสวย",
-        accentColor: "blue",
-        points: [
-          second ? `ประเภทไฟล์ท: ${second.stops}` : "มักรวมกระเป๋าโหลดและอาหารบนเครื่อง",
-          second ? `เวลาเดินทาง: ${second.times}` : "สนามบินเข้าเมืองไว ประหยัดเวลาวันแรก",
-          "แนะนำเทียบโปรไป-กลับรวม vs แยกขา",
-        ],
-      },
-    };
+      lang
+    );
   }
 
-  return {
-    template: "booking_checklist",
-    eyebrow: "FARETARGET SMART CHECKLIST",
-    title: topic.slice(0, 92),
-    subtitle: "สรุป 4 ขั้นตอนวางแผนจองตั๋วให้คุ้มค่าที่สุดสำหรับนักเดินทางไทย",
-    altText: `อินโฟกราฟิก 4 ขั้นตอนสรุปทริคการจองตั๋วเรื่อง ${topic}`,
-    verdictLabel: "เช็กครบ 4 ข้อ ก่อนกดปุ่มจองบน Aviasales หรือ Google Flights",
-    footerNote: "FareTarget Editorial Checklist",
-    steps: [
-      {
-        title: "เทียบสุวรรณภูมิ (BKK) คู่ดอนเมือง (DMK)",
-        detail: "เลือกหลายสนามบินพร้อมกัน เพื่อดูว่า Low-Cost หรือ Full-Service ถูกกว่า",
-      },
-      {
-        title: "เปิดสแกนวันใกล้เคียง ±3 วัน",
-        detail: "หลีกเลี่ยงวันศุกร์–อาทิตย์ ลดค่าตั๋วเฉลี่ยได้ 15–35%",
-      },
-      {
-        title: "คำนวณค่าน้ำหนักกระเป๋า 20 กก.",
-        detail: "บวกราคาจริงของ Low-Cost เทียบกับ Full-Service ก่อนตัดสินใจ",
-      },
-      {
-        title: "เช็กข้อมูลอ้างอิงจากสนามบินปลายทาง",
-        detail: "วางแผนเวลารถไฟเข้าเมืองและรอบไฟล์ทดึกให้ไม่ตกรถรอบสุดท้าย",
-      },
-    ],
-  };
+  return normalizeInfographicSpecForRender(
+    {
+      template: "booking_checklist",
+      eyebrow: "SMART CHECKLIST",
+      title: topic.slice(0, 92),
+      subtitle:
+        lang === "en"
+          ? "4-step smart flight booking strategy for maximum savings"
+          : "สรุป 4 ขั้นตอนวางแผนจองตั๋วให้คุ้มค่าที่สุดสำหรับนักเดินทางไทย",
+      altText:
+        lang === "en"
+          ? `4-step smart flight booking checklist infographic for ${origName} to ${destName}`
+          : `อินโฟกราฟิก 4 ขั้นตอนสรุปทริคการจองตั๋ว ${origName} ไป ${destName}`,
+      verdictLabel:
+        lang === "en"
+          ? "Verify all 4 steps before booking on Aviasales or Google Flights"
+          : "เช็กครบ 4 ข้อ ก่อนกดปุ่มจองบน Aviasales หรือ Google Flights",
+      footerNote: "faretarget.com",
+      steps:
+        lang === "en"
+          ? [
+              { title: "Compare BKK & DMK together", detail: "Scan multiple gateways to uncover hidden budget vs full-service gaps" },
+              { title: "Enable ±3 days flex scan", detail: "Shifting off peak Fri–Sun departures often saves 15–35%" },
+              { title: "Factor in 20 kg baggage", detail: "Add checked bag fees before comparing LCC against full-service" },
+              { title: "Check airport rail timings", detail: "Ensure late arrivals still catch final express trains into town" },
+            ]
+          : [
+              { title: "เทียบสุวรรณภูมิ (BKK) คู่ดอนเมือง (DMK)", detail: "เลือกหลายสนามบินพร้อมกัน เพื่อดูว่า Low-Cost หรือ Full-Service ถูกกว่า" },
+              { title: "เปิดสแกนวันใกล้เคียง ±3 วัน", detail: "หลีกเลี่ยงวันศุกร์–อาทิตย์ ลดค่าตั๋วเฉลี่ยได้ 15–35%" },
+              { title: "คำนวณค่าน้ำหนักกระเป๋า 20 กก.", detail: "บวกราคาจริงของ Low-Cost เทียบกับ Full-Service ก่อนตัดสินใจ" },
+              { title: "เช็กข้อมูลอ้างอิงจากสนามบินปลายทาง", detail: "วางแผนเวลารถไฟเข้าเมืองและรอบไฟล์ทดึกให้ไม่ตกรถรอบสุดท้าย" },
+            ],
+    },
+    lang
+  );
 }
 
 function sourceKindLabel(kind: ReferenceExtract["sourceKind"]): string {
@@ -220,6 +312,7 @@ function sourceKindLabel(kind: ReferenceExtract["sourceKind"]): string {
 function synthesizeLocalDraft(params: {
   topic: string;
   targetSlug?: string;
+  lang?: VisualLang;
   category: string;
   origin: string;
   dest: string;
@@ -239,16 +332,19 @@ function synthesizeLocalDraft(params: {
     extracts,
     benchmarks,
   } = params;
+  const lang: VisualLang = params.lang === "en" ? "en" : "th";
+  const destCode = dest || benchmarks.routeGuide?.destCode || "METRO_TYO";
 
   const cleanSlug =
     sanitizeSlug(targetSlug || "") ||
-    sanitizeSlug(`${origin}-${dest}-${Date.now().toString(36).slice(-4)}`) ||
+    sanitizeSlug(`${buildCleanSeoImageSlug(origin, destCode)}-${Date.now().toString(36).slice(-4)}`) ||
     `faretarget-guide-${Date.now().toString(36).slice(-4)}`;
 
   const h1 = topic.trim();
   const guide = benchmarks.routeGuide;
   const offers = benchmarks.topOffers;
-  const destCode = dest || guide?.destCode || "METRO_TYO";
+  const origName = localizePlaceLabel(origin, lang) || origin;
+  const destName = localizePlaceLabel(destCode, lang) || destCode;
 
   const fetchedRefs: BlogReferenceItem[] = extracts
     .filter((e) => e.sourceKind !== "blocked")
@@ -339,6 +435,7 @@ ${guideTipsSection}
   const infographic_spec = buildFallbackInfographic({
     topic: h1,
     category,
+    lang,
     benchmarks,
   });
 
@@ -389,6 +486,7 @@ ${guideTipsSection}
 export async function generateBlogDraftPipeline(params: {
   topic: string;
   targetSlug?: string;
+  lang?: VisualLang;
   category: string;
   origin: string;
   dest: string;
@@ -398,6 +496,7 @@ export async function generateBlogDraftPipeline(params: {
   benchmarks: FlightBenchmarkSummary;
 }): Promise<GeneratedDraftResult> {
   const { apiKey, textModel } = getGeminiConfig();
+  const lang: VisualLang = params.lang === "en" ? "en" : "th";
   const fallback = synthesizeLocalDraft(params);
 
   if (!apiKey) {
@@ -447,7 +546,7 @@ Strictly follow these rules:
    - Include 3 to 4 "## " sections, 1 concise Markdown comparison table, bullet points, [ad] once in the middle, and exactly one [scan origin="..." dest="..." label="..."] CTA shortcode.
    - If a public YouTube video is attached, summarize actionable tips/routes/schedules mentioned in the video accurately, and you may include [youtube id="VIDEO_ID" title="..."] if relevant.
 5. cover_image_prompt MUST be in English, describing clean travel/aviation visual art/photography with NO text, NO words, NO letters.
-6. infographic_spec MUST contain short crisp Thai labels formatted cleanly for a 1200x720 FareTarget SVG/PNG card (max 35 chars per bullet, max 3-4 bullets per column or 4 bars/steps).`;
+6. infographic_spec MUST use natural localized ${lang === "en" ? "English" : "Thai"} city/country names (NEVER output raw codes like BKK,DMK, COUNTRY_JP, METRO_TYO, or Travelpayouts), set eyebrow to "PRICE RADAR" (or "ROUTE COMPARISON"/"SMART CHECKLIST"), and set footerNote to "faretarget.com".`;
 
   const userPrompt = JSON.stringify({
     task: "Research and draft 1 complete Thai SEO article + InfographicSpec for Admin Review Queue",
@@ -481,7 +580,7 @@ Strictly follow these rules:
         subtitle: "1 short Thai subtitle",
         altText: "Descriptive Thai alt text for the infographic PNG",
         verdictLabel: "Bottom takeaway banner line",
-        footerNote: "FareTarget Smart Scan",
+        footerNote: "faretarget.com",
         leftColumn: {
           badge: "OPTION A",
           title: "...",
@@ -598,7 +697,7 @@ Strictly follow these rules:
     references_json: fallback.references_json,
     cover_image_alt: coverAlt,
     cover_image_prompt: stockInspired.prompt,
-    infographic_spec: normalizeInfographicSpec(parsed.infographic_spec, fallback.infographic_spec),
+    infographic_spec: normalizeInfographicSpec(parsed.infographic_spec, fallback.infographic_spec, lang),
     cta_origin: String(parsed.cta_origin || fallback.cta_origin).trim(),
     cta_dest: String(parsed.cta_dest || fallback.cta_dest).trim(),
     cta_label: String(parsed.cta_label || fallback.cta_label).trim(),
@@ -698,8 +797,8 @@ export async function generateCoverImageWithGemini(params: {
   width?: number;
   height?: number;
 }): Promise<GenerateCoverImageResult> {
-  const width = clampFluxDimension(params.width, 1024);
-  const height = clampFluxDimension(params.height, 576);
+  const width = clampFluxDimension(params.width, 1200);
+  const height = clampFluxDimension(params.height, 630);
   const steps = 4;
 
   const aspectDesc =
@@ -798,10 +897,14 @@ export async function generateCoverImageWithGemini(params: {
     const bytes = Uint8Array.from(Buffer.from(cleanB64, "base64"));
     const mimeType = detectImageMimeFromBytes(bytes);
 
+    const cleanPrefix = sanitizeSlug(
+      (params.slugPrefix || "faretarget-guide").replace(/country_|metro_|bkk-dmk-/gi, "")
+    ) || "faretarget-guide";
+
     const saved = await saveBlogImageBuffer({
       bytes,
       mimeType,
-      slugPrefix: `${params.slugPrefix}-ai-cover`,
+      slugPrefix: `${cleanPrefix}-cover`,
     });
 
     return {
