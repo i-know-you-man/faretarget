@@ -2211,7 +2211,16 @@ export function AdminBlogStudio() {
                       <div className="ta-ed-cover-fields">
                         {form.cover_image_url && (
                           <div className="ta-ed-cover-thumb">
-                            <img src={form.cover_image_url} alt={form.cover_image_alt || "Cover preview"} />
+                            <img
+                              src={form.cover_image_url}
+                              alt={form.cover_image_alt || "Cover preview"}
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                display: "block",
+                              }}
+                            />
                           </div>
                         )}
                         <div className="ta-ed-cover-inputs">

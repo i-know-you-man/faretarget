@@ -15,7 +15,11 @@ import {
   generateBlogDraftPipeline,
   generateCoverImageWithGemini,
 } from "@/lib/gemini-blog-ai";
-import { buildCleanSeoImageSlug, localizePlaceLabel } from "@/lib/blog-visual-labels";
+import {
+  buildCleanSeoImageSlug,
+  buildInfographicSummaryCaption,
+  localizePlaceLabel,
+} from "@/lib/blog-visual-labels";
 import { sendLineReviewNotification } from "@/lib/line-notify";
 import {
   fetchReferenceUrlExtract,
@@ -61,7 +65,8 @@ function verifyCronSecret(req: NextRequest): boolean {
 function insertInfographicIntoMarkdown(
   markdown: string,
   imageUrl: string,
-  altText: string
+  altText: string,
+  summaryCaption?: string
 ): string {
   const cleanUrl = imageUrl.trim();
   if (!cleanUrl) return markdown;
@@ -69,7 +74,10 @@ function insertInfographicIntoMarkdown(
     /[\[\]]+/g,
     ""
   );
-  const block = `\n![${cleanAlt}](${cleanUrl} "FareTarget Infographic Summary")\n`;
+  const cleanCaption = (summaryCaption || cleanAlt || "faretarget.com")
+    .replace(/["\r\n]+/g, " ")
+    .trim();
+  const block = `\n![${cleanAlt}](${cleanUrl} "${cleanCaption}")\n`;
 
   const h2Matches = Array.from(markdown.matchAll(/^##\s+.+$/gm));
   if (h2Matches.length >= 2 && h2Matches[1].index !== undefined) {
@@ -240,10 +248,18 @@ export async function POST(req: NextRequest) {
 
     if (generateInfographic) {
       const infUrl = `/api/infographic/${savedPost.id}.svg`;
+      const summaryCaption = buildInfographicSummaryCaption({
+        spec: draft.infographic_spec,
+        origin,
+        dest: dest || draft.cta_dest,
+        lowestPriceThb: benchmarks.lowestPriceThb,
+        lang: postLang,
+      });
       updatedMarkdown = insertInfographicIntoMarkdown(
         savedPost.content_markdown,
         infUrl,
-        draft.infographic_spec.altText
+        draft.infographic_spec.altText,
+        summaryCaption
       );
     }
 

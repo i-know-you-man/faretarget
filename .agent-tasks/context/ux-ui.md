@@ -55,6 +55,10 @@
   - อันดับ #2–#4 ใช้พื้น dark slate โปร่งแสง + แถบสี cool-slate (`#64748b`) + ราคาสีขาว `#ffffff`
   - เผื่อความกว้างคอลัมน์ชื่อเส้นทาง/สายการบินไม่ให้ข้อความถูกตัดกลางคำ (`>= 420px`)
 - **Footer & Zero Attribution Leak:** ด้านล่างซ้ายใช้ไอคอนวงกลมติ๊กถูก SVG `#36ce66` + ข้อความสรุปส่วนต่างราคาสีขาว ด้านล่างขวาแสดงเฉพาะ `faretarget.com` เท่านั้น (ห้ามแสดงเครดิต Travelpayouts บนภาพ)
+- **Route Arrow & Auto Caption Standards:** ทุกแถวเส้นทางบน Price Radar ต้องมีลูกศร `→` ที่มองเห็นได้ชัดเจนระหว่างต้นทางกับปลายทาง (แยกวาดด้วย vector arrow บน Canvas และ `<tspan>` font-safe `#36ce66` บน SVG พร้อมย่อข้อความไม่ให้ทับ badge) และคำบรรยายใต้ภาพ (`<figcaption>`) ต้องใช้ข้อความสรุปภาษาเดียวกับบทความพร้อมชื่อต้นทาง-ปลายทาง ราคาเริ่มต้นจริง และ `faretarget.com` (ห้ามใช้ `"FareTarget Infographic Summary"`)
+- **Cover Preview & `[scan ...]` CTA Banner (`BlogArticleRenderer.tsx`, `blog-markdown.ts`, `AdminBlogStudio.tsx`):**
+  - รูปตัวอย่างปกใน `รูปปก & อัปโหลดสื่อ` (`.ta-ed-cover-thumb`) ต้องอยู่ใน normal flow ภายในกรอบ `overflow: hidden` อัตราส่วน `16:9` (`144×80px` บน Desktop) และจำกัด `<img>` ด้วย `width: 100%; height: 100%; object-fit: cover; display: block;` ห้ามใช้ `absolute` หรือล้นเป็นพื้นหลัง
+  - Shortcode `[scan origin="..." dest="..." label="..."]` (ทั้งแบบแยกบรรทัดเดี่ยวและแบบแทรกท้ายย่อหน้า) ต้องถูกแปลงเป็น Scan CTA Banner Box เต็มความกว้างโทน `--ot-navy` (`#0A192F`) + ปุ่ม `--ot-emerald` (`#36CE66`) พร้อม SVG icon ล้วน (zero raw emojis)
 - **Auto TH/EN Localization:** แปลงรหัสระบบ (`BKK,DMK`, `COUNTRY_JP`, `METRO_TYO`, `Transit 1 stop`, วันที่ ISO) เป็นชื่อเมือง/ประเทศและข้อความภาษาไทยหรืออังกฤษอัตโนมัติตามภาษาบทความ (`src/lib/blog-visual-labels.ts`)
 - **SEO & Google Discover (`1200×630` Cover / `1200×675` Infographic):** ความกว้าง `>= 1200px`, ชื่อไฟล์ PNG และ `alt` text ใช้คำเรียกเส้นทางที่เป็นธรรมชาติ ปราศจากรหัสระบบดิบ
 

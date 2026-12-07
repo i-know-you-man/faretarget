@@ -5,6 +5,7 @@ import {
   localizePlaceLabel,
   normalizeInfographicSpecForRender,
   sanitizeVisualCopy,
+  splitRouteArrowParts,
   stripVisualEmojis,
   type VisualLang,
 } from "@/lib/blog-visual-labels";
@@ -166,6 +167,77 @@ function drawHomepageBrandLogo(
   ctx.restore();
 }
 
+function drawVectorRouteArrow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  midY: number,
+  length = 14
+) {
+  ctx.save();
+  ctx.strokeStyle = "#36CE66";
+  ctx.lineWidth = 2.3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, midY);
+  ctx.lineTo(x + length, midY);
+  ctx.moveTo(x + length - 5, midY - 4.5);
+  ctx.lineTo(x + length, midY);
+  ctx.lineTo(x + length - 5, midY + 4.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRouteArrowLabel(
+  ctx: CanvasRenderingContext2D,
+  rawLabel: string,
+  x: number,
+  baselineY: number,
+  maxWidth: number,
+  bodyFont: string
+) {
+  const parts = splitRouteArrowParts(rawLabel);
+  if (!parts) {
+    ctx.font = `800 20px ${bodyFont}`;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillText(fitTextSingleLine(ctx, rawLabel, maxWidth), x, baselineY);
+    return;
+  }
+
+  let origin = parts.origin;
+  let dest = parts.dest;
+  let fontSize = 20;
+  const arrowGap = 28; // 7px left + 14px vector arrow + 7px right
+
+  ctx.font = `800 ${fontSize}px ${bodyFont}`;
+  if (ctx.measureText(origin).width + arrowGap + ctx.measureText(dest).width > maxWidth) {
+    origin = origin.replace(/\s*\([A-Z]{3}\)\s*$/i, "").trim();
+  }
+  if (ctx.measureText(origin).width + arrowGap + ctx.measureText(dest).width > maxWidth) {
+    fontSize = 18;
+    ctx.font = `800 ${fontSize}px ${bodyFont}`;
+  }
+  if (ctx.measureText(origin).width + arrowGap + ctx.measureText(dest).width > maxWidth) {
+    dest = dest.replace(/\s*\([A-Z]{3}\)\s*$/i, "").trim();
+  }
+
+  const availTextW = Math.max(80, maxWidth - arrowGap);
+  let origW = ctx.measureText(origin).width;
+  let destW = ctx.measureText(dest).width;
+  if (origW + destW > availTextW) {
+    const eachMax = Math.floor(availTextW / 2);
+    origin = fitTextSingleLine(ctx, origin, Math.max(origW < eachMax ? origW : eachMax, availTextW - Math.min(destW, eachMax)));
+    origW = ctx.measureText(origin).width;
+    dest = fitTextSingleLine(ctx, dest, Math.max(40, availTextW - origW));
+  }
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText(origin, x, baselineY);
+  const arrowX = x + origW + 7;
+  drawVectorRouteArrow(ctx, arrowX, baselineY - Math.round(fontSize * 0.34), 14);
+  ctx.fillText(dest, arrowX + 21, baselineY);
+}
+
 function drawEmeraldCheckCircle(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   ctx.save();
   ctx.beginPath();
@@ -305,9 +377,7 @@ export async function renderInfographicSpecToPngBlob(
       ctx.strokeStyle = isBest ? "#36CE66" : "rgba(148,163,184,0.22)";
       ctx.stroke();
 
-      ctx.font = `800 21px ${bodyFont}`;
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillText(fitTextSingleLine(ctx, bar.label, isBest ? 326 : 426), 88, y + 31);
+      drawRouteArrowLabel(ctx, bar.label, 88, y + 31, isBest ? 324 : 422, bodyFont);
 
       ctx.font = `500 16px ${bodyFont}`;
       ctx.fillStyle = "#CBD5E1";

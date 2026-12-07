@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AdSlot } from "@/components/AdSlot";
 import { BrandIcon } from "@/components/BrandIcons";
 import { trackSeoCtaClick } from "@/lib/analytics";
+import { sanitizeVisualCopy } from "@/lib/blog-visual-labels";
 import {
   parseBlogMarkdown,
   parseInlineTokens,
@@ -373,8 +374,12 @@ export function BlogArticleRenderer({
                   }}
                 >
                   {block.missingAlt && showAdminWarnings
-                    ? "⚠️ รูปภาพนี้ยังขาด Alt Text (![คำอธิบายภาพ](url)) — กรุณาใส่ก่อน Publish"
-                    : block.caption}
+                    ? "รูปภาพนี้ยังขาด Alt Text (![คำอธิบายภาพ](url)) — กรุณาใส่ก่อน Publish"
+                    : block.caption?.trim().toLowerCase() === "faretarget infographic summary"
+                      ? block.alt
+                        ? `${block.alt}${block.alt.includes("faretarget.com") ? "" : " — faretarget.com"}`
+                        : "faretarget.com"
+                      : block.caption}
                 </figcaption>
               )}
             </figure>
@@ -386,30 +391,58 @@ export function BlogArticleRenderer({
           const href = `/?origin=${encodeURIComponent(block.origin)}&dest=${encodeURIComponent(
             block.dest
           )}${langQuery}&auto=1`;
+          const displayLabel = sanitizeVisualCopy(block.label, lang) || block.label;
           return (
             <div
               key={idx}
               style={{
-                margin: "12px 0",
-                background: "linear-gradient(135deg, #0A192F 0%, #1E1B4B 100%)",
+                width: "100%",
+                boxSizing: "border-box",
+                margin: "16px 0",
+                background: "#0A192F",
+                border: "1px solid rgba(54, 206, 102, 0.35)",
                 borderRadius: 16,
-                padding: "16px 20px",
+                padding: "18px 22px",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                gap: 14,
+                gap: 16,
                 flexWrap: "wrap",
-                boxShadow: "0 10px 24px rgba(10, 25, 47, 0.16)",
+                boxShadow: "0 10px 24px rgba(10, 25, 47, 0.14)",
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <BrandIcon name="radar" size={22} color="#FFFFFF" accent="#36CE66" />
-                <div>
-                  <div style={{ fontSize: "0.74rem", color: "#86EFAC", fontWeight: 800, letterSpacing: "0.06em" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: "1 1 260px" }}>
+                <span
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    background: "rgba(54, 206, 102, 0.14)",
+                    border: "1px solid rgba(54, 206, 102, 0.3)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <BrandIcon name="radar" size={20} color="#36CE66" accent="#FFFFFF" />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: "0.72rem",
+                      color: "#36CE66",
+                      fontWeight: 800,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                    }}
+                  >
                     FARETARGET LIVE RADAR SCAN
                   </div>
-                  <div style={{ fontSize: "0.96rem", fontWeight: 700 }}>{block.label}</div>
+                  <div style={{ fontSize: "0.98rem", fontWeight: 700, color: "#FFFFFF", lineHeight: 1.4 }}>
+                    {displayLabel}
+                  </div>
                 </div>
               </div>
               <Link
@@ -425,18 +458,21 @@ export function BlogArticleRenderer({
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 7,
+                  justifyContent: "center",
+                  gap: 8,
                   background: "#36CE66",
-                  color: "#062814",
+                  color: "#0A192F",
                   borderRadius: 9999,
-                  padding: "10px 18px",
+                  padding: "10px 20px",
                   fontWeight: 800,
                   fontSize: "0.86rem",
                   textDecoration: "none",
-                  boxShadow: "0 6px 16px rgba(54, 206, 102, 0.35)",
+                  whiteSpace: "nowrap",
+                  boxShadow: "0 4px 12px rgba(10, 25, 47, 0.2)",
+                  flexShrink: 0,
                 }}
               >
-                <BrandIcon name="radar_plane" size={17} color="#062814" accent="#FFFFFF" />
+                <BrandIcon name="radar_plane" size={16} color="#0A192F" accent="#FFFFFF" />
                 <span>{lang === "en" ? "Scan Live Fares" : "กดสแกนราคาทันที"}</span>
               </Link>
             </div>

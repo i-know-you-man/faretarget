@@ -73,12 +73,49 @@ function makeHeadingId(text: string, idx: number): string {
 
 function parseShortcodeAttrs(attrStr: string): Record<string, string> {
   const attrs: Record<string, string> = {};
-  const re = /([a-zA-Z0-9_]+)\s*=\s*"([^"]*)"/g;
+  const re = /([a-zA-Z0-9_]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(attrStr)) !== null) {
-    attrs[m[1].toLowerCase()] = m[2];
+    attrs[m[1].toLowerCase()] = (m[2] ?? m[3] ?? "").trim();
   }
   return attrs;
+}
+
+function buildScanBlock(attrStr: string): Extract<MarkdownBlock, { type: "scan" }> {
+  const attrs = parseShortcodeAttrs(attrStr || "");
+  return {
+    type: "scan",
+    origin: attrs.origin || "BKK,DMK",
+    dest: attrs.dest || "METRO_TYO",
+    label: attrs.label || "สแกนเทียบราคาตั๋วตอนนี้",
+  };
+}
+
+function pushParagraphWithInlineScans(blocks: MarkdownBlock[], rawText: string) {
+  const inlineScanRe = /\[scan\b([^\]]*)\]/gi;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let foundScan = false;
+
+  while ((match = inlineScanRe.exec(rawText)) !== null) {
+    foundScan = true;
+    const before = rawText.slice(lastIndex, match.index).trim();
+    if (before) {
+      blocks.push({ type: "paragraph", text: before });
+    }
+    blocks.push(buildScanBlock(match[1] || ""));
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (!foundScan) {
+    blocks.push({ type: "paragraph", text: rawText });
+    return;
+  }
+
+  const after = rawText.slice(lastIndex).trim();
+  if (after && !/^[\s.,;:!?)]+$/.test(after)) {
+    blocks.push({ type: "paragraph", text: after });
+  }
 }
 
 function splitTableRow(line: string): string[] {
@@ -115,16 +152,10 @@ export function parseBlogMarkdown(markdown: string): MarkdownBlock[] {
       continue;
     }
 
-    // [scan ...] shortcode
+    // [scan ...] shortcode (standalone line)
     const scanMatch = /^\[scan\b([^\]]*)\]$/i.exec(line);
     if (scanMatch) {
-      const attrs = parseShortcodeAttrs(scanMatch[1] || "");
-      blocks.push({
-        type: "scan",
-        origin: attrs.origin || "BKK,DMK",
-        dest: attrs.dest || "METRO_TYO",
-        label: attrs.label || "สแกนเทียบราคาตั๋วตอนนี้",
-      });
+      blocks.push(buildScanBlock(scanMatch[1] || ""));
       i += 1;
       continue;
     }
@@ -262,7 +293,7 @@ export function parseBlogMarkdown(markdown: string): MarkdownBlock[] {
       i += 1;
     }
     if (paraLines.length > 0) {
-      blocks.push({ type: "paragraph", text: paraLines.join(" ") });
+      pushParagraphWithInlineScans(blocks, paraLines.join(" "));
     } else {
       i += 1;
     }

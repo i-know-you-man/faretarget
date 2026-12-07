@@ -223,31 +223,89 @@ export function sanitizeVisualCopy(input: string, lang: VisualLang): string {
   return out.replace(/\s{2,}/g, " ").trim();
 }
 
+function normalizePlaceSegment(seg: string, lang: VisualLang): string {
+  const clean = stripVisualEmojis(seg).trim();
+  const upper = clean.toUpperCase();
+  if (upper === "DMK" || /\(DMK\)$/i.test(clean)) {
+    return lang === "en" ? "Bangkok (DMK)" : "ดอนเมือง (DMK)";
+  }
+  if (upper === "BKK" || /\(BKK\)$/i.test(clean)) {
+    return lang === "en" ? "Bangkok (BKK)" : "สุวรรณภูมิ (BKK)";
+  }
+  if (upper === "BKK,DMK" || upper === "BKK, DMK" || upper === "METRO_BKK") {
+    return lang === "en" ? "Bangkok" : "กรุงเทพฯ";
+  }
+  if (/^[A-Z0-9_,]+$/.test(upper)) {
+    return localizePlaceLabel(upper, lang, { includeCode: true });
+  }
+  return sanitizeVisualCopy(clean, lang);
+}
+
 function normalizeBarLabel(rawLabel: string, lang: VisualLang): string {
-  const clean = stripVisualEmojis(rawLabel);
-  // Match route pattern like "BKK -> KIX" or "DMK - KIX" or "BKK,DMK → COUNTRY_JP"
-  const m = /^([A-Za-z0-9_,/\s]+?)\s*(?:→|->|➔|–|-|ไป|to)\s*([A-Za-z0-9_,/\s]+)$/i.exec(clean);
-  if (m) {
-    const leftRaw = m[1].trim().toUpperCase();
-    const rightRaw = m[2].trim().toUpperCase();
-    const leftClean =
-      leftRaw === "BKK" || leftRaw === "DMK" || leftRaw === "BKK,DMK"
-        ? lang === "en"
-          ? leftRaw === "DMK"
-            ? "Bangkok (DMK)"
-            : leftRaw === "BKK"
-              ? "Bangkok (BKK)"
-              : "Bangkok"
-          : leftRaw === "DMK"
-            ? "ดอนเมือง (DMK)"
-            : leftRaw === "BKK"
-              ? "สุวรรณภูมิ (BKK)"
-              : "กรุงเทพฯ"
-        : localizePlaceLabel(leftRaw, lang, { includeCode: true });
-    const rightClean = localizePlaceLabel(rightRaw, lang, { includeCode: true });
+  const clean = stripVisualEmojis(rawLabel).trim();
+  // Match route separators across system codes or localized Thai/English text
+  const sepMatch = /^(.+?)\s*(?:→|->|➔|=>|—|–|\s+-\s+|\s+ไป\s+|\s+to\s+)\s*(.+)$/i.exec(clean);
+  if (sepMatch) {
+    const leftClean = normalizePlaceSegment(sepMatch[1], lang);
+    const rightClean = normalizePlaceSegment(sepMatch[2], lang);
+    return `${leftClean} → ${rightClean}`;
+  }
+  const dualParens = /^(.+?\([A-Z]{3}\))\s+(.+?\([A-Z]{3}\).*)$/i.exec(clean);
+  if (dualParens) {
+    const leftClean = normalizePlaceSegment(dualParens[1], lang);
+    const rightClean = normalizePlaceSegment(dualParens[2], lang);
     return `${leftClean} → ${rightClean}`;
   }
   return sanitizeVisualCopy(clean, lang);
+}
+
+export function splitRouteArrowParts(label: string): { origin: string; dest: string } | null {
+  const clean = stripVisualEmojis(label).trim();
+  const m = /^(.+?)\s*(?:→|->|➔|=>)\s*(.+)$/.exec(clean);
+  if (!m) return null;
+  const origin = m[1].trim();
+  const dest = m[2].trim();
+  if (!origin || !dest) return null;
+  return { origin, dest };
+}
+
+export function buildInfographicSummaryCaption(params: {
+  spec?: InfographicSpec;
+  origin?: string;
+  dest?: string;
+  lowestPriceThb?: number | null;
+  lang?: VisualLang;
+}): string {
+  const lang: VisualLang = params.lang === "en" ? "en" : "th";
+  const origLabel = localizePlaceLabel(params.origin || "BKK,DMK", lang) || (lang === "en" ? "Bangkok" : "กรุงเทพฯ");
+  const destLabel = localizePlaceLabel(params.dest || "", lang) || (lang === "en" ? "Destination" : "ปลายทาง");
+
+  const barPrices = Array.isArray(params.spec?.bars)
+    ? params.spec!.bars.map((b) => Number(b.priceThb || 0)).filter((n) => n > 0)
+    : [];
+  const rawMinPrice =
+    typeof params.lowestPriceThb === "number" && params.lowestPriceThb > 0
+      ? params.lowestPriceThb
+      : barPrices.length > 0
+        ? Math.min(...barPrices)
+        : null;
+  const priceStr = rawMinPrice ? Math.round(rawMinPrice).toLocaleString("en-US") : "";
+
+  if (params.spec?.template === "booking_checklist") {
+    return lang === "en"
+      ? `Smart booking checklist & flight planning tips for ${origLabel} → ${destLabel} from faretarget.com`
+      : `สรุปเช็กลิสต์เตรียมตัวและทริคจองตั๋วเครื่องบิน ${origLabel} → ${destLabel} จาก faretarget.com`;
+  }
+
+  if (priceStr) {
+    return lang === "en"
+      ? `Flight fare comparison ${origLabel} → ${destLabel} starting from ${priceStr} THB on faretarget.com`
+      : `สรุปเปรียบเทียบราคาตั๋วเครื่องบิน ${origLabel} → ${destLabel} เริ่มต้น ${priceStr} บาท จาก faretarget.com`;
+  }
+
+  return lang === "en"
+    ? `Route & airport comparison guide for ${origLabel} → ${destLabel} on faretarget.com`
+    : `สรุปเปรียบเทียบเส้นทางบินและสนามบิน ${origLabel} → ${destLabel} จาก faretarget.com`;
 }
 
 function normalizeBarSublabel(rawSub: string, lang: VisualLang): string {

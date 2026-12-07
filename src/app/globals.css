@@ -4605,12 +4605,22 @@ a {
 }
 
 .ta-ed-cover-thumb {
-  width: 78px;
-  height: 52px;
+  width: 144px;
+  height: 80px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
   border-radius: 8px;
-  object-fit: cover;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E5E7EB;
+  background: #F8FAFC;
   flex-shrink: 0;
+  position: relative;
+}
+
+.ta-ed-cover-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .ta-ed-cover-inputs {
@@ -5186,7 +5196,8 @@ a {
 
   .ta-ed-cover-thumb {
     width: 100%;
-    height: 120px;
+    max-width: 240px;
+    height: 135px;
   }
 
   .ta-ed-markdown {

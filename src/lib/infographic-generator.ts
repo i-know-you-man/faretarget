@@ -4,8 +4,35 @@ import type {
 } from "@/lib/blog-types";
 import {
   normalizeInfographicSpecForRender,
+  splitRouteArrowParts,
   type VisualLang,
 } from "@/lib/blog-visual-labels";
+
+function fitRouteArrowSvgParts(
+  origin: string,
+  dest: string,
+  maxChars: number
+): { origin: string; dest: string } {
+  let o = origin.trim();
+  let d = dest.trim();
+  if (o.length + 3 + d.length <= maxChars) {
+    return { origin: o, dest: d };
+  }
+  // Drop parenthetical airport codes first so both city names and arrow stay intact
+  o = o.replace(/\s*\([A-Z]{3}\)\s*$/i, "").trim();
+  if (o.length + 3 + d.length <= maxChars) {
+    return { origin: o, dest: d };
+  }
+  d = d.replace(/\s*\([A-Z]{3}\)\s*$/i, "").trim();
+  if (o.length + 3 + d.length <= maxChars) {
+    return { origin: o, dest: d };
+  }
+  const half = Math.max(8, Math.floor((maxChars - 3) / 2));
+  return {
+    origin: o.length > half ? `${o.slice(0, half - 1).trim()}…` : o,
+    dest: d.length > half ? `${d.slice(0, half - 1).trim()}…` : d,
+  };
+}
 
 function escXml(str: string): string {
   return String(str || "")
@@ -140,10 +167,19 @@ export function buildInfographicSvg(rawSpec: InfographicSpec, lang: VisualLang =
         const bestLabel = lang === "en" ? "Best Deal" : "ถูกที่สุด";
         const priceNum = Number(bar.priceThb || 0).toLocaleString("en-US");
         const priceLabel = lang === "en" ? `${priceNum} THB` : `${priceNum} บาท`;
+        const arrowParts = splitRouteArrowParts(bar.label);
+        const fittedParts = arrowParts
+          ? fitRouteArrowSvgParts(arrowParts.origin, arrowParts.dest, isBest ? 31 : 40)
+          : null;
+        const routeFontSize =
+          fittedParts && fittedParts.origin.length + fittedParts.dest.length > 24 ? 18 : 20;
+        const routeLabelSvg = fittedParts
+          ? `<text x="88" y="${y + 31}" font-size="${routeFontSize}" font-weight="800" fill="#FFFFFF">${escXml(fittedParts.origin)}<tspan fill="#36CE66" font-family="'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', Arial, sans-serif" font-weight="800"> &#8594; </tspan>${escXml(fittedParts.dest)}</text>`
+          : `<text x="88" y="${y + 31}" font-size="20" font-weight="800" fill="#FFFFFF">${escXml(truncateClean(bar.label, isBest ? 30 : 38))}</text>`;
 
         return `
           <rect x="64" y="${y}" width="1072" height="72" rx="16" fill="${rowBg}" stroke="${border}" stroke-width="${isBest ? "1.8" : "1.2"}"/>
-          <text x="88" y="${y + 31}" font-size="21" font-weight="800" fill="#FFFFFF">${escXml(truncateClean(bar.label, 38))}</text>
+          ${routeLabelSvg}
           <text x="88" y="${y + 56}" font-size="16" font-weight="500" fill="#CBD5E1">${escXml(truncateClean(bar.sublabel, 48))}</text>
           ${
             isBest

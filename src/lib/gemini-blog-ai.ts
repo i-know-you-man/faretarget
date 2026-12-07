@@ -420,7 +420,7 @@ ${offerRows}
 
 ${guideTipsSection}
 
-[scan origin="${origin}" dest="${destCode}" label="สแกนเทียบราคาสด ${origin} ➔ ${destCode} (±3 วัน)"]
+[scan origin="${origin}" dest="${destCode}" label="สแกนเทียบราคาสด ${origName} → ${destName} (±3 วัน)"]
 
 ## 4. สรุปเช็กลิสต์ก่อนกดจองตั๋ว
 
@@ -474,7 +474,7 @@ ${guideTipsSection}
     infographic_spec,
     cta_origin: origin,
     cta_dest: destCode,
-    cta_label: `สแกนราคา ${origin} ➔ ${destCode} (±3 วัน)`,
+    cta_label: `สแกนราคา ${origName} → ${destName} (±3 วัน)`,
     aiProviderMode: "local_synthesizer",
     modelUsed: "local-research-synthesizer",
     mediaAnalyzedUrls: [],
@@ -543,7 +543,7 @@ Strictly follow these rules:
 3. Keep Thai prose natural, concise, helpful for Thai travelers comparing BKK vs DMK, LCC vs Full-Service, and ±3 days smart scanning.
 4. Ensure clean SEO Markdown:
    - Never repeat H1 inside content_markdown (use only ## H2 and ### H3).
-   - Include 3 to 4 "## " sections, 1 concise Markdown comparison table, bullet points, [ad] once in the middle, and exactly one [scan origin="..." dest="..." label="..."] CTA shortcode.
+   - Include 3 to 4 "## " sections, 1 concise Markdown comparison table, bullet points, [ad] once on its own line in the middle, and exactly one [scan origin="..." dest="..." label="..."] CTA shortcode placed on its OWN standalone line with a blank line above and below (NEVER inline at the end of a paragraph sentence; use localized human-readable city/country names in label="...", never raw codes like BKK,DMK or COUNTRY_JP).
    - If a public YouTube video is attached, summarize actionable tips/routes/schedules mentioned in the video accurately, and you may include [youtube id="VIDEO_ID" title="..."] if relevant.
 5. cover_image_prompt MUST be in English, describing clean travel/aviation visual art/photography with NO text, NO words, NO letters.
 6. infographic_spec MUST use natural localized ${lang === "en" ? "English" : "Thai"} city/country names (NEVER output raw codes like BKK,DMK, COUNTRY_JP, METRO_TYO, or Travelpayouts), set eyebrow to "PRICE RADAR" (or "ROUTE COMPARISON"/"SMART CHECKLIST"), and set footerNote to "faretarget.com".`;
@@ -597,7 +597,7 @@ Strictly follow these rules:
           accentColor: "blue | emerald | coral",
           points: ["short point 1", "short point 2", "short point 3"],
         },
-        bars: [{ label: "BKK ➔ NRT", sublabel: "Airline", priceThb: 6500, highlight: true }],
+        bars: [{ label: "ดอนเมือง (DMK) → โตเกียว นาริตะ (NRT)", sublabel: "AirAsia X • บินตรง", priceThb: 6500, highlight: true }],
         steps: [{ title: "Step title", detail: "Short detail" }],
       },
     },
