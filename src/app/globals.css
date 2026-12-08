@@ -42,10 +42,10 @@ a {
     radial-gradient(circle at 85% 85%, rgba(130, 205, 71, 0.88) 0%, transparent 44%),
     radial-gradient(circle at 18% 85%, rgba(64, 158, 255, 0.95) 0%, transparent 46%),
     linear-gradient(135deg, #1e1b4b 0%, #2e1065 50%, #0f172a 100%);
-  padding: 18px 24px 26px;
+  padding: 24px 24px 34px;
   color: #ffffff;
   box-shadow: 0 6px 25px rgba(0, 0, 0, 0.22);
-  margin-bottom: 16px;
+  margin-bottom: 24px;
 }
 
 .ta-hero.ta-hero-compact {
@@ -229,7 +229,7 @@ a {
   font-weight: 300;
   color: #ffffff;
   text-align: center;
-  margin: 2px 0 4px;
+  margin: 4px 0 6px;
   line-height: 1.22;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
@@ -238,7 +238,7 @@ a {
   font-size: 14.5px;
   color: rgba(255, 255, 255, 0.92);
   text-align: center;
-  margin: 0 0 12px;
+  margin: 0 0 18px;
   font-weight: 400;
 }
 
@@ -258,7 +258,7 @@ a {
 .ta-search-stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .ta-control-card {
@@ -266,7 +266,7 @@ a {
   color: var(--ot-charcoal);
   border-radius: 16px;
   box-shadow: 0 12px 28px rgba(10, 25, 47, 0.16), 0 2px 8px rgba(10, 25, 47, 0.06);
-  padding: 8px 12px;
+  padding: 12px 16px;
   border: 1px solid rgba(255, 255, 255, 0.7);
 }
 
@@ -319,9 +319,9 @@ a {
 }
 
 .ta-seg-btn {
-  padding: 5px 10px;
+  padding: 6px 11px;
   border-radius: 9999px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   border: none;
   background: transparent;
@@ -375,7 +375,7 @@ a {
   color: var(--ot-charcoal);
   border-radius: 16px;
   box-shadow: 0 20px 45px rgba(10, 25, 47, 0.24), 0 4px 12px rgba(10, 25, 47, 0.08);
-  padding: 12px 14px;
+  padding: 18px 20px;
   border: 1px solid rgba(255, 255, 255, 0.7);
   transition: opacity 0.2s ease;
 }
@@ -413,7 +413,7 @@ a {
   border: 1px solid var(--ot-hairline);
   display: grid;
   align-items: stretch;
-  min-height: 60px;
+  min-height: 66px;
   color: var(--ot-charcoal);
   overflow: visible;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -1041,10 +1041,10 @@ a {
 .ta-bottombar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-  padding-top: 10px;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--ot-hairline);
 }
 
@@ -1059,7 +1059,7 @@ a {
 .ta-bottombar-cta-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
   margin-left: auto;
 }
@@ -1069,9 +1069,9 @@ a {
   border: 1px solid var(--ot-hairline);
   border-radius: 9999px;
   color: var(--ot-navy);
-  height: 38px;
-  padding: 0 14px;
-  font-size: 12.5px;
+  height: 42px;
+  padding: 0 15px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -1091,13 +1091,13 @@ a {
 
 .ta-trip-toggle {
   display: inline-grid;
-  grid-template-columns: repeat(2, minmax(84px, 1fr));
+  grid-template-columns: repeat(2, minmax(88px, 1fr));
   gap: 3px;
   background: #f4f6f8;
   border: 1px solid var(--ot-hairline);
   border-radius: 9999px;
   padding: 3px;
-  height: 38px;
+  height: 42px;
 }
 
 .ta-trip-opt {
@@ -1105,10 +1105,10 @@ a {
   border-radius: 9999px;
   background: transparent;
   color: var(--ot-charcoal);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  padding: 0 12px;
+  padding: 0 14px;
   white-space: nowrap;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -1132,10 +1132,10 @@ a {
   background: #f4f6f8;
   border: 1px solid var(--ot-hairline);
   border-radius: 9999px;
-  height: 38px;
-  padding: 0 34px 0 14px;
+  height: 42px;
+  padding: 0 34px 0 15px;
   color: var(--ot-navy);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   outline: none;
   cursor: pointer;
@@ -1244,61 +1244,56 @@ a {
   width: 100%;
   background: #ffffff;
   border: 1px solid var(--ot-hairline);
-  border-radius: 14px;
-  padding: 12px 18px;
-  margin-bottom: 16px;
-  box-shadow: 0 2px 10px rgba(10, 25, 47, 0.04);
+  border-radius: 16px;
+  padding: 26px 28px;
+  margin-top: 8px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 12px rgba(10, 25, 47, 0.04);
 }
 
 .ta-trust-heading {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--ot-muted);
+  color: var(--ot-charcoal);
+  opacity: 0.78;
   text-align: center;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-bottom: 10px;
+  letter-spacing: 0.02em;
+  margin: 0 0 18px;
 }
 
 .ta-trust-logos {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: nowrap;
 }
 
 .ta-trust-item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   color: var(--ot-charcoal);
-  opacity: 0.65;
-  padding: 3px 4px;
+  opacity: 0.75;
+  padding: 4px 6px;
   min-width: 0;
   user-select: none;
-  transition: opacity 0.16s ease;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .ta-trust-item:hover {
   opacity: 1;
 }
 
-.ta-trust-mark {
-  flex-shrink: 0;
+.ta-trust-svg {
+  height: 28px;
+  width: auto;
+  max-width: 100%;
+  display: block;
 }
 
-.ta-trust-word {
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.ta-trust-word.is-lowercase {
-  font-size: 14.5px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+.ta-trust-svg.is-agoda {
+  height: 30px;
 }
 
 .ta-compact-summary {
@@ -1782,10 +1777,48 @@ a {
 }
 
 /* Responsive Mobile Fixes (Zero Overlaps at 390px) */
+@media (max-width: 980px) {
+  .ta-ctrl-cluster {
+    gap: 6px;
+  }
+
+  .ta-ctrl-group {
+    gap: 5px;
+  }
+
+  .ta-trip-toggle {
+    grid-template-columns: repeat(2, minmax(76px, 1fr));
+  }
+
+  .ta-trip-opt {
+    padding: 0 10px;
+  }
+
+  .ta-seg-btn {
+    padding: 5px 8px;
+  }
+
+  .ta-pax-btn {
+    padding: 0 11px;
+  }
+
+  .ta-stops-select {
+    padding: 0 28px 0 11px;
+  }
+
+  .ta-trust-svg {
+    height: 24px;
+  }
+
+  .ta-trust-svg.is-agoda {
+    height: 26px;
+  }
+}
+
 @media (max-width: 860px) {
   .ta-hero {
-    padding: 14px 14px 20px;
-    margin-bottom: 12px;
+    padding: 18px 14px 24px;
+    margin-bottom: 16px;
   }
 
   .ta-nav-tagline {
@@ -1793,7 +1826,7 @@ a {
   }
 
   .ta-control-card {
-    padding: 10px;
+    padding: 12px;
     border-radius: 14px;
   }
 
@@ -1905,7 +1938,7 @@ a {
   }
 
   .ta-form-card {
-    padding: 10px;
+    padding: 14px 12px;
     border-radius: 14px;
   }
 
@@ -1987,9 +2020,9 @@ a {
   .ta-bottombar {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    margin-top: 10px;
-    padding-top: 10px;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
   }
 
   .ta-bottombar-top-row {
@@ -2008,19 +2041,20 @@ a {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 8px;
   }
 
   .ta-notify-toggle {
-    height: 42px;
-    padding: 0 12px;
+    height: 44px;
+    padding: 0 14px;
     flex: 0 0 auto;
   }
 
   .ta-cta-btn {
     flex: 1 1 160px;
     width: auto;
-    height: 42px;
+    height: 44px;
   }
 
   .ta-compact-bar {
@@ -2325,38 +2359,44 @@ a {
     flex: 1;
     justify-content: center;
   }
-  .ta-trust-word {
-    font-size: 12.5px;
-  }
-
-  .ta-trust-word.is-lowercase {
-    font-size: 13.5px;
-  }
-
-  .ta-trust-mark {
-    width: 15px;
-    height: 15px;
+  .ta-trust-logos {
+    gap: 12px;
   }
 }
 
 @media (max-width: 639px) {
   .ta-trust-bar {
-    padding: 10px 12px;
-    border-radius: 12px;
-    margin-bottom: 14px;
+    padding: 20px 14px;
+    border-radius: 14px;
+    margin-top: 4px;
+    margin-bottom: 18px;
+  }
+
+  .ta-trust-heading {
+    font-size: 14px;
+    margin-bottom: 16px;
   }
 
   .ta-trust-logos {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px 6px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-items: center;
+    gap: 16px 10px;
   }
 
-  .ta-trust-word {
-    font-size: 12px;
+  .ta-trust-svg {
+    height: 22px;
   }
 
-  .ta-trust-word.is-lowercase {
+  .ta-trust-svg.is-agoda {
+    height: 24px;
+  }
+}
+
+@media (max-width: 390px) {
+  .ta-segmented-card .ta-seg-btn {
     font-size: 13px;
+    padding: 0 4px;
   }
 }
 

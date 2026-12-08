@@ -21,7 +21,6 @@ import {
   getDefaultSubAirports,
   getMacroHubs,
   INSTANT_FALLBACK_CATALOG,
-  MAX_ROUTE_ROWS,
   ORIGIN_MULTI_BANGKOK,
   QUICK_TRIP_PRESETS,
   resolveAirlineIata,
@@ -195,7 +194,6 @@ export function TargetAirApp({
       },
     ];
   });
-  const nextRowIdRef = useRef(2);
 
   const [plusDays, setPlusDays] = useState<SmartPlusDays>(1);
   const [tripType, setTripType] = useState<TripType>("One-way");
@@ -430,29 +428,6 @@ export function TargetAirApp({
         };
       })
     );
-    setRowErrors((prev) => prev.filter((e) => e.rowId !== rowId));
-  };
-
-  const handleAddRow = () => {
-    if (rows.length >= MAX_ROUTE_ROWS) return;
-    const base = rows[0];
-    const nid = nextRowIdRef.current++;
-    setRows((prev) => [
-      ...prev,
-      {
-        id: nid,
-        origin: base?.origin || ORIGIN_MULTI_BANGKOK,
-        dest: "",
-        originSubAirports: base?.originSubAirports,
-        depDate: base?.depDate || defaultDep,
-        retDate: base?.retDate || defaultRet,
-      },
-    ]);
-  };
-
-  const handleDeleteRow = (rowId: number) => {
-    if (rows.length <= 1 || rows[0]?.id === rowId) return;
-    setRows((prev) => prev.filter((r) => r.id !== rowId));
     setRowErrors((prev) => prev.filter((e) => e.rowId !== rowId));
   };
 
@@ -1512,17 +1487,16 @@ export function TargetAirApp({
                   </div>
                 </div>
 
-                {/* Card 2: Collapsible Flight Search Form */}
+                {/* Card 2: Collapsible Single-Row Flight Search Form */}
                 <div className={`ta-form-card${formBodyCollapsed ? " is-collapsed" : ""}`}>
                   <div className="ta-form-card-inner">
-                    {/* Multi-Route Grid Rows */}
+                    {/* Single Route Grid Row */}
                     <div className="ta-capsule-stack">
-                      {rows.map((row, idx) => {
+                      {rows.slice(0, 1).map((row) => {
                         const origHubs = getMacroHubs(row.origin, macros);
                         const destHubs = getMacroHubs(row.dest, macros);
                         const origPrim = primaryHubs[row.origin.toUpperCase()] || origHubs;
                         const destPrim = primaryHubs[row.dest.toUpperCase()] || destHubs;
-                        const isMultiRow = rows.length > 1;
 
                         const rowErrs = rowErrors.filter((e) => e.rowId === row.id);
                         const origErr = rowErrs.find((e) => e.field === "origin");
@@ -1537,17 +1511,10 @@ export function TargetAirApp({
 
                         return (
                           <div key={row.id} className="ta-route-row-wrap">
-                            {isMultiRow && (
-                              <div className="ta-route-row-indicator">
-                                {isTh ? `เที่ยวบินที่ ${idx + 1}` : `Flight ${idx + 1}`}
-                              </div>
-                            )}
                             <div
                               className={`ta-capsule-row ${
                                 tripType === "Round-trip" ? "is-roundtrip" : "is-oneway"
-                              } ${isMultiRow ? "multi-row" : "single-row"}${
-                                rowErrs.length > 0 ? " has-error" : ""
-                              }`}
+                              } single-row${rowErrs.length > 0 ? " has-error" : ""}`}
                             >
                               {/* Origin Split Button Cell */}
                               <div
@@ -1773,64 +1740,14 @@ export function TargetAirApp({
                                   )}
                                 </div>
                               )}
-
-                              {/* Delete Row Column (omitted completely when 1 row) */}
-                              {isMultiRow && (
-                                <div
-                                  className={`ta-cap-cell action-cell del-cell${
-                                    idx === 0 ? " is-empty" : ""
-                                  }`}
-                                >
-                                  {idx > 0 && (
-                                    <button
-                                      type="button"
-                                      className="ta-cap-icon-btn del"
-                                      onClick={() => handleDeleteRow(row.id)}
-                                      aria-label={isTh ? `ลบเที่ยวบินที่ ${idx + 1}` : `Delete flight ${idx + 1}`}
-                                      title={isTh ? "ลบแถวนี้" : "Remove row"}
-                                    >
-                                      <svg
-                                        width="16"
-                                        height="16"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                      >
-                                        <polyline points="3 6 5 6 21 6" />
-                                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                                        <path d="M10 11v6" />
-                                        <path d="M14 11v6" />
-                                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                                      </svg>
-                                    </button>
-                                  )}
-                                </div>
-                              )}
                             </div>
                           </div>
                         );
                       })}
                     </div>
 
-                    {/* Bottom Action Bar */}
+                    {/* Bottom Action Bar (Right-Aligned Action Cluster Only) */}
                     <div className="ta-bottombar">
-                      <div className="ta-bottombar-top-row">
-                        <button
-                          type="button"
-                          className="ta-add-row-btn"
-                          disabled={rows.length >= MAX_ROUTE_ROWS}
-                          onClick={handleAddRow}
-                        >
-                          {rows.length >= MAX_ROUTE_ROWS
-                            ? `${tr.maxFlightsReached} (${MAX_ROUTE_ROWS}/${MAX_ROUTE_ROWS} ${tr.rowsUnit})`
-                            : `${tr.addFlight} (${rows.length}/${MAX_ROUTE_ROWS} ${tr.rowsUnit})`}
-                        </button>
-                      </div>
-
                       <div className="ta-bottombar-cta-group">
                         <label className="ta-notify-toggle" title={tr.notifyHelp}>
                           <input
