@@ -1,5 +1,6 @@
 import { cleanAirlineDisplay } from "./catalog";
 import { scrapeGoogleFlightsFallbackBatch } from "./google-flights-browser";
+import { formatThaiShortDateCe } from "./i18n";
 import {
   type CachedTravelpayoutsTicket,
   getOrFetchMonthlyTickets,
@@ -1139,10 +1140,11 @@ export async function runConcurrentFlightSearch(params: {
           ? destInfo?.th_name || destInfo?.th_city || destInfo?.city || spec.destIata
           : destInfo?.city || spec.destIata;
 
+      const formattedScanDate = formatThaiShortDateCe(spec.depDate, params.lang);
       const activeText =
         params.lang === "th"
-          ? `กำลังหาตั๋วไป ${cityLabel} (${spec.destIata}) วันที่ ${spec.depDate}`
-          : `Scanning fares to ${cityLabel} (${spec.destIata}) on ${spec.depDate}`;
+          ? `กำลังหาตั๋วไป ${cityLabel} (${spec.destIata}) วันที่ ${formattedScanDate}`
+          : `Scanning fares to ${cityLabel} (${spec.destIata}) on ${formattedScanDate}`;
 
       params.onProgress?.({
         completed,
