@@ -14,6 +14,11 @@ import {
   type VisualLang,
 } from "@/lib/blog-visual-labels";
 import { saveBlogImageBuffer } from "@/lib/media-storage";
+import {
+  callGeminiGenerateContent,
+  extractGeminiResponseText,
+  resolveGeminiTextModels,
+} from "@/lib/gemini-text";
 import type {
   FlightBenchmarkSummary,
   ReferenceExtract,
@@ -57,7 +62,7 @@ export function isGeminiApiConfigured(): boolean {
 function getGeminiConfig() {
   return {
     apiKey: (process.env.GEMINI_API_KEY || "").trim(),
-    textModel: (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim(),
+    textModel: resolveGeminiTextModels()[0],
     imageModel: (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image").trim(),
   };
 }
@@ -664,18 +669,11 @@ Strictly follow EVERY rule below:
     if (withSearchGrounding) {
       reqBody.tools = [{ google_search: {} }];
     }
-    return fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify(reqBody),
-        signal: AbortSignal.timeout(timeoutMs),
-      }
-    );
+    return callGeminiGenerateContent({
+      apiKey,
+      payload: reqBody,
+      timeoutMs,
+    });
   };
 
   let mediaAnalyzedUrls = youtubeExtracts
@@ -684,39 +682,31 @@ Strictly follow EVERY rule below:
   let videoFallbackNote = "";
   let groundingUsed = false;
 
-  let resp = await invokeGeminiText(
+  let aiResp = await invokeGeminiText(
     [...youtubeParts, { text: userPrompt }],
     youtubeParts.length > 0 ? 75_000 : 45_000,
     youtubeParts.length === 0
   );
 
   // If Google Search Grounding + multimodal failed or search failed, retry cleanly without search tool
-  if (!resp.ok) {
+  if (!aiResp.ok) {
     if (youtubeParts.length > 0) {
       mediaAnalyzedUrls = [];
       videoFallbackNote =
         " (หมายเหตุ: วิดีโอ YouTube ที่แนบอาจถูกตั้งค่าจำกัดสิทธิ์จึงสรุปจากคำอธิบายแทน)";
     }
-    resp = await invokeGeminiText([{ text: userPrompt }], 45_000, false);
+    aiResp = await invokeGeminiText([{ text: userPrompt }], 45_000, false);
   } else if (youtubeParts.length === 0) {
     groundingUsed = true;
   }
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Gemini Text API error (${resp.status}): ${errText.slice(0, 220)}`);
+  if (!aiResp.ok || !aiResp.data) {
+    throw new Error(aiResp.error || `Gemini Text API error (${aiResp.status})`);
   }
 
-  let data = (await resp.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-      groundingMetadata?: {
-        groundingChunks?: Array<{ web?: { title?: string; uri?: string } }>;
-      };
-    }>;
-  };
-  let rawJsonText =
-    data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  let usedModelName = aiResp.model || textModel;
+  let data = aiResp.data;
+  let rawJsonText = extractGeminiResponseText(data);
   let parsed: Record<string, unknown>;
   try {
     parsed = extractJsonObject(rawJsonText);
@@ -724,13 +714,12 @@ Strictly follow EVERY rule below:
     // Fallback cleanly to strict JSON mode without google_search if grounded call wrapped prose unexpectedly
     groundingUsed = false;
     const retryResp = await invokeGeminiText([{ text: userPrompt }], 45_000, false);
-    if (!retryResp.ok) {
-      const errText = await retryResp.text();
-      throw new Error(`Gemini Text API error (${retryResp.status}): ${errText.slice(0, 220)}`);
+    if (!retryResp.ok || !retryResp.data) {
+      throw new Error(retryResp.error || `Gemini Text API error (${retryResp.status})`);
     }
-    data = (await retryResp.json()) as typeof data;
-    rawJsonText =
-      data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+    usedModelName = retryResp.model || usedModelName;
+    data = retryResp.data;
+    rawJsonText = extractGeminiResponseText(data);
     parsed = extractJsonObject(rawJsonText);
   }
 
@@ -813,9 +802,9 @@ Strictly follow EVERY rule below:
     cta_dest: String(parsed.cta_dest || fallback.cta_dest).trim(),
     cta_label: String(parsed.cta_label || fallback.cta_label).trim(),
     aiProviderMode: "gemini",
-    modelUsed: textModel,
+    modelUsed: usedModelName,
     mediaAnalyzedUrls,
-    admin_notes: `สร้างดราฟต์วิจัยโดย Google Gemini (${textModel}${groundingUsed ? " + Search Grounding" : ""}) + Reference URL (${params.extracts.filter((e) => e.fetched).length}/${params.extracts.length} แหล่ง${mediaAnalyzedUrls.length > 0 ? `, ดูคลิป YouTube ${mediaAnalyzedUrls.length} คลิป` : ""}) + ราคาอ้างอิง ${params.benchmarks.provider}${videoFallbackNote}${stockInspired.referenceUrls.length > 0 ? ` + Stock Photo Ref (${stockInspired.referenceUrls.join(", ")})` : ""} — กรุณาตรวจความถูกต้องก่อน Approve & Publish`,
+    admin_notes: `สร้างดราฟต์วิจัยโดย Google Gemini (${usedModelName}${groundingUsed ? " + Search Grounding" : ""}) + Reference URL (${params.extracts.filter((e) => e.fetched).length}/${params.extracts.length} แหล่ง${mediaAnalyzedUrls.length > 0 ? `, ดูคลิป YouTube ${mediaAnalyzedUrls.length} คลิป` : ""}) + ราคาอ้างอิง ${params.benchmarks.provider}${videoFallbackNote}${stockInspired.referenceUrls.length > 0 ? ` + Stock Photo Ref (${stockInspired.referenceUrls.join(", ")})` : ""} — กรุณาตรวจความถูกต้องก่อน Approve & Publish`,
   };
 }
 
@@ -841,35 +830,21 @@ Rules:
 - End with: "Wide 16:9 editorial travel photography, crisp natural lighting, DSLR quality, strictly NO text, NO words, NO letters, NO logos, NO watermarks."
 - Return ONLY the final English prompt text (40-90 words), no markdown or extra commentary.`;
 
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.textModel)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": params.apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: queryPrompt }] }],
-          tools: [{ google_search: {} }],
-          generationConfig: { temperature: 0.35 },
-        }),
-        signal: AbortSignal.timeout(12_000),
-      }
-    );
+    const aiResp = await callGeminiGenerateContent({
+      apiKey: params.apiKey,
+      timeoutMs: 12_000,
+      payload: {
+        contents: [{ role: "user", parts: [{ text: queryPrompt }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: { temperature: 0.35 },
+      },
+    });
 
-    if (!resp.ok) {
+    if (!aiResp.ok || !aiResp.data) {
       return { prompt: params.basePrompt, referenceUrls: [] };
     }
 
-    const data = (await resp.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-        groundingMetadata?: {
-          groundingChunks?: Array<{ web?: { uri?: string } }>;
-        };
-      }>;
-    };
+    const data = aiResp.data;
 
     const cand = data.candidates?.[0];
     const text = cand?.content?.parts?.map((p) => p.text || "").join(" ").trim() || "";

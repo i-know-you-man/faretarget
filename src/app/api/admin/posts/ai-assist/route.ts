@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminRequest } from "@/lib/admin-auth";
 import { generateCoverImageWithGemini } from "@/lib/gemini-blog-ai";
+import {
+  callGeminiGenerateContent,
+  extractGeminiResponseText,
+  resolveGeminiTextModels,
+} from "@/lib/gemini-text";
 
 interface ChatTurn {
   role: "user" | "assistant";
@@ -141,7 +146,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const textModel = (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim();
+  const defaultModel = resolveGeminiTextModels()[0];
   const lang = body.lang === "en" ? "en" : "th";
   const todayIso = new Date().toISOString().slice(0, 10);
 
@@ -158,40 +163,39 @@ export async function POST(req: NextRequest) {
 2. "altText" ต้องเป็นภาษาไทยสำหรับ SEO (60–110 ตัวอักษร)
 3. ตอบเป็น JSON เท่านั้น: {"imagePrompt":"...","altText":"..."}`;
 
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
-        }),
-        signal: AbortSignal.timeout(20_000),
-      }
-    );
+    const aiResp = await callGeminiGenerateContent({
+      apiKey,
+      timeoutMs: 20_000,
+      payload: {
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
+      },
+    });
 
-    if (!resp.ok) {
-      const errTxt = await resp.text();
+    if (!aiResp.ok) {
       return NextResponse.json(
-        { error: `Gemini error (${resp.status}): ${errTxt.slice(0, 180)}` },
+        {
+          error: aiResp.error || `Gemini error (${aiResp.status})`,
+          model: aiResp.model,
+        },
         { status: 502 }
       );
     }
 
-    const data = (await resp.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const raw = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-    const parsed = extractJsonObject(raw);
-    return NextResponse.json({
-      imagePrompt: String(parsed.imagePrompt || "").trim(),
-      altText: String(parsed.altText || "").trim(),
-      model: textModel,
-    });
+    const raw = extractGeminiResponseText(aiResp.data);
+    try {
+      const parsed = extractJsonObject(raw);
+      return NextResponse.json({
+        imagePrompt: String(parsed.imagePrompt || "").trim(),
+        altText: String(parsed.altText || "").trim(),
+        model: aiResp.model || defaultModel,
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "AI ส่งรูปแบบข้อมูล Prompt รูปไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง" },
+        { status: 502 }
+      );
+    }
   }
 
   // Grounded Multi-Turn Rewrite (Full Article or Selected H2 Section)
@@ -276,48 +280,34 @@ ${targetMarkdown.slice(0, 11000)}
       reqBody.tools = [{ google_search: {} }];
     }
 
-    return fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify(reqBody),
-        signal: AbortSignal.timeout(45_000),
-      }
-    );
+    return callGeminiGenerateContent({
+      apiKey,
+      payload: reqBody,
+      timeoutMs: 45_000,
+    });
   };
 
   let groundingUsed = useGrounding;
-  let resp = await callRewriteGemini(useGrounding);
+  let aiResult = await callRewriteGemini(useGrounding);
 
   // Automatic fallback if Search Grounding request errors out cleanly
-  if (!resp.ok && useGrounding) {
+  if (!aiResult.ok && useGrounding) {
     groundingUsed = false;
-    resp = await callRewriteGemini(false);
+    aiResult = await callRewriteGemini(false);
   }
 
-  if (!resp.ok) {
-    const errTxt = await resp.text();
+  if (!aiResult.ok || !aiResult.data) {
     return NextResponse.json(
-      { error: `Gemini error (${resp.status}): ${errTxt.slice(0, 180)}` },
+      {
+        error: aiResult.error || `Gemini error (${aiResult.status})`,
+        model: aiResult.model,
+      },
       { status: 502 }
     );
   }
 
-  const data = (await resp.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-      groundingMetadata?: {
-        groundingChunks?: Array<{ web?: { title?: string; uri?: string } }>;
-      };
-    }>;
-  };
-
-  const cand = data.candidates?.[0];
-  const raw = cand?.content?.parts?.map((p) => p.text || "").join("") || "";
+  const cand = aiResult.data.candidates?.[0];
+  const raw = extractGeminiResponseText(aiResult.data);
   const parsed = parseGroundedRewriteOutput(
     raw,
     (body.h1 || "").trim(),
@@ -346,7 +336,7 @@ ${targetMarkdown.slice(0, 11000)}
     content_markdown: parsed.content_markdown,
     assistantNote: parsed.assistantNote,
     sources,
-    groundingUsed: groundingUsed && sources.length >= 0,
-    model: textModel,
+    groundingUsed: groundingUsed && sources.length > 0,
+    model: aiResult.model || defaultModel,
   });
 }

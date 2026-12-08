@@ -1,4 +1,5 @@
 import type { BlogReferenceItem } from "@/lib/blog-types";
+import { callGeminiGenerateContent } from "@/lib/gemini-text";
 import { fetchRoutePriceBenchmarks, type FlightBenchmarkSummary } from "@/lib/research-fetcher";
 
 export interface FactCheckClaim {
@@ -124,7 +125,6 @@ export async function factCheckBlogDraft(params: {
     });
   }
 
-  const textModel = (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim();
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const prompt = `คุณคือหัวหน้าบรรณาธิการตรวจสอบข้อเท็จจริง (Fact-Checker) ของเว็บ FareTarget (faretarget.com)
@@ -175,29 +175,15 @@ ${params.content_markdown.slice(0, 6000)}
       body.tools = [{ google_search: {} }];
     }
 
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(withSearchGrounding ? 8000 : 25000),
-      }
-    );
-    if (!resp.ok) {
-      throw new Error(`Gemini HTTP ${resp.status}`);
+    const aiResp = await callGeminiGenerateContent({
+      apiKey,
+      payload: body,
+      timeoutMs: withSearchGrounding ? 8000 : 25000,
+    });
+    if (!aiResp.ok || !aiResp.data) {
+      throw new Error(aiResp.error || `Gemini HTTP ${aiResp.status}`);
     }
-    return (await resp.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-        groundingMetadata?: {
-          groundingChunks?: Array<{ web?: { title?: string; uri?: string } }>;
-        };
-      }>;
-    };
+    return aiResp.data;
   };
 
   let mode: "gemini_search" | "gemini_only" = "gemini_search";

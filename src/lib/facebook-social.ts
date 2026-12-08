@@ -7,6 +7,10 @@ import {
   parseGroupFlightQuestionDeterministic,
   resolvePlaceLabelTh,
 } from "@/lib/group-question-parser";
+import {
+  callGeminiGenerateContent,
+  extractGeminiResponseText,
+} from "@/lib/gemini-text";
 import { formatThaiShortDateCe } from "@/lib/i18n";
 import { SEO_ROUTE_GUIDES } from "@/lib/seo-routes";
 import { getServerCatalogBundle } from "@/lib/server-catalog";
@@ -198,7 +202,11 @@ ${rawQuestion}
 2. แยกแยะ tripType และคำบอกทิศทางหลายบรรทัดให้แม่นยำ:
    - ถ้ามีทั้งขาไปและขากลับ (เช่น "ไป > วันที่ 10/12" + "กลับ > วันที่ 13/1", "อยู่ 5 วัน", "กลับอาทิตย์หน้า", "ไป-กลับ") -> tripType = "Round-trip" และต้องระบุทั้ง depDate และ retDate
    - ถ้ามีแค่วันเดียว หรือระบุ "เที่ยวเดียว/ขาเดียว/ขาไปอย่างเดียว/ขากลับอย่างเดียว" -> tripType = "One-way" และ retDate = null
-3. คำนวณวันที่สัมพันธ์จากวันนี้ (${todayIso} / ${todayWeekday}) เช่น "ศุกร์หน้า", "อาทิตย์หน้า", "ต้นเดือนหน้า", "อยู่ 5 วัน" (retDate = depDate + 5 วัน)
+3. คำนวณวันที่สัมพันธ์จากวันนี้ (${todayIso} / ${todayWeekday}) และวันหยุดนักขัตฤกษ์ไทย:
+   - **"หลังสงกรานต์"**: ให้ใช้วันที่ **16–20 เมษายน** ของปีถัดไปที่ยังไม่ผ่านจากวันนี้ (${todayIso}) — ตั้งค่า \`depDate\` เป็น \`"YYYY-04-16"\` และ \`suggestedPlusDays\` เป็น \`3\` (ครอบคลุม 16–20 เม.ย.); หากเป็นไป-กลับโดยไม่ได้ระบุวันกลับ ให้ตั้ง \`retDate\` เป็น \`"YYYY-04-20"\` (ถ้าถามขาเดียวให้ \`retDate\` เป็น null)
+   - **"ช่วงสงกรานต์" / "สงกรานต์"**: วันที่ 12–16 เมษายน ของปีถัดไปที่ยังไม่ผ่าน (\`depDate\` = \`"YYYY-04-12"\`, \`suggestedPlusDays\` = \`3\`)
+   - **"ช่วงปีใหม่"**: วันที่ 30 ธ.ค. – 2 ม.ค. ที่กำลังจะมาถึง
+   - คำพูดทั่วไป เช่น "ศุกร์หน้า", "อาทิตย์หน้า", "ต้นเดือนหน้า", "อยู่ 5 วัน" (\`retDate\` = \`depDate\` + 5 วัน)
 4. การทบปีอัตโนมัติ:
    - ถ้าไม่ระบุปี ให้เลือกวันที่ใกล้ที่สุดในอนาคต (>= ${todayIso})
    - ถ้าวันกลับ (retDate) ไม่มีปีและอยู่ก่อนวันไป (เช่น ไป 10/12 กลับ 13/1) ให้ทบปีวันกลับข้ามไปปีถัดไป (เช่น 2026-12-10 และ 2027-01-13)
@@ -213,104 +221,108 @@ ${rawQuestion}
   "depDate": "YYYY-MM-DD",
   "retDate": "YYYY-MM-DD หรือ null",
   "tripType": "Round-trip หรือ One-way",
-  "adults": 1
+  "adults": 1,
+  "suggestedPlusDays": 0
 }`;
 
-  const primaryModel = (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim();
-  const modelsToTry = Array.from(new Set([primaryModel, "gemini-2.5-flash"].filter(Boolean)));
-  let lastErr = "AI response unavailable";
+  const aiResp = await callGeminiGenerateContent({
+    apiKey,
+    timeoutMs: 9000,
+    payload: {
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+      },
+    },
+  });
 
-  for (const model of modelsToTry) {
-    try {
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json",
-            },
-          }),
-          signal: AbortSignal.timeout(6500),
-        }
-      );
-      if (!resp.ok) {
-        lastErr = `Gemini HTTP ${resp.status}`;
-        continue;
-      }
-      const data = (await resp.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const rawTxt = (data.candidates?.[0]?.content?.parts?.[0]?.text || "")
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/```\s*$/i, "")
-        .trim();
-      if (!rawTxt) {
-        lastErr = "Empty AI output";
-        continue;
-      }
-
-      const parsed = JSON.parse(rawTxt) as Partial<ParsedGroupQuestion> & {
-        destination?: string;
-        outboundDate?: string;
-        returnDate?: string | null;
-        passengers?: number;
-      };
-
-      const rawDep = parsed.depDate || parsed.outboundDate || "";
-      const dep =
-        rawDep && isValidIsoDate(rawDep) && rawDep >= todayIso ? rawDep : base.depDate;
-      const tripType: TripType =
-        parsed.tripType === "One-way" || parsed.tripType === "Round-trip"
-          ? parsed.tripType
-          : base.tripType;
-      const rawRet =
-        parsed.retDate !== undefined ? parsed.retDate : parsed.returnDate;
-      const ret =
-        tripType === "One-way"
-          ? null
-          : rawRet && isValidIsoDate(rawRet) && rawRet >= dep
-            ? rawRet
-            : base.retDate || addDaysIso(dep, 3);
-
-      const finalOrigin = String(parsed.origin || base.origin).trim().toUpperCase();
-      const finalDest = String(parsed.dest || parsed.destination || base.dest)
-        .trim()
-        .toUpperCase();
-      const finalAdults = Math.max(
-        1,
-        Math.min(9, Number(parsed.adults || parsed.passengers || base.adults) || 1)
-      );
-
-      const merged: ParsedGroupQuestion = {
-        ...base,
-        origin: finalOrigin,
-        originLabelTh: parsed.originLabelTh || resolvePlaceLabelTh(finalOrigin),
-        dest: finalDest,
-        destLabelTh: parsed.destLabelTh || resolvePlaceLabelTh(finalDest),
-        depDate: dep,
-        retDate: ret,
-        tripType,
-        adults: finalAdults,
-        parsedBy: "gemini",
-        hasDetectedRoute: true,
-        hasDetectedDepDate: true,
-        hasDetectedRetDate: tripType === "Round-trip" ? Boolean(ret) : false,
-        needsAiFallback: false,
-        notes: "",
-      };
-      merged.notes = buildParsedNotesSummary(merged);
-      return { parsed: merged, usedAi: true };
-    } catch (err) {
-      lastErr = err instanceof Error ? err.message : "AI parse failed";
-    }
+  if (!aiResp.ok) {
+    return {
+      parsed: base,
+      usedAi: false,
+      aiError: aiResp.error || `Gemini HTTP ${aiResp.status}`,
+    };
   }
 
-  return { parsed: base, usedAi: false, aiError: lastErr };
+  try {
+    const rawTxt = extractGeminiResponseText(aiResp.data)
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/```\s*$/i, "")
+      .trim();
+    if (!rawTxt) {
+      return {
+        parsed: base,
+        usedAi: false,
+        aiError: "Gemini ส่งผลลัพธ์ว่างเปล่า ใช้ผลจาก Local Parser แทน",
+      };
+    }
+
+    const parsed = JSON.parse(rawTxt) as Partial<ParsedGroupQuestion> & {
+      destination?: string;
+      outboundDate?: string;
+      returnDate?: string | null;
+      passengers?: number;
+      suggestedPlusDays?: number;
+    };
+
+    const rawDep = parsed.depDate || parsed.outboundDate || "";
+    const dep =
+      rawDep && isValidIsoDate(rawDep) && rawDep >= todayIso ? rawDep : base.depDate;
+    const tripType: TripType =
+      parsed.tripType === "One-way" || parsed.tripType === "Round-trip"
+        ? parsed.tripType
+        : base.tripType;
+    const rawRet =
+      parsed.retDate !== undefined ? parsed.retDate : parsed.returnDate;
+    const ret =
+      tripType === "One-way"
+        ? null
+        : rawRet && isValidIsoDate(rawRet) && rawRet >= dep
+          ? rawRet
+          : base.retDate || addDaysIso(dep, 3);
+
+    const finalOrigin = String(parsed.origin || base.origin).trim().toUpperCase();
+    const finalDest = String(parsed.dest || parsed.destination || base.dest)
+      .trim()
+      .toUpperCase();
+    const finalAdults = Math.max(
+      1,
+      Math.min(9, Number(parsed.adults || parsed.passengers || base.adults) || 1)
+    );
+    const aiSuggestedFlex = [0, 1, 2, 3].includes(Number(parsed.suggestedPlusDays))
+      ? (Number(parsed.suggestedPlusDays) as SmartPlusDays)
+      : base.suggestedPlusDays;
+
+    const merged: ParsedGroupQuestion = {
+      ...base,
+      origin: finalOrigin,
+      originLabelTh: parsed.originLabelTh || resolvePlaceLabelTh(finalOrigin),
+      dest: finalDest,
+      destLabelTh: parsed.destLabelTh || resolvePlaceLabelTh(finalDest),
+      depDate: dep,
+      retDate: ret,
+      tripType,
+      adults: finalAdults,
+      plusDays: aiSuggestedFlex ?? base.plusDays,
+      suggestedPlusDays: aiSuggestedFlex,
+      parsedBy: "gemini",
+      hasDetectedRoute: true,
+      hasDetectedDepDate: true,
+      hasDetectedRetDate: tripType === "Round-trip" ? Boolean(ret) : false,
+      needsAiFallback: false,
+      notes: "",
+    };
+    merged.notes = buildParsedNotesSummary(merged);
+    return { parsed: merged, usedAi: true };
+  } catch (err) {
+    return {
+      parsed: base,
+      usedAi: false,
+      aiError: err instanceof Error ? err.message : "AI JSON parse failed",
+    };
+  }
 }
 
 /**
@@ -1247,47 +1259,19 @@ export async function generateBlogFacebookDraftCopy(params: {
     return { caption_text: fallbackCaption, first_comment_text, generatedBy: "template" };
   }
 
-  const textModel = (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim();
-  const langLabel = params.lang === "en" ? "English" : "Thai";
-  const prompt = `Write an engaging, high-reach Facebook Page post caption in ${langLabel} summarizing the FareTarget blog guide below.
-Title: ${params.h1}
-Summary: ${stripUrlsAndMarkdown(params.excerpt || params.meta_description || "").slice(0, 320)}
-Article Excerpt:
-${stripUrlsAndMarkdown(params.content_markdown || "").slice(0, 2200)}
-
-Strict Rules:
-1. Structure:
-   - Hook headline (1–2 punchy lines grabbing traveler attention)
-   - 3 concise bullet points (using "• ") summarizing the key insights or fare context
-   - 1 closing sentence directing readers to check the full article & fare link in the FIRST COMMENT below
-   - 3–4 relevant hashtags at the end
-2. **NEVER include any URL, website domain (such as faretarget.com or https://...), or markdown link in the caption** to protect Facebook organic reach.
-3. Keep raw emojis ZERO or minimal clean text — prefer crisp bullet points without clutter.
-4. Output JSON only: {"caption_text":"..."}`;
-
   try {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
-        }),
-        signal: AbortSignal.timeout(12_000),
-      }
-    );
-    if (!resp.ok) {
+    const aiResp = await callGeminiGenerateContent({
+      apiKey,
+      timeoutMs: 12_000,
+      payload: {
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
+      },
+    });
+    if (!aiResp.ok) {
       return { caption_text: fallbackCaption, first_comment_text, generatedBy: "template" };
     }
-    const data = (await resp.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const raw = extractGeminiResponseText(aiResp.data);
     const parsed = JSON.parse(raw) as { caption_text?: string };
     const cleanCaption = (parsed.caption_text || "")
       .replace(/https?:\/\/\S+/gi, "")

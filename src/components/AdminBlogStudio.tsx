@@ -449,6 +449,7 @@ export function AdminBlogStudio() {
   const [aiSelectedH2Idx, setAiSelectedH2Idx] = useState(0);
   const [aiUseGrounding, setAiUseGrounding] = useState(true);
   const [aiMissingKeyError, setAiMissingKeyError] = useState<string | null>(null);
+  const [aiDrawerError, setAiDrawerError] = useState<string | null>(null);
   const [aiChatMessages, setAiChatMessages] = useState<
     Array<{
       id: string;
@@ -517,6 +518,7 @@ export function AdminBlogStudio() {
 
     setAiRunning("rewrite");
     setAiMissingKeyError(null);
+    setAiDrawerError(null);
     setBannerMsg(null);
     const turnId = `u-${Date.now()}`;
     const historySnapshot = aiChatMessages.map((m) => ({ role: m.role, text: m.text }));
@@ -556,14 +558,17 @@ export function AdminBlogStudio() {
         error?: string;
       };
       if (json.missingApiKey || resp.status === 422) {
-        setAiMissingKeyError(
+        const msg =
           json.error ||
-            "ยังไม่ได้ตั้งค่า GEMINI_API_KEY บน Cloudflare Workers หรือ .env.local กรุณาตั้งค่า Secret ก่อนใช้งาน"
-        );
+          "ยังไม่ได้ตั้งค่า GEMINI_API_KEY บน Cloudflare Workers หรือ .env.local กรุณาตั้งค่า Secret ก่อนใช้งาน";
+        setAiMissingKeyError(msg);
+        setAiDrawerError(null);
         return;
       }
       if (!resp.ok || !json.content_markdown) {
-        setBannerMsg({ type: "err", text: json.error || "AI รีไรท์ไม่สำเร็จ" });
+        const errMsg = json.error || `AI รีไรท์ไม่สำเร็จ (HTTP ${resp.status})`;
+        setAiDrawerError(errMsg);
+        setBannerMsg({ type: "err", text: errMsg });
         return;
       }
 
@@ -601,7 +606,9 @@ export function AdminBlogStudio() {
         setAiInstruction("");
       }
     } catch (err) {
-      setBannerMsg({ type: "err", text: err instanceof Error ? err.message : "AI รีไรท์ไม่สำเร็จ" });
+      const errMsg = err instanceof Error ? err.message : "AI รีไรท์ไม่สำเร็จ";
+      setAiDrawerError(errMsg);
+      setBannerMsg({ type: "err", text: errMsg });
     } finally {
       setAiRunning(null);
     }
@@ -657,6 +664,8 @@ export function AdminBlogStudio() {
 
   const handleGenerateImagePrompt = async () => {
     setAiRunning("image_prompt");
+    setAiDrawerError(null);
+    setAiMissingKeyError(null);
     setBannerMsg(null);
     try {
       const resp = await fetch("/api/admin/posts/ai-assist", {
@@ -672,10 +681,17 @@ export function AdminBlogStudio() {
       const json = (await resp.json()) as {
         imagePrompt?: string;
         altText?: string;
+        missingApiKey?: boolean;
         error?: string;
       };
+      if (json.missingApiKey || resp.status === 422) {
+        setAiMissingKeyError(json.error || "ยังไม่ได้ตั้งค่า GEMINI_API_KEY");
+        return;
+      }
       if (!resp.ok || !json.imagePrompt) {
-        setBannerMsg({ type: "err", text: json.error || "สร้าง Prompt รูปไม่สำเร็จ" });
+        const errMsg = json.error || `สร้าง Prompt รูปไม่สำเร็จ (HTTP ${resp.status})`;
+        setAiDrawerError(errMsg);
+        setBannerMsg({ type: "err", text: errMsg });
         return;
       }
       setGeneratedImgPrompt({
@@ -687,7 +703,9 @@ export function AdminBlogStudio() {
         text: "สร้าง Prompt รูป 16:9 สำหรับ Gemini เรียบร้อยแล้ว กดคัดลอกไปวางได้เลย",
       });
     } catch (err) {
-      setBannerMsg({ type: "err", text: err instanceof Error ? err.message : "สร้าง Prompt ไม่สำเร็จ" });
+      const errMsg = err instanceof Error ? err.message : "สร้าง Prompt ไม่สำเร็จ";
+      setAiDrawerError(errMsg);
+      setBannerMsg({ type: "err", text: errMsg });
     } finally {
       setAiRunning(null);
     }
@@ -696,6 +714,7 @@ export function AdminBlogStudio() {
   const handleRegenerateCoverApi = async () => {
     const promptToUse = generatedImgPrompt?.imagePrompt || aiInstruction.trim() || form.h1;
     setAiRunning("generate_cover");
+    setAiDrawerError(null);
     setBannerMsg(null);
     try {
       const resp = await fetch("/api/admin/posts/ai-assist", {
@@ -710,7 +729,9 @@ export function AdminBlogStudio() {
       });
       const json = (await resp.json()) as { url?: string; error?: string };
       if (!resp.ok || !json.url) {
-        setBannerMsg({ type: "err", text: json.error || "สร้างรูปปกอัตโนมัติไม่สำเร็จ" });
+        const errMsg = json.error || `สร้างรูปปกอัตโนมัติไม่สำเร็จ (HTTP ${resp.status})`;
+        setAiDrawerError(errMsg);
+        setBannerMsg({ type: "err", text: errMsg });
         return;
       }
       let finalCoverUrl = json.url!;
@@ -3406,6 +3427,24 @@ export function AdminBlogStudio() {
               </div>
             )}
           </div>
+
+          {/* Inline Error Banner directly inside Drawer (never hidden behind overlay) */}
+          {aiDrawerError && (
+            <div className="ta-ed-ai-error-alert" role="alert">
+              <AdminIcon name="alert_triangle" size={15} />
+              <div style={{ flex: 1, minWidth: 0, wordBreak: "break-word" }}>
+                <strong>ไม่สามารถดำเนินการผ่าน Gemini API ได้:</strong> {aiDrawerError}
+              </div>
+              <button
+                type="button"
+                className="ta-ed-icon-btn"
+                onClick={() => setAiDrawerError(null)}
+                aria-label="ปิดการแจ้งเตือนข้อผิดพลาด"
+              >
+                <AdminIcon name="x" size={14} />
+              </button>
+            </div>
+          )}
 
           {/* Sticky Composer Footer for Rewrite Tab */}
           {aiDrawerTab === "rewrite" && (

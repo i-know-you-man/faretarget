@@ -295,6 +295,13 @@ export function AdminFacebookPanel() {
                 : ""
             );
           }
+          if (
+            typeof json.parsed.suggestedPlusDays === "number" &&
+            [0, 1, 2, 3].includes(json.parsed.suggestedPlusDays) &&
+            (manualTrigger || overridePlusDays === 0)
+          ) {
+            setOverridePlusDays(json.parsed.suggestedPlusDays as SmartPlusDays);
+          }
           setAiParseHint({
             mode: "ai",
             text: "AI แกะโจทย์และอัปเดตวันไป-วันกลับให้แล้ว",

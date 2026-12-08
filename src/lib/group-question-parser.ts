@@ -638,17 +638,31 @@ export function parseGroupFlightQuestionDeterministic(
         }
       }
     } else {
-      let matchedThaiMonth: number | null = null;
-      for (const tm of THAI_MONTH_MAP) {
-        if (tm.patterns.some((p) => low.includes(p))) {
-          matchedThaiMonth = tm.month;
-          break;
+      const isPostSongkran = /(?:หลังสงกรานต์|post[- ]?songkran)/i.test(low);
+      if (isPostSongkran) {
+        depDate = resolveUpcomingMonthDayDate(16, 4, undefined, todayIso, defaultDep);
+        retDate =
+          hasExplicitRoundTrip || hasReturnLineCue
+            ? resolveReturnMonthDayAfterDep(20, 4, undefined, depDate, todayIso)
+            : null;
+        if (retDate) {
+          hasDateRange = true;
+          hasDetectedRetDate = true;
         }
-      }
-      if (matchedThaiMonth !== null) {
-        depDate = resolveUpcomingMonthDayDate(10, matchedThaiMonth, undefined, todayIso, defaultDep);
-        retDate = null;
+        hasDetectedDepDate = true;
+        suggestedPlusDays = 3;
       } else {
+        let matchedThaiMonth: number | null = null;
+        for (const tm of THAI_MONTH_MAP) {
+          if (tm.patterns.some((p) => low.includes(p))) {
+            matchedThaiMonth = tm.month;
+            break;
+          }
+        }
+        if (matchedThaiMonth !== null) {
+          depDate = resolveUpcomingMonthDayDate(10, matchedThaiMonth, undefined, todayIso, defaultDep);
+          retDate = null;
+        } else {
         // Pattern E: Monthless Thai dates (e.g. "30หรือ31ก็ได้ค่ะ ขากลับวันที่3", "ไปวันที่ 25 กลับวันที่ 2", "ขาไป 10 ขากลับ 14")
         let foundDepFromMonthless = false;
 
@@ -711,6 +725,7 @@ export function parseGroupFlightQuestionDeterministic(
           }
         }
       }
+      }
     }
   }
 
@@ -755,7 +770,7 @@ export function parseGroupFlightQuestionDeterministic(
 
   const hasDetectedRoute = Boolean(iataPair || mentionedPlaces.length >= 1);
   const hasFuzzyThaiDates =
-    /(พรุ่งนี้|มะรืน|สัปดาห์หน้า|อาทิตย์หน้า|เดือนหน้า|ต้นเดือน|กลางเดือน|ปลายเดือน|อีก\s*\d+\s*วัน|อยู่\s*\d+\s*(?:วัน|คืน)|ช่วงสงกรานต์|ช่วงปีใหม่|วันหยุดยาว|ศุกร์หน้า|เสาร์หน้า|อาทิตย์นี้|ศุกร์นี้|เสาร์นี้|จันทร์หน้า|อังคารหน้า|พุธหน้า|พฤหัสหน้า|next\s+(?:week|month|friday|saturday|sunday|monday)|tomorrow)/i.test(
+    /(หลังสงกรานต์|สงกรานต์|พรุ่งนี้|มะรืน|สัปดาห์หน้า|อาทิตย์หน้า|เดือนหน้า|ต้นเดือน|กลางเดือน|ปลายเดือน|อีก\s*\d+\s*วัน|อยู่\s*\d+\s*(?:วัน|คืน)|ช่วงสงกรานต์|ช่วงปีใหม่|วันหยุดยาว|ศุกร์หน้า|เสาร์หน้า|อาทิตย์นี้|ศุกร์นี้|เสาร์นี้|จันทร์หน้า|อังคารหน้า|พุธหน้า|พฤหัสหน้า|next\s+(?:week|month|friday|saturday|sunday|monday)|tomorrow)/i.test(
       low
     );
   const needsAiFallback = Boolean(
