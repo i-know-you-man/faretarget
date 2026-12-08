@@ -26,6 +26,8 @@ export type FacebookContentPillar =
   | "travel_news"
   | "group_reply";
 
+export type SocialPostType = "daily_deal" | "blog_article";
+
 export type SocialQueueStatus =
   | "draft"
   | "pending_review"
@@ -36,12 +38,14 @@ export type SocialQueueStatus =
 export interface SocialPostQueueItem {
   id: string;
   pillar: FacebookContentPillar;
+  post_type?: SocialPostType;
   status: SocialQueueStatus;
   title: string;
   origin: string;
   dest: string;
   dep_date: string | null;
   ret_date: string | null;
+  scheduled_for?: string | null;
   lowest_price_thb: number | null;
   airline_summary: string;
   share_code: string;
@@ -908,7 +912,25 @@ export async function generateDailyFacebookPostDraft(params: {
   return queueItem;
 }
 
-export async function saveSocialQueueItem(item: SocialPostQueueItem): Promise<SocialPostQueueItem> {
+function normalizeSocialQueueRow(row: SocialPostQueueItem): SocialPostQueueItem {
+  const inferredPostType: SocialPostType =
+    row.post_type === "blog_article" || Boolean(row.blog_post_id) || row.pillar === "travel_news"
+      ? "blog_article"
+      : "daily_deal";
+  const inferredScheduled =
+    row.scheduled_for ||
+    (row.dep_date && row.dep_date.includes("T") ? row.dep_date : null);
+  return {
+    ...row,
+    post_type: inferredPostType,
+    scheduled_for: inferredScheduled,
+  };
+}
+
+export async function saveSocialQueueItemDetailed(
+  rawItem: SocialPostQueueItem
+): Promise<{ item: SocialPostQueueItem; schemaMissing: boolean }> {
+  const item = normalizeSocialQueueRow(rawItem);
   const existingIdx = localSocialQueue.findIndex((q) => q.id === item.id);
   if (existingIdx >= 0) {
     localSocialQueue[existingIdx] = item;
@@ -918,10 +940,10 @@ export async function saveSocialQueueItem(item: SocialPostQueueItem): Promise<So
   }
 
   const sb = getSupabaseConfig();
-  if (!sb.configured) return item;
+  if (!sb.configured) return { item, schemaMissing: false };
 
   try {
-    await fetch(`${sb.url}/rest/v1/social_post_queue`, {
+    const resp = await fetch(`${sb.url}/rest/v1/social_post_queue`, {
       method: "POST",
       headers: {
         ...sbHeaders(sb.key, true),
@@ -929,13 +951,69 @@ export async function saveSocialQueueItem(item: SocialPostQueueItem): Promise<So
       },
       body: JSON.stringify(item),
     });
+    if (resp.ok) {
+      return { item, schemaMissing: false };
+    }
+    const errTxt = await resp.text();
+    const isColumnMissing =
+      resp.status === 400 &&
+      (errTxt.includes("PGRST204") ||
+        errTxt.includes("post_type") ||
+        errTxt.includes("scheduled_for") ||
+        errTxt.includes("column"));
+    if (isColumnMissing) {
+      const legacyPayload: Record<string, unknown> = {
+        ...item,
+        // Mirror scheduled_for in dep_date so exact scheduled ISO persists even prior to migration 011
+        dep_date: item.scheduled_for || item.dep_date || null,
+      };
+      delete legacyPayload.post_type;
+      delete legacyPayload.scheduled_for;
+      await fetch(`${sb.url}/rest/v1/social_post_queue`, {
+        method: "POST",
+        headers: {
+          ...sbHeaders(sb.key, true),
+          Prefer: "resolution=merge-duplicates,return=minimal",
+        },
+        body: JSON.stringify(legacyPayload),
+      });
+      return { item, schemaMissing: true };
+    }
   } catch {
-    // Non-fatal if migration 007 not applied yet
+    // Non-fatal fallback
   }
-  return item;
+  return { item, schemaMissing: false };
 }
 
-export async function listSocialQueueItems(limit = 30): Promise<SocialPostQueueItem[]> {
+export async function saveSocialQueueItem(item: SocialPostQueueItem): Promise<SocialPostQueueItem> {
+  const res = await saveSocialQueueItemDetailed(item);
+  return res.item;
+}
+
+export async function deleteSocialQueueItem(id: string): Promise<boolean> {
+  const cleanId = (id || "").trim();
+  if (!cleanId) return false;
+  const idx = localSocialQueue.findIndex((q) => q.id === cleanId);
+  if (idx >= 0) localSocialQueue.splice(idx, 1);
+
+  const sb = getSupabaseConfig();
+  if (!sb.configured) return true;
+
+  try {
+    const resp = await fetch(
+      `${sb.url}/rest/v1/social_post_queue?id=eq.${encodeURIComponent(cleanId)}`,
+      {
+        method: "DELETE",
+        headers: sbHeaders(sb.key),
+      }
+    );
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function listSocialQueueItems(limit = 50): Promise<SocialPostQueueItem[]> {
   const sb = getSupabaseConfig();
   if (sb.configured) {
     try {
@@ -945,13 +1023,202 @@ export async function listSocialQueueItems(limit = 30): Promise<SocialPostQueueI
       );
       if (resp.ok) {
         const rows = (await resp.json()) as SocialPostQueueItem[];
-        if (Array.isArray(rows) && rows.length > 0) return rows;
+        if (Array.isArray(rows)) return rows.map(normalizeSocialQueueRow);
       }
     } catch {
       // Fallback to local memory
     }
   }
-  return localSocialQueue.slice(0, limit);
+  return localSocialQueue.slice(0, limit).map(normalizeSocialQueueRow);
+}
+
+export function normalizePublicFacebookImageUrl(rawUrl: string, siteBaseUrl?: string): string {
+  const clean = (rawUrl || "").trim();
+  if (!clean) return "";
+  const prodBase = (siteBaseUrl || process.env.NEXT_PUBLIC_SITE_URL || "https://faretarget.com")
+    .trim()
+    .replace(/\/+$/, "");
+  const effectiveBase = prodBase.includes("localhost") ? "https://faretarget.com" : prodBase;
+  if (clean.startsWith("/")) {
+    return `${effectiveBase}${clean}`;
+  }
+  return clean;
+}
+
+export function buildBlogUtmUrl(params: {
+  slug: string;
+  lang?: "th" | "en";
+  siteBaseUrl?: string;
+}): string {
+  const base = (params.siteBaseUrl || process.env.NEXT_PUBLIC_SITE_URL || "https://faretarget.com")
+    .trim()
+    .replace(/\/+$/, "");
+  const effectiveBase = base.includes("localhost") ? "https://faretarget.com" : base;
+  const prefix = params.lang === "en" ? "/en/blog" : "/blog";
+  return `${effectiveBase}${prefix}/${encodeURIComponent(params.slug)}?utm_source=facebook&utm_medium=social&utm_campaign=blog_auto`;
+}
+
+export function buildBlogFirstCommentText(params: {
+  slug: string;
+  lang?: "th" | "en";
+  siteBaseUrl?: string;
+}): string {
+  const utmUrl = buildBlogUtmUrl(params);
+  if (params.lang === "en") {
+    return [
+      "Read the full travel research guide and scan live flight fares on FareTarget:",
+      utmUrl,
+    ].join("\n");
+  }
+  return [
+    "อ่านบทความฉบับเต็มพร้อมตารางเปรียบเทียบและสแกนราคาตั๋วสดได้ที่ลิงก์นี้ครับ:",
+    utmUrl,
+  ].join("\n");
+}
+
+function stripUrlsAndMarkdown(input: string): string {
+  return (input || "")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\[(ad|scan|youtube)[^\]]*\]/gi, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/^#{1,3}\s+/gm, "")
+    .replace(/[*_`>#|]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function buildDeterministicBlogFacebookCaption(params: {
+  h1: string;
+  meta_description?: string;
+  excerpt?: string;
+  content_markdown?: string;
+  lang?: "th" | "en";
+}): string {
+  const isEn = params.lang === "en";
+  const headings = Array.from((params.content_markdown || "").matchAll(/^##\s+(.+)$/gm))
+    .map((m) => m[1].replace(/^\d+\.\s*/, "").trim())
+    .filter((h) => !/methodology|ระเบียบวิธี/i.test(h))
+    .slice(0, 3);
+
+  const summarySource = stripUrlsAndMarkdown(params.excerpt || params.meta_description || "");
+  const bulletLines =
+    headings.length >= 2
+      ? headings.map((h) => `• ${h}`)
+      : isEn
+        ? [
+            "• Transparent fare breakdown: outbound, return & round-trip",
+            "• Side-by-side airline, airport & baggage cost comparison",
+            "• Flexible ±3 days scan strategy for the lowest total price",
+          ]
+        : [
+            "• เทียบราคาตั๋วขาไป ขากลับ และไป-กลับอย่างละเอียด",
+            "• สรุปเงื่อนไขสนามบิน น้ำหนักกระเป๋า และค่าธรรมเนียมครบจบ",
+            "• เทคนิคสแกน ±3 วันเพื่อจับจังหวะตั๋วราคาคุ้มที่สุด",
+          ];
+
+  if (isEn) {
+    return [
+      params.h1.trim(),
+      summarySource ? `\n${summarySource.slice(0, 180)}` : "",
+      "",
+      ...bulletLines,
+      "",
+      "Read the full breakdown via the link in the first comment below.",
+      "#FareTarget #FlightDeals #TravelResearch",
+    ]
+      .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
+      .join("\n");
+  }
+
+  return [
+    params.h1.trim(),
+    summarySource ? `\n${summarySource.slice(0, 180)}` : "",
+    "",
+    ...bulletLines,
+    "",
+    "อ่านสรุปฉบับเต็มพร้อมปุ่มสแกนราคาตั๋วสด ได้ที่ลิงก์ในคอมเมนต์แรกได้เลยครับ",
+    "#FareTarget #ตั๋วเครื่องบิน #วางแผนเดินทาง #เที่ยวต่างประเทศ",
+  ]
+    .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
+    .join("\n");
+}
+
+export async function generateBlogFacebookDraftCopy(params: {
+  h1: string;
+  meta_description?: string;
+  excerpt?: string;
+  content_markdown?: string;
+  slug: string;
+  lang?: "th" | "en";
+  siteBaseUrl?: string;
+}): Promise<{ caption_text: string; first_comment_text: string; generatedBy: "gemini" | "template" }> {
+  const first_comment_text = buildBlogFirstCommentText({
+    slug: params.slug,
+    lang: params.lang,
+    siteBaseUrl: params.siteBaseUrl,
+  });
+  const fallbackCaption = buildDeterministicBlogFacebookCaption(params);
+
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) {
+    return { caption_text: fallbackCaption, first_comment_text, generatedBy: "template" };
+  }
+
+  const textModel = (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim();
+  const langLabel = params.lang === "en" ? "English" : "Thai";
+  const prompt = `Write an engaging, high-reach Facebook Page post caption in ${langLabel} summarizing the FareTarget blog guide below.
+Title: ${params.h1}
+Summary: ${stripUrlsAndMarkdown(params.excerpt || params.meta_description || "").slice(0, 320)}
+Article Excerpt:
+${stripUrlsAndMarkdown(params.content_markdown || "").slice(0, 2200)}
+
+Strict Rules:
+1. Structure:
+   - Hook headline (1–2 punchy lines grabbing traveler attention)
+   - 3 concise bullet points (using "• ") summarizing the key insights or fare context
+   - 1 closing sentence directing readers to check the full article & fare link in the FIRST COMMENT below
+   - 3–4 relevant hashtags at the end
+2. **NEVER include any URL, website domain (such as faretarget.com or https://...), or markdown link in the caption** to protect Facebook organic reach.
+3. Keep raw emojis ZERO or minimal clean text — prefer crisp bullet points without clutter.
+4. Output JSON only: {"caption_text":"..."}`;
+
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
+        }),
+        signal: AbortSignal.timeout(12_000),
+      }
+    );
+    if (!resp.ok) {
+      return { caption_text: fallbackCaption, first_comment_text, generatedBy: "template" };
+    }
+    const data = (await resp.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parsed = JSON.parse(raw) as { caption_text?: string };
+    const cleanCaption = (parsed.caption_text || "")
+      .replace(/https?:\/\/\S+/gi, "")
+      .replace(/\bfaretarget\.com\S*/gi, "FareTarget")
+      .trim();
+    if (cleanCaption.length >= 40) {
+      return { caption_text: cleanCaption, first_comment_text, generatedBy: "gemini" };
+    }
+  } catch {
+    // Fallback below
+  }
+
+  return { caption_text: fallbackCaption, first_comment_text, generatedBy: "template" };
 }
 
 export async function publishToFacebookPageWithFirstComment(params: {

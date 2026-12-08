@@ -31,6 +31,8 @@ const AdminMediaPanel = dynamic(
   () => import("@/components/AdminMediaPanel").then((m) => m.AdminMediaPanel),
   { ssr: false }
 );
+import type { SocialPostQueueItem } from "@/lib/facebook-social";
+import type { ConflictFreeSlotSuggestion } from "@/lib/social-scheduler";
 import type { BlogFactCheckReport } from "@/lib/blog-fact-check";
 import type {
   BlogFaqItem,
@@ -350,6 +352,49 @@ export function AdminBlogStudio() {
   const [showAiAssist, setShowAiAssist] = useState(false);
   const [aiDrawerTab, setAiDrawerTab] = useState<"rewrite" | "visual">("rewrite");
   const [showAiPreviewModal, setShowAiPreviewModal] = useState(false);
+  const [fbQueueByPostId, setFbQueueByPostId] = useState<Record<string, SocialPostQueueItem>>({});
+  const [fbGraphConfigured, setFbGraphConfigured] = useState(false);
+  const [fbPostPublishAutoOpen, setFbPostPublishAutoOpen] = useState(false);
+  const [fbModalOpen, setFbModalOpen] = useState(false);
+  const [fbModalLoading, setFbModalLoading] = useState(false);
+  const [fbModalSubmitting, setFbModalSubmitting] = useState(false);
+  const [fbModalError, setFbModalError] = useState<string | null>(null);
+  const [fbDraftPost, setFbDraftPost] = useState<{
+    id: string;
+    slug: string;
+    h1: string;
+    status: string;
+    meta_description: string;
+    excerpt: string;
+    content_markdown: string;
+    cover_image_url: string;
+    lang: "th" | "en";
+    category: BlogPost["category"];
+    cta_origin: string;
+    cta_dest: string;
+    infographic_json: BlogPost["infographic_json"];
+  } | null>(null);
+  const [fbCaptionInput, setFbCaptionInput] = useState("");
+  const [fbFirstCommentInput, setFbFirstCommentInput] = useState("");
+  const [fbScheduleMode, setFbScheduleMode] = useState<"auto" | "manual">("auto");
+  const [fbManualDateTime, setFbManualDateTime] = useState("");
+  const [fbAutoSlotSuggestion, setFbAutoSlotSuggestion] =
+    useState<ConflictFreeSlotSuggestion | null>(null);
+  const [fbDuplicateItem, setFbDuplicateItem] = useState<SocialPostQueueItem | null>(null);
+  const [fbConfirmDuplicate, setFbConfirmDuplicate] = useState(false);
+  const [fbImageUrlPreview, setFbImageUrlPreview] = useState("");
+  const [fbCoverConverting, setFbCoverConverting] = useState(false);
+
+  useEffect(() => {
+    if (!fbModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !fbModalSubmitting) {
+        setFbModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fbModalOpen, fbModalSubmitting]);
   const [aiPreviewVersion, setAiPreviewVersion] = useState<"new" | "original">("new");
   const [aiInstruction, setAiInstruction] = useState("");
   const [aiScope, setAiScope] = useState<"full" | "section">("full");
@@ -711,7 +756,357 @@ export function AdminBlogStudio() {
     } catch {
       // Non-fatal if queue endpoint unavailable
     }
+
+    try {
+      const fbResp = await fetch("/api/admin/social/blog-queue", {
+        cache: "no-store",
+      });
+      if (fbResp.ok) {
+        const fbJson = (await fbResp.json()) as {
+          statusByBlogPostId?: Record<string, SocialPostQueueItem>;
+          fbGraphConfigured?: boolean;
+        };
+        if (fbJson.statusByBlogPostId) {
+          setFbQueueByPostId(fbJson.statusByBlogPostId);
+        }
+        if (typeof fbJson.fbGraphConfigured === "boolean") {
+          setFbGraphConfigured(fbJson.fbGraphConfigured);
+        }
+      }
+    } catch {
+      // Non-fatal if social blog-queue endpoint unavailable
+    }
   }, []);
+
+  const refreshFbQueueStatus = useCallback(async () => {
+    try {
+      const fbResp = await fetch("/api/admin/social/blog-queue", { cache: "no-store" });
+      if (!fbResp.ok) return;
+      const fbJson = (await fbResp.json()) as {
+        statusByBlogPostId?: Record<string, SocialPostQueueItem>;
+        fbGraphConfigured?: boolean;
+      };
+      if (fbJson.statusByBlogPostId) {
+        setFbQueueByPostId(fbJson.statusByBlogPostId);
+      }
+      if (typeof fbJson.fbGraphConfigured === "boolean") {
+        setFbGraphConfigured(fbJson.fbGraphConfigured);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, []);
+
+  const defaultBangkokFutureInput = (): string => {
+    const dt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const parts = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Bangkok",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(dt);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value || "00";
+    return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+  };
+
+  const formatFbBangkokTime = (iso: string | null | undefined): string => {
+    if (!iso) return "";
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return String(iso);
+    return (
+      new Intl.DateTimeFormat("th-TH", {
+        timeZone: "Asia/Bangkok",
+        day: "numeric",
+        month: "short",
+        year: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(dt) + " น."
+    );
+  };
+
+  const ensureFacebookPngCover = async (target: {
+    slug: string;
+    h1: string;
+    cover_image_url: string;
+    lang: "th" | "en";
+    category: BlogPost["category"];
+    cta_origin: string;
+    cta_dest: string;
+    infographic_json: BlogPost["infographic_json"];
+  }): Promise<string> => {
+    const rawUrl = (target.cover_image_url || "").trim();
+    const isSvg = /\.svg(\?|$)/i.test(rawUrl);
+    if (rawUrl && !isSvg) {
+      return rawUrl;
+    }
+
+    setFbCoverConverting(true);
+    try {
+      const cleanPrefix = buildCleanSeoImageSlug(
+        target.cta_origin,
+        target.cta_dest,
+        target.slug || "blog-fb"
+      );
+      const firstBarPrice =
+        target.infographic_json?.bars && target.infographic_json.bars.length > 0
+          ? Number(target.infographic_json.bars[0].priceThb || 0)
+          : null;
+      const pngBlob = await renderBlogCoverToPngBlob({
+        h1: target.h1 || "FareTarget Travel Guide",
+        category: target.category,
+        lang: target.lang,
+        ctaOrigin: target.cta_origin,
+        ctaDest: target.cta_dest,
+        priceHintThb: firstBarPrice && firstBarPrice > 0 ? firstBarPrice : null,
+      });
+      const pngFile = new File([pngBlob], `${cleanPrefix}-fb-cover.png`, {
+        type: "image/png",
+      });
+      const fd = new FormData();
+      fd.append("file", pngFile);
+      fd.append("slug", `${cleanPrefix}-fb-cover`);
+      fd.append("alt", sanitizeVisualCopy(target.h1, target.lang));
+      const uploadResp = await fetch("/api/admin/media", { method: "POST", body: fd });
+      const uploadJson = (await uploadResp.json()) as { url?: string; error?: string };
+      if (!uploadResp.ok || !uploadJson.url) {
+        throw new Error(uploadJson.error || "อัปโหลด PNG สำหรับ Facebook ไม่สำเร็จ");
+      }
+      return uploadJson.url;
+    } finally {
+      setFbCoverConverting(false);
+    }
+  };
+
+  const openFacebookQueueModal = async (overridePost?: BlogPost) => {
+    const target = overridePost
+      ? {
+          id: overridePost.id,
+          slug: overridePost.slug,
+          h1: overridePost.h1,
+          status: overridePost.status,
+          meta_description: overridePost.meta_description,
+          excerpt: overridePost.excerpt,
+          content_markdown: overridePost.content_markdown,
+          cover_image_url: overridePost.cover_image_url,
+          lang: overridePost.lang,
+          category: overridePost.category,
+          cta_origin: overridePost.cta_origin,
+          cta_dest: overridePost.cta_dest,
+          infographic_json: overridePost.infographic_json,
+        }
+      : {
+          id: form.id || "",
+          slug: form.slug.trim(),
+          h1: form.h1.trim(),
+          status: form.status,
+          meta_description: form.meta_description.trim(),
+          excerpt: form.excerpt.trim(),
+          content_markdown: form.content_markdown,
+          cover_image_url: form.cover_image_url.trim(),
+          lang: form.lang,
+          category: form.category,
+          cta_origin: form.cta_origin,
+          cta_dest: form.cta_dest,
+          infographic_json: form.infographic_json,
+        };
+
+    if (!target.id || !target.slug) {
+      setBannerMsg({
+        type: "err",
+        text: "กรุณาบันทึกบทความและระบุ Slug ก่อนส่งเข้าคิว Facebook",
+      });
+      return;
+    }
+
+    const existing = fbQueueByPostId[target.id] || null;
+    setFbDraftPost(target);
+    setFbDuplicateItem(
+      existing &&
+        (existing.status === "approved" ||
+          existing.status === "pending_review" ||
+          existing.status === "published")
+        ? existing
+        : null
+    );
+    setFbConfirmDuplicate(false);
+    setFbScheduleMode("auto");
+    setFbManualDateTime(defaultBangkokFutureInput());
+    setFbModalError(null);
+    setFbCaptionInput("");
+    setFbFirstCommentInput("");
+    setFbImageUrlPreview(target.cover_image_url);
+    setFbModalOpen(true);
+    setFbModalLoading(true);
+
+    try {
+      const [pngResult, genResp] = await Promise.all([
+        ensureFacebookPngCover(target).catch((err) => {
+          setFbModalError(
+            err instanceof Error ? err.message : "แปลงภาพปกเป็น PNG ไม่สำเร็จ"
+          );
+          return target.cover_image_url;
+        }),
+        fetch("/api/admin/social/blog-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "generate_caption",
+            blogPostId: target.id,
+            slug: target.slug,
+            h1: target.h1,
+            metaDescription: target.meta_description,
+            excerpt: target.excerpt,
+            contentMarkdown: target.content_markdown,
+            lang: target.lang,
+          }),
+        }),
+      ]);
+
+      setFbImageUrlPreview(pngResult);
+      const genJson = (await genResp.json()) as {
+        captionText?: string;
+        firstCommentText?: string;
+        suggestedSlot?: ConflictFreeSlotSuggestion;
+        error?: string;
+      };
+      if (!genResp.ok) {
+        setFbModalError(genJson.error || "สร้างแคปชัน Facebook อัตโนมัติไม่สำเร็จ");
+        return;
+      }
+      setFbCaptionInput(genJson.captionText || "");
+      setFbFirstCommentInput(genJson.firstCommentText || "");
+      if (genJson.suggestedSlot) {
+        setFbAutoSlotSuggestion(genJson.suggestedSlot);
+      }
+    } catch (err) {
+      setFbModalError(
+        err instanceof Error ? err.message : "เตรียมข้อมูลโพสต์ Facebook ไม่สำเร็จ"
+      );
+    } finally {
+      setFbModalLoading(false);
+    }
+  };
+
+  const handleRegenerateFbCaption = async () => {
+    if (!fbDraftPost) return;
+    setFbModalLoading(true);
+    setFbModalError(null);
+    try {
+      const resp = await fetch("/api/admin/social/blog-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "generate_caption",
+          blogPostId: fbDraftPost.id,
+          slug: fbDraftPost.slug,
+          h1: fbDraftPost.h1,
+          metaDescription: fbDraftPost.meta_description,
+          excerpt: fbDraftPost.excerpt,
+          contentMarkdown: fbDraftPost.content_markdown,
+          lang: fbDraftPost.lang,
+        }),
+      });
+      const json = (await resp.json()) as {
+        captionText?: string;
+        firstCommentText?: string;
+        suggestedSlot?: ConflictFreeSlotSuggestion;
+        error?: string;
+      };
+      if (!resp.ok) {
+        setFbModalError(json.error || "สร้างแคปชันใหม่ไม่สำเร็จ");
+        return;
+      }
+      if (json.captionText) setFbCaptionInput(json.captionText);
+      if (json.firstCommentText) setFbFirstCommentInput(json.firstCommentText);
+      if (json.suggestedSlot) setFbAutoSlotSuggestion(json.suggestedSlot);
+    } catch (err) {
+      setFbModalError(err instanceof Error ? err.message : "สร้างแคปชันใหม่ไม่สำเร็จ");
+    } finally {
+      setFbModalLoading(false);
+    }
+  };
+
+  const handleSubmitFacebookQueue = async (mode: "queue" | "post_now") => {
+    if (!fbDraftPost) return;
+    setFbModalSubmitting(true);
+    setFbModalError(null);
+    try {
+      let resolvedImageUrl = fbImageUrlPreview.trim();
+      if (!resolvedImageUrl || /\.svg(\?|$)/i.test(resolvedImageUrl)) {
+        resolvedImageUrl = await ensureFacebookPngCover(fbDraftPost);
+        setFbImageUrlPreview(resolvedImageUrl);
+      }
+
+      const resp = await fetch("/api/admin/social/blog-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: mode,
+          blogPostId: fbDraftPost.id,
+          slug: fbDraftPost.slug,
+          title: fbDraftPost.h1,
+          h1: fbDraftPost.h1,
+          lang: fbDraftPost.lang,
+          imageUrl: resolvedImageUrl,
+          captionText: fbCaptionInput,
+          firstCommentText: fbFirstCommentInput,
+          scheduleMode: fbScheduleMode,
+          manualDateTime: fbScheduleMode === "manual" ? fbManualDateTime : undefined,
+          scheduledForIso:
+            fbScheduleMode === "auto"
+              ? fbAutoSlotSuggestion?.scheduledForIso
+              : undefined,
+          confirmDuplicate: fbConfirmDuplicate,
+        }),
+      });
+
+      const json = (await resp.json()) as {
+        ok?: boolean;
+        duplicate?: boolean;
+        existingItem?: SocialPostQueueItem;
+        slotLabel?: string;
+        postId?: string;
+        warning?: string;
+        error?: string;
+      };
+
+      if (resp.status === 409 && json.duplicate && json.existingItem) {
+        setFbDuplicateItem(json.existingItem);
+        setFbModalError(
+          json.error || "บทความนี้มีประวัติในคิว Facebook แล้ว กรุณาติ๊กยืนยันหากต้องการส่งซ้ำ"
+        );
+        return;
+      }
+
+      if (!resp.ok || !json.ok) {
+        setFbModalError(json.error || "ส่งโพสต์ Facebook ไม่สำเร็จ");
+        return;
+      }
+
+      await refreshFbQueueStatus();
+      setFbModalOpen(false);
+      setBannerMsg({
+        type: "ok",
+        text:
+          mode === "post_now"
+            ? `โพสต์ "${fbDraftPost.slug}" ลง Facebook Page สำเร็จแล้ว (Post ID: ${json.postId || "-"})${
+                json.warning ? ` — หมายเหตุคอมเมนต์แรก: ${json.warning}` : " พร้อมแนบลิงก์ในคอมเมนต์แรก"
+              }`
+            : `จัดคิวโพสต์ Facebook สำหรับ "${fbDraftPost.slug}" เรียบร้อยแล้ว (${
+                json.slotLabel || fbAutoSlotSuggestion?.displayLabelTh || "ตามเวลาที่กำหนด"
+              })`,
+      });
+    } catch (err) {
+      setFbModalError(err instanceof Error ? err.message : "ส่งข้อมูลคิว Facebook ไม่สำเร็จ");
+    } finally {
+      setFbModalSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     fetch("/api/admin/auth", { cache: "no-store" })
@@ -921,6 +1316,9 @@ export function AdminBlogStudio() {
               ? `ตั้งเวลาเผยแพร่ "${json.post.slug}" ในวันที่ ${scheduledAtInput.replace("T", " ")} น. เรียบร้อยแล้ว`
               : `บันทึกบทความสถานะ "${statusLabel(targetStatus)}" เรียบร้อยแล้ว`,
       });
+      if (targetStatus === "published" && fbPostPublishAutoOpen) {
+        void openFacebookQueueModal(json.post);
+      }
     } finally {
       setSaving(false);
     }
@@ -1451,6 +1849,78 @@ export function AdminBlogStudio() {
                   <span>{sendingLine ? "กำลังส่ง LINE..." : "ส่งแจ้งเตือน LINE OA"}</span>
                 </button>
               )}
+
+              {/* Facebook Auto-Queue Status & Trigger */}
+              {(() => {
+                const fbItem = form.id ? fbQueueByPostId[form.id] : undefined;
+                const fbBadgeLabel = !fbItem
+                  ? "ยังไม่ส่ง FB"
+                  : fbItem.status === "published"
+                    ? "โพสต์ลง FB แล้ว"
+                    : fbItem.status === "approved" || fbItem.status === "pending_review"
+                      ? `อยู่ในคิว FB (${formatFbBangkokTime(fbItem.scheduled_for || fbItem.dep_date)})`
+                      : fbItem.status === "failed"
+                        ? "ส่ง FB ล้มเหลว"
+                        : "ฉบับร่างคิว FB";
+                const fbBadgeTone = !fbItem
+                  ? "neutral"
+                  : fbItem.status === "published"
+                    ? "green"
+                    : fbItem.status === "approved" || fbItem.status === "pending_review"
+                      ? "blue"
+                      : "red";
+
+                return (
+                  <div className="ta-ed-fb-status-box">
+                    <div className="ta-ed-fb-status-head">
+                      <span className="ta-ed-field-label" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        <AdminIcon name="megaphone" size={13} />
+                        <span>คิวโพสต์ Facebook</span>
+                      </span>
+                      <span className={`ta-ed-fb-pill is-${fbBadgeTone}`}>
+                        {fbBadgeLabel}
+                      </span>
+                    </div>
+
+                    {fbItem?.fb_post_id && (
+                      <a
+                        href={`https://www.facebook.com/${fbItem.fb_post_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ta-ed-fb-post-link"
+                      >
+                        <AdminIcon name="external_link" size={12} />
+                        <span>เปิดดูโพสต์บน Facebook Page</span>
+                      </a>
+                    )}
+
+                    <label className="ta-ed-fb-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={fbPostPublishAutoOpen}
+                        onChange={(e) => setFbPostPublishAutoOpen(e.target.checked)}
+                      />
+                      <span>เปิดหน้าต่างส่งคิว Facebook หลัง Publish</span>
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={!form.id || !form.slug.trim()}
+                      className="ta-ed-btn ta-ed-btn-fb"
+                      onClick={() => void openFacebookQueueModal()}
+                    >
+                      <AdminIcon name="megaphone" size={14} />
+                      <span>ส่งเข้าคิว Facebook</span>
+                    </button>
+
+                    {form.id && form.status !== "published" && (
+                      <p className="ta-ed-field-hint" style={{ margin: 0 }}>
+                        แนะนำให้ Publish บทความก่อนถึงกำหนดเวลาโพสต์ เพื่อให้ลิงก์ในคอมเมนต์แรกเปิดอ่านได้ทันที
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -3081,6 +3551,271 @@ export function AdminBlogStudio() {
           </div>
         );
       })()}
+
+      {/* FACEBOOK AUTO-QUEUE PREVIEW & EDIT MODAL */}
+      {fbModalOpen && fbDraftPost && (
+        <div
+          className="ta-ed-fb-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="พรีวิวและส่งบทความเข้าคิว Facebook"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !fbModalSubmitting) {
+              setFbModalOpen(false);
+            }
+          }}
+        >
+          <div className="ta-ed-fb-modal">
+            {/* Modal Header */}
+            <div className="ta-ed-fb-modal-head">
+              <div style={{ minWidth: 0 }}>
+                <div className="ta-ed-fb-modal-title">
+                  <AdminIcon name="megaphone" size={16} />
+                  <span>ส่งบทความเข้าคิว Facebook Page</span>
+                </div>
+                <div className="ta-ed-fb-modal-sub">
+                  โพสต์ภาพปก + แคปชัน และแนบลิงก์บทความ UTM ในคอมเมนต์แรกอัตโนมัติ
+                </div>
+              </div>
+              <button
+                type="button"
+                className="ta-ed-icon-btn"
+                disabled={fbModalSubmitting}
+                onClick={() => setFbModalOpen(false)}
+                aria-label="ปิดหน้าต่าง"
+              >
+                <AdminIcon name="x" size={18} />
+              </button>
+            </div>
+
+            {/* Modal Scrollable Body */}
+            <div className="ta-ed-fb-modal-body">
+              {fbDuplicateItem && (
+                <div className="ta-ed-fb-alert is-warn">
+                  <AdminIcon name="alert_triangle" size={15} />
+                  <div style={{ flex: 1 }}>
+                    <div>
+                      <strong>พบบทความนี้ในระบบ Facebook แล้ว:</strong>{" "}
+                      {fbDuplicateItem.status === "published"
+                        ? `โพสต์ไปแล้วเมื่อ ${formatFbBangkokTime(fbDuplicateItem.published_at)}`
+                        : `อยู่ในคิวรอโพสต์เวลา ${formatFbBangkokTime(
+                            fbDuplicateItem.scheduled_for || fbDuplicateItem.dep_date
+                          )}`}
+                    </div>
+                    <label className="ta-ed-fb-checkbox-row" style={{ marginTop: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={fbConfirmDuplicate}
+                        onChange={(e) => setFbConfirmDuplicate(e.target.checked)}
+                      />
+                      <span>ยืนยันต้องการสร้างคิว / โพสต์ซ้ำอีกครั้ง</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {fbModalError && (
+                <div className="ta-ed-fb-alert is-err">
+                  <AdminIcon name="alert_triangle" size={15} />
+                  <span>{fbModalError}</span>
+                </div>
+              )}
+
+              {!fbGraphConfigured && (
+                <div className="ta-ed-fb-alert is-info">
+                  <AdminIcon name="clock" size={15} />
+                  <span>
+                    ยังไม่ได้เชื่อมต่อ FB_PAGE_ACCESS_TOKEN บนเครื่องนี้ สามารถบันทึกเข้าคิวล่วงหน้าได้ และ Cron จะโพสต์ให้อัตโนมัติบน Production
+                  </span>
+                </div>
+              )}
+
+              <div className="ta-ed-fb-grid">
+                {/* Left Column: Caption, First Comment & Scheduling */}
+                <div className="ta-ed-fb-form-col">
+                  <div className="ta-ed-fb-field">
+                    <div className="ta-ed-fb-field-top">
+                      <label className="ta-ed-field-label" htmlFor="fb-caption-textarea">
+                        แคปชันโพสต์ (ไม่มี URL ดิบเพื่อรักษา Reach)
+                      </label>
+                      <button
+                        type="button"
+                        disabled={fbModalLoading || fbModalSubmitting}
+                        onClick={() => void handleRegenerateFbCaption()}
+                        className="ta-ed-btn ta-ed-btn-outline ta-ed-btn-xs"
+                      >
+                        <AdminIcon name="sparkles" size={12} />
+                        <span>{fbModalLoading ? "กำลังสร้าง..." : "AI สร้างแคปชันใหม่"}</span>
+                      </button>
+                    </div>
+                    <textarea
+                      id="fb-caption-textarea"
+                      rows={6}
+                      className="ta-ed-textarea"
+                      value={fbCaptionInput}
+                      disabled={fbModalLoading || fbModalSubmitting}
+                      onChange={(e) => setFbCaptionInput(e.target.value)}
+                      placeholder="กำลังให้ AI สรุป Hook และ 3 ประเด็นสำคัญ..."
+                    />
+                  </div>
+
+                  <div className="ta-ed-fb-field">
+                    <label className="ta-ed-field-label" htmlFor="fb-first-comment-input">
+                      ลิงก์ในคอมเมนต์แรก (First Comment + UTM)
+                    </label>
+                    <textarea
+                      id="fb-first-comment-input"
+                      rows={2}
+                      className="ta-ed-textarea"
+                      value={fbFirstCommentInput}
+                      disabled={fbModalLoading || fbModalSubmitting}
+                      onChange={(e) => setFbFirstCommentInput(e.target.value)}
+                    />
+                  </div>
+
+                  {/* Schedule Selector */}
+                  <div className="ta-ed-fb-field">
+                    <div className="ta-ed-field-label">เวลาตั้งโพสต์อัตโนมัติ (Asia/Bangkok)</div>
+                    <div className="ta-ed-fb-mode-tabs" role="radiogroup">
+                      <button
+                        type="button"
+                        className={`ta-ed-fb-mode-btn${fbScheduleMode === "auto" ? " active" : ""}`}
+                        onClick={() => setFbScheduleMode("auto")}
+                      >
+                        <AdminIcon name="clock" size={13} />
+                        <span>จัดคิวอัตโนมัติ (ไม่ชนโพสต์อื่น)</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`ta-ed-fb-mode-btn${fbScheduleMode === "manual" ? " active" : ""}`}
+                        onClick={() => setFbScheduleMode("manual")}
+                      >
+                        <AdminIcon name="calendar" size={13} />
+                        <span>เลือกวันและเวลาเอง</span>
+                      </button>
+                    </div>
+
+                    {fbScheduleMode === "auto" ? (
+                      <div className="ta-ed-fb-slot-box">
+                        <div className="ta-ed-fb-slot-time">
+                          {fbAutoSlotSuggestion?.displayLabelTh || "กำลังคำนวณเวลาว่าง..."}
+                        </div>
+                        <div className="ta-ed-fb-slot-reason">
+                          {fbAutoSlotSuggestion?.reasonTh ||
+                            "เว้นระยะห่างจากคิวดีลตั๋วถูกและโพสต์อื่นอย่างน้อย 3 ชั่วโมง"}
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ marginTop: 8 }}>
+                        <input
+                          type="datetime-local"
+                          className="ta-ed-input"
+                          value={fbManualDateTime}
+                          onChange={(e) => setFbManualDateTime(e.target.value)}
+                        />
+                        <div className="ta-ed-field-hint">
+                          ระบบจะตั้งเวลาเป็นเขตเวลาไทย (UTC+7) และส่งโพสต์อัตโนมัติตามรอบ Cron 15 นาที
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column: Live Facebook Post Preview Card */}
+                <div className="ta-ed-fb-preview-col">
+                  <div className="ta-ed-field-label" style={{ marginBottom: 6 }}>
+                    ตัวอย่างการแสดงผลบน Facebook Page
+                  </div>
+                  <div className="ta-ed-fb-preview-card">
+                    <div className="ta-ed-fb-preview-author">
+                      <div className="ta-ed-fb-avatar">FT</div>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: "0.84rem", color: "#0A192F" }}>
+                          FareTarget • ตั๋วเครื่องบิน &amp; ทริคเดินทาง
+                        </div>
+                        <div style={{ fontSize: "0.72rem", color: "#64748B" }}>
+                          {fbScheduleMode === "auto"
+                            ? fbAutoSlotSuggestion?.displayLabelTh || "รอจัดคิวอัตโนมัติ"
+                            : fbManualDateTime
+                              ? `${fbManualDateTime.replace("T", " ")} น. (ICT)`
+                              : "กำหนดเวลาเอง"}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="ta-ed-fb-preview-caption">
+                      {fbCaptionInput || (fbModalLoading ? "กำลังสร้างแคปชัน..." : "ยังไม่มีแคปชัน")}
+                    </div>
+
+                    <div className="ta-ed-fb-preview-img-wrap">
+                      {fbCoverConverting ? (
+                        <div className="ta-ed-fb-img-placeholder">
+                          กำลังแปลงภาพปกเป็น PNG ความละเอียดสูง...
+                        </div>
+                      ) : fbImageUrlPreview ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={fbImageUrlPreview}
+                          alt={fbDraftPost.h1}
+                          className="ta-ed-fb-preview-img"
+                        />
+                      ) : (
+                        <div className="ta-ed-fb-img-placeholder">
+                          ยังไม่มีภาพปก (PNG)
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="ta-ed-fb-preview-comment">
+                      <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "#0F172A", marginBottom: 3 }}>
+                        คอมเมนต์แรก (FareTarget Page)
+                      </div>
+                      <div style={{ fontSize: "0.78rem", color: "#1D4ED8", wordBreak: "break-word" }}>
+                        {fbFirstCommentInput || "..."}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Sticky Footer Actions */}
+            <div className="ta-ed-fb-modal-foot">
+              <button
+                type="button"
+                disabled={fbModalSubmitting}
+                onClick={() => setFbModalOpen(false)}
+                className="ta-ed-btn ta-ed-btn-outline"
+              >
+                <AdminIcon name="x" size={14} />
+                <span>ยกเลิก</span>
+              </button>
+              <div className="ta-ed-fb-foot-actions">
+                <button
+                  type="button"
+                  disabled={fbModalLoading || fbModalSubmitting || fbCoverConverting}
+                  onClick={() => void handleSubmitFacebookQueue("post_now")}
+                  className="ta-ed-btn ta-ed-btn-outline"
+                >
+                  <AdminIcon name="send" size={14} />
+                  <span>{fbModalSubmitting ? "กำลังดำเนินการ..." : "โพสต์ทันที"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={fbModalLoading || fbModalSubmitting || fbCoverConverting}
+                  onClick={() => void handleSubmitFacebookQueue("queue")}
+                  className="ta-ed-btn ta-ed-btn-fb"
+                >
+                  <AdminIcon name="check" size={14} />
+                  <span>
+                    {fbModalSubmitting ? "กำลังบันทึกคิว..." : "ยืนยันเข้าคิว Facebook"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

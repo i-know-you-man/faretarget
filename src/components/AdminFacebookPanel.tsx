@@ -248,24 +248,48 @@ export function AdminFacebookPanel() {
   const [newRuleDest, setNewRuleDest] = useState("");
   const [newRuleCooldown, setNewRuleCooldown] = useState(7);
   const [newRuleAutoPublish, setNewRuleAutoPublish] = useState(true);
+  const [scheduledQueueItems, setScheduledQueueItems] = useState<SocialPostQueueItem[]>([]);
+  const [queueSchemaMissing, setQueueSchemaMissing] = useState(false);
+  const [editingQueueId, setEditingQueueId] = useState<string | null>(null);
+  const [editingQueueCaption, setEditingQueueCaption] = useState("");
+  const [editingQueueFirstComment, setEditingQueueFirstComment] = useState("");
+  const [editingQueueDateTime, setEditingQueueDateTime] = useState("");
+  const [savingQueueEditId, setSavingQueueEditId] = useState<string | null>(null);
+  const [publishingQueueId, setPublishingQueueId] = useState<string | null>(null);
 
   const loadScheduleRules = useCallback(async () => {
     setLoadingSchedules(true);
     try {
-      const resp = await fetch("/api/admin/social/schedules", { cache: "no-store" });
-      if (!resp.ok) return;
-      const json = (await resp.json()) as {
-        rules?: SocialScheduleRule[];
-        tableMissing?: boolean;
-        bangkokNow?: BangkokClockNow;
-        fbGraphConfigured?: boolean;
-        cronSecretConfigured?: boolean;
-      };
-      if (Array.isArray(json.rules)) setScheduleRules(json.rules);
-      setScheduleTableMissing(Boolean(json.tableMissing));
-      if (json.bangkokNow) setBangkokClock(json.bangkokNow);
-      if (typeof json.fbGraphConfigured === "boolean") setFbGraphConfigured(json.fbGraphConfigured);
-      if (typeof json.cronSecretConfigured === "boolean") setCronSecretConfigured(json.cronSecretConfigured);
+      const [resp, blogQueueResp] = await Promise.all([
+        fetch("/api/admin/social/schedules", { cache: "no-store" }),
+        fetch("/api/admin/social/blog-queue", { cache: "no-store" }).catch(() => null),
+      ]);
+      if (resp.ok) {
+        const json = (await resp.json()) as {
+          rules?: SocialScheduleRule[];
+          tableMissing?: boolean;
+          bangkokNow?: BangkokClockNow;
+          fbGraphConfigured?: boolean;
+          cronSecretConfigured?: boolean;
+        };
+        if (Array.isArray(json.rules)) setScheduleRules(json.rules);
+        setScheduleTableMissing(Boolean(json.tableMissing));
+        if (json.bangkokNow) setBangkokClock(json.bangkokNow);
+        if (typeof json.fbGraphConfigured === "boolean") setFbGraphConfigured(json.fbGraphConfigured);
+        if (typeof json.cronSecretConfigured === "boolean") setCronSecretConfigured(json.cronSecretConfigured);
+      }
+      if (blogQueueResp && blogQueueResp.ok) {
+        const bJson = (await blogQueueResp.json()) as {
+          scheduledItems?: SocialPostQueueItem[];
+          schemaMissing?: boolean;
+        };
+        if (Array.isArray(bJson.scheduledItems)) {
+          setScheduledQueueItems(bJson.scheduledItems);
+        }
+        if (typeof bJson.schemaMissing === "boolean") {
+          setQueueSchemaMissing(bJson.schemaMissing);
+        }
+      }
     } catch {
       // Non-fatal
     } finally {
@@ -354,6 +378,7 @@ export function AdminFacebookPanel() {
       const json = (await resp.json()) as {
         dueRulesCount?: number;
         executed?: Array<{ label: string; dest: string; status: string; postId?: string; error?: string }>;
+        queuedPostsExecuted?: Array<{ title: string; status: string; postId?: string; error?: string }>;
         error?: string;
       };
       if (!resp.ok) {
@@ -362,12 +387,13 @@ export function AdminFacebookPanel() {
       }
       await loadScheduleRules();
       await loadSocialQueue();
-      const count = json.executed?.length || 0;
+      const count = (json.executed?.length || 0) + (json.queuedPostsExecuted?.length || 0);
       if (count === 0) {
-        showToast("ok", "ตรวจสอบแล้ว: ยังไม่มีรอบเวลาที่ถึงกำหนดในชั่วโมงนี้ (หรือรันครบแล้วในวันนี้)");
+        showToast("ok", "ตรวจสอบแล้ว: ยังไม่มีรอบเวลาหรือคิวโพสต์ที่ถึงกำหนดในเวลานี้");
       } else {
-        const summary = json.executed!.map((x) => `${x.dest} (${x.status})`).join(", ");
-        showToast("ok", `รันสำเร็จ ${count} รอบ: ${summary}`);
+        const rulePart = (json.executed || []).map((x) => `${x.dest} (${x.status})`);
+        const queuePart = (json.queuedPostsExecuted || []).map((x) => `${x.title} (${x.status})`);
+        showToast("ok", `รันสำเร็จ ${count} รายการ: ${[...rulePart, ...queuePart].join(", ")}`);
       }
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "รันตารางเวลาไม่สำเร็จ");
@@ -421,6 +447,141 @@ export function AdminFacebookPanel() {
       showToast("err", "เพิ่มสูตรตั้งเวลาไม่สำเร็จ");
     } finally {
       setSavingSchedule(false);
+    }
+  };
+
+  const toBangkokDateTimeInput = (iso: string | null | undefined): string => {
+    const dt = iso ? new Date(iso) : new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const validDt = Number.isNaN(dt.getTime()) ? new Date(Date.now() + 2 * 60 * 60 * 1000) : dt;
+    const parts = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Bangkok",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(validDt);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value || "00";
+    return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+  };
+
+  const formatBangkokDateLabel = (iso: string | null | undefined): string => {
+    if (!iso) return "-";
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return String(iso);
+    return (
+      new Intl.DateTimeFormat("th-TH", {
+        timeZone: "Asia/Bangkok",
+        day: "numeric",
+        month: "short",
+        year: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(dt) + " น."
+    );
+  };
+
+  const handleStartEditScheduledQueue = (item: SocialPostQueueItem) => {
+    setEditingQueueId(item.id);
+    setEditingQueueCaption(item.caption_text || "");
+    setEditingQueueFirstComment(item.first_comment_text || "");
+    setEditingQueueDateTime(toBangkokDateTimeInput(item.scheduled_for || item.dep_date));
+  };
+
+  const handleSaveScheduledQueueEdit = async (item: SocialPostQueueItem) => {
+    setSavingQueueEditId(item.id);
+    try {
+      const resp = await fetch("/api/admin/social/blog-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update",
+          queueId: item.id,
+          slug: item.share_code,
+          title: item.title,
+          imageUrl: item.image_url,
+          captionText: editingQueueCaption,
+          firstCommentText: editingQueueFirstComment,
+          scheduleMode: "manual",
+          manualDateTime: editingQueueDateTime,
+        }),
+      });
+      const json = (await resp.json()) as {
+        ok?: boolean;
+        schemaMissing?: boolean;
+        slotLabel?: string;
+        error?: string;
+      };
+      if (!resp.ok || !json.ok) {
+        showToast("err", json.error || "อัปเดตคิวโพสต์ไม่สำเร็จ");
+        return;
+      }
+      if (json.schemaMissing) setQueueSchemaMissing(true);
+      setEditingQueueId(null);
+      await loadScheduleRules();
+      await loadSocialQueue();
+      showToast("ok", `บันทึกการแก้ไขคิว "${item.title}" (${json.slotLabel || "อัปเดตแล้ว"})`);
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "อัปเดตคิวโพสต์ไม่สำเร็จ");
+    } finally {
+      setSavingQueueEditId(null);
+    }
+  };
+
+  const handlePostScheduledQueueNow = async (item: SocialPostQueueItem) => {
+    setPublishingQueueId(item.id);
+    try {
+      const resp = await fetch("/api/admin/social/blog-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "post_now",
+          queueId: item.id,
+          confirmDuplicate: true,
+        }),
+      });
+      const json = (await resp.json()) as {
+        ok?: boolean;
+        postId?: string;
+        warning?: string;
+        error?: string;
+      };
+      if (!resp.ok || !json.ok) {
+        showToast("err", json.error || "โพสต์ลง Facebook ทันทีไม่สำเร็จ");
+        return;
+      }
+      await loadScheduleRules();
+      await loadSocialQueue();
+      showToast(
+        "ok",
+        `โพสต์ "${item.title}" ลง Facebook สำเร็จแล้ว (${json.postId || "-"})${
+          json.warning ? ` • คอมเมนต์แรก: ${json.warning}` : " พร้อมแนบลิงก์คอมเมนต์แรก"
+        }`
+      );
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "โพสต์ลง Facebook ไม่สำเร็จ");
+    } finally {
+      setPublishingQueueId(null);
+    }
+  };
+
+  const handleDeleteScheduledQueueItem = async (item: SocialPostQueueItem) => {
+    try {
+      const resp = await fetch(`/api/admin/social/blog-queue?id=${encodeURIComponent(item.id)}`, {
+        method: "DELETE",
+      });
+      if (!resp.ok) {
+        showToast("err", "ลบรายการคิวไม่สำเร็จ");
+        return;
+      }
+      if (editingQueueId === item.id) setEditingQueueId(null);
+      await loadScheduleRules();
+      await loadSocialQueue();
+      showToast("ok", `ลบคิวโพสต์ "${item.title}" แล้ว`);
+    } catch {
+      showToast("err", "ลบรายการคิวไม่สำเร็จ");
     }
   };
 
@@ -2188,6 +2349,286 @@ export function AdminFacebookPanel() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Queued Blog Articles & Scheduled One-Off Posts */}
+              <div
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #E2E8F0",
+                  borderRadius: 16,
+                  padding: 18,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    marginBottom: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <AdminIcon name="calendar" size={16} />
+                      <h3 style={{ margin: 0, fontSize: "0.96rem", fontWeight: 800, color: "#0A192F" }}>
+                        คิวโพสต์ตั้งเวลา (บทความ Blog &amp; โพสต์เฉพาะรายครั้ง) ({scheduledQueueItems.length})
+                      </h3>
+                    </div>
+                    <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "#64748B" }}>
+                      จัดการบทความจาก Blog Studio ที่จัดคิวรอโพสต์บน Facebook Page พร้อมแนบลิงก์ UTM ในคอมเมนต์แรก
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void loadScheduleRules()}
+                    disabled={loadingSchedules}
+                    className="ta-ed-btn ta-ed-btn-outline ta-ed-btn-xs"
+                  >
+                    <AdminIcon name="refresh" size={13} />
+                    <span>รีเฟรชคิว</span>
+                  </button>
+                </div>
+
+                {queueSchemaMissing && (
+                  <div
+                    style={{
+                      background: "#FFFBEB",
+                      border: "1px solid #FDE68A",
+                      borderRadius: 10,
+                      padding: "10px 12px",
+                      fontSize: "0.76rem",
+                      color: "#92400E",
+                      marginBottom: 12,
+                    }}
+                  >
+                    แนะนำให้รัน SQL migration <code>supabase/migrations/011_social_queue_blog_scheduling.sql</code> บน Supabase เพื่อเพิ่มคอลัมน์ <code>post_type</code> และ <code>scheduled_for</code> (ระบบกำลังใช้โหมด Safe Fallback ระหว่างนี้)
+                  </div>
+                )}
+
+                {scheduledQueueItems.length === 0 ? (
+                  <div style={{ padding: "18px 8px", textAlign: "center", color: "#64748B", fontSize: "0.82rem" }}>
+                    ยังไม่มีบทความในคิวตั้งเวลา — สามารถกดปุ่ม &ldquo;ส่งเข้าคิว Facebook&rdquo; ได้จากหน้าจัดการบทความ (/admin/blog)
+                  </div>
+                ) : (
+                  <div style={{ display: "grid", gap: 10 }}>
+                    {scheduledQueueItems.map((item) => {
+                      const isBlog = item.post_type === "blog_article" || Boolean(item.blog_post_id);
+                      const isEditing = editingQueueId === item.id;
+                      const slotTimeText = formatBangkokDateLabel(
+                        item.status === "published" && item.published_at
+                          ? item.published_at
+                          : item.scheduled_for || item.dep_date
+                      );
+                      const statusMeta =
+                        item.status === "published"
+                          ? { label: "โพสต์ลง FB แล้ว", bg: "#DCFCE7", fg: "#166534", border: "#86EFAC" }
+                          : item.status === "failed"
+                            ? { label: "ส่งไม่สำเร็จ", bg: "#FEE2E2", fg: "#991B1B", border: "#FCA5A5" }
+                            : { label: "รอโพสต์ตามเวลา", bg: "#EFF6FF", fg: "#1D4ED8", border: "#BFDBFE" };
+
+                      return (
+                        <div
+                          key={item.id}
+                          style={{
+                            border: "1px solid #E2E8F0",
+                            borderRadius: 12,
+                            padding: 12,
+                            background: "#F8FAFC",
+                            display: "grid",
+                            gap: 10,
+                          }}
+                        >
+                          <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+                            {item.image_url && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={item.image_url}
+                                alt={item.title}
+                                style={{
+                                  width: 84,
+                                  height: 54,
+                                  objectFit: "cover",
+                                  borderRadius: 8,
+                                  border: "1px solid #CBD5E1",
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
+                            <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+                              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 4 }}>
+                                <span
+                                  style={{
+                                    fontSize: "0.68rem",
+                                    fontWeight: 700,
+                                    padding: "2px 8px",
+                                    borderRadius: 999,
+                                    background: isBlog ? "#F1F5F9" : "#F8FAFC",
+                                    color: "#0F172A",
+                                    border: "1px solid #CBD5E1",
+                                  }}
+                                >
+                                  {isBlog ? "บทความ Blog" : "ตั๋วถูกประจำวัน"}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: "0.68rem",
+                                    fontWeight: 700,
+                                    padding: "2px 8px",
+                                    borderRadius: 999,
+                                    background: statusMeta.bg,
+                                    color: statusMeta.fg,
+                                    border: `1px solid ${statusMeta.border}`,
+                                  }}
+                                >
+                                  {statusMeta.label}
+                                </span>
+                                <span style={{ fontSize: "0.72rem", color: "#475569", fontWeight: 600 }}>
+                                  {item.status === "published" ? "โพสต์เมื่อ:" : "กำหนดโพสต์:"} {slotTimeText}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: "0.86rem", fontWeight: 800, color: "#0A192F", marginBottom: 4 }}>
+                                {item.title}
+                              </div>
+                              {!isEditing && (
+                                <>
+                                  <div
+                                    style={{
+                                      fontSize: "0.77rem",
+                                      color: "#334155",
+                                      whiteSpace: "pre-line",
+                                      display: "-webkit-box",
+                                      WebkitLineClamp: 3,
+                                      WebkitBoxOrient: "vertical",
+                                      overflow: "hidden",
+                                    }}
+                                  >
+                                    {item.caption_text}
+                                  </div>
+                                  {item.first_comment_text && (
+                                    <div style={{ marginTop: 4, fontSize: "0.72rem", color: "#1D4ED8", wordBreak: "break-word" }}>
+                                      <strong>คอมเมนต์แรก:</strong> {item.first_comment_text}
+                                    </div>
+                                  )}
+                                  {item.error_message && (
+                                    <div style={{ marginTop: 4, fontSize: "0.72rem", color: "#B91C1C" }}>
+                                      ข้อผิดพลาด: {item.error_message}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {isEditing ? (
+                            <div style={{ display: "grid", gap: 8, background: "#FFFFFF", padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }}>
+                              <label style={{ fontSize: "0.74rem", fontWeight: 700, color: "#0F172A" }}>
+                                แก้ไขแคปชัน Facebook
+                                <textarea
+                                  rows={4}
+                                  value={editingQueueCaption}
+                                  onChange={(e) => setEditingQueueCaption(e.target.value)}
+                                  className="ta-ed-textarea"
+                                  style={{ marginTop: 4, width: "100%" }}
+                                />
+                              </label>
+                              <label style={{ fontSize: "0.74rem", fontWeight: 700, color: "#0F172A" }}>
+                                แก้ไขลิงก์คอมเมนต์แรก
+                                <input
+                                  type="text"
+                                  value={editingQueueFirstComment}
+                                  onChange={(e) => setEditingQueueFirstComment(e.target.value)}
+                                  className="ta-ed-input"
+                                  style={{ marginTop: 4, width: "100%" }}
+                                />
+                              </label>
+                              <label style={{ fontSize: "0.74rem", fontWeight: 700, color: "#0F172A" }}>
+                                เปลี่ยนวัน-เวลาตั้งโพสต์ (Asia/Bangkok)
+                                <input
+                                  type="datetime-local"
+                                  value={editingQueueDateTime}
+                                  onChange={(e) => setEditingQueueDateTime(e.target.value)}
+                                  className="ta-ed-input"
+                                  style={{ marginTop: 4, width: "100%", maxWidth: 260 }}
+                                />
+                              </label>
+                              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                <button
+                                  type="button"
+                                  disabled={savingQueueEditId === item.id}
+                                  onClick={() => void handleSaveScheduledQueueEdit(item)}
+                                  className="ta-ed-btn ta-ed-btn-primary ta-ed-btn-xs"
+                                >
+                                  <AdminIcon name="check" size={12} />
+                                  <span>{savingQueueEditId === item.id ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={savingQueueEditId === item.id}
+                                  onClick={() => setEditingQueueId(null)}
+                                  className="ta-ed-btn ta-ed-btn-outline ta-ed-btn-xs"
+                                >
+                                  <AdminIcon name="x" size={12} />
+                                  <span>ยกเลิก</span>
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                              {item.status !== "published" && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEditScheduledQueue(item)}
+                                    className="ta-ed-btn ta-ed-btn-outline ta-ed-btn-xs"
+                                  >
+                                    <AdminIcon name="edit" size={12} />
+                                    <span>แก้ไขคิว</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={publishingQueueId === item.id}
+                                    onClick={() => void handlePostScheduledQueueNow(item)}
+                                    className="ta-ed-btn ta-ed-btn-fb ta-ed-btn-xs"
+                                  >
+                                    <AdminIcon name="send" size={12} />
+                                    <span>
+                                      {publishingQueueId === item.id
+                                        ? "กำลังโพสต์..."
+                                        : "โพสต์ทันที (+ คอมเมนต์แรก)"}
+                                    </span>
+                                  </button>
+                                </>
+                              )}
+                              {item.fb_post_id && (
+                                <a
+                                  href={`https://www.facebook.com/${item.fb_post_id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="ta-ed-btn ta-ed-btn-outline ta-ed-btn-xs"
+                                >
+                                  <AdminIcon name="external_link" size={12} />
+                                  <span>ดูโพสต์ FB</span>
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteScheduledQueueItem(item)}
+                                className="ta-ed-btn ta-ed-btn-outline ta-ed-btn-xs"
+                                style={{ marginLeft: "auto", color: "#B91C1C", borderColor: "#FECACA" }}
+                              >
+                                <AdminIcon name="trash" size={12} />
+                                <span>ลบ</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

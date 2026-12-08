@@ -2,12 +2,15 @@ import {
   type FacebookContentPillar,
   generateDailyFacebookPostDraft,
   listSocialQueueItems,
+  normalizePublicFacebookImageUrl,
   publishToFacebookPageWithFirstComment,
   quickScanLowestPriceForDest,
   saveSocialQueueItem,
+  saveSocialQueueItemDetailed,
   type SocialPostQueueItem,
 } from "@/lib/facebook-social";
 import { type RouteRegion, SEO_ROUTE_GUIDES } from "@/lib/seo-routes";
+import { addDaysIso } from "@/lib/validation";
 
 export type SchedulerPillar =
   | "daily_deal"
@@ -487,6 +490,209 @@ export async function pickNonRepeatingRouteGuide(
   };
 }
 
+export interface ConflictFreeSlotSuggestion {
+  scheduledForIso: string;
+  bangkokDateIso: string;
+  bangkokTimeHhMm: string;
+  displayLabelTh: string;
+  reasonTh: string;
+}
+
+export function formatBangkokSlotLabel(isoTimestamp: string): string {
+  const ms = Date.parse(isoTimestamp);
+  if (!Number.isFinite(ms)) return isoTimestamp;
+  return new Intl.DateTimeFormat("th-TH-u-ca-gregory", {
+    timeZone: "Asia/Bangkok",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(ms)) + " น.";
+}
+
+/**
+ * Finds the next conflict-free Facebook scheduling slot (ICT / UTC+7) that stays
+ * >= 3 hours away from both recurring schedule rules and queued social_post_queue items.
+ */
+export async function computeNextConflictFreeFacebookSlot(options?: {
+  minGapMinutes?: number;
+  excludeQueueId?: string;
+}): Promise<ConflictFreeSlotSuggestion> {
+  const minGapMs = Math.max(120, options?.minGapMinutes ?? 180) * 60_000;
+  const [{ rules }, queueItems] = await Promise.all([
+    listScheduleRules(),
+    listSocialQueueItems(100),
+  ]);
+
+  const clock = getBangkokClockNow();
+  const activeRules = rules.filter((r) => r.enabled);
+
+  const bookedTimestampsMs: number[] = [];
+  for (const item of queueItems) {
+    if (options?.excludeQueueId && item.id === options.excludeQueueId) continue;
+    if (item.status !== "approved" && item.status !== "pending_review") continue;
+    const rawTime = item.scheduled_for || (item.dep_date && item.dep_date.includes("T") ? item.dep_date : "");
+    if (!rawTime) continue;
+    const parsed = Date.parse(rawTime);
+    if (Number.isFinite(parsed)) {
+      bookedTimestampsMs.push(parsed);
+    }
+  }
+
+  // Prime Thai Facebook engagement times first, then balanced fallback hours
+  const candidateTimes = ["11:30", "18:30", "20:00", "10:00", "14:30", "21:30"];
+  const minLeadMs = Date.now() + 25 * 60_000;
+
+  for (let dayOffset = 0; dayOffset <= 21; dayOffset += 1) {
+    const dateIso = addDaysIso(clock.dateIso, dayOffset);
+    const dow = (clock.dayOfWeek + dayOffset) % 7;
+
+    // Collect recurring rule timestamps on this Bangkok calendar date
+    const dayRuleTimestampsMs: number[] = [];
+    for (const r of activeRules) {
+      if (r.day_of_week !== -1 && r.day_of_week !== dow) continue;
+      const tNorm = normalizeHhMm(r.post_time);
+      const rMs = Date.parse(`${dateIso}T${tNorm}:00+07:00`);
+      if (Number.isFinite(rMs)) dayRuleTimestampsMs.push(rMs);
+    }
+
+    for (const hhmm of candidateTimes) {
+      const candMs = Date.parse(`${dateIso}T${hhmm}:00+07:00`);
+      if (!Number.isFinite(candMs) || candMs < minLeadMs) continue;
+
+      const collidesWithRule = dayRuleTimestampsMs.some((rMs) => Math.abs(candMs - rMs) < minGapMs);
+      if (collidesWithRule) continue;
+
+      const collidesWithQueue = bookedTimestampsMs.some((qMs) => Math.abs(candMs - qMs) < minGapMs);
+      if (collidesWithQueue) continue;
+
+      const scheduledForIso = new Date(candMs).toISOString();
+      return {
+        scheduledForIso,
+        bangkokDateIso: dateIso,
+        bangkokTimeHhMm: hhmm,
+        displayLabelTh: formatBangkokSlotLabel(scheduledForIso),
+        reasonTh:
+          activeRules.length > 0 || bookedTimestampsMs.length > 0
+            ? "จัดช่วงเวลา Prime Time อัตโนมัติโดยเว้นห่างจากโพสต์อื่นอย่างน้อย 3 ชั่วโมง"
+            : "จัดช่วงเวลา Prime Time อัตโนมัติ (11:30 / 18:30 / 20:00 น.)",
+      };
+    }
+  }
+
+  // Ultimate fallback: tomorrow 11:30 ICT
+  const fallbackDate = addDaysIso(clock.dateIso, 1);
+  const fallbackIso = new Date(`${fallbackDate}T11:30:00+07:00`).toISOString();
+  return {
+    scheduledForIso: fallbackIso,
+    bangkokDateIso: fallbackDate,
+    bangkokTimeHhMm: "11:30",
+    displayLabelTh: formatBangkokSlotLabel(fallbackIso),
+    reasonTh: "ช่วงเวลาพรุ่งนี้ 11:30 น. (ICT)",
+  };
+}
+
+export interface QueuedPostExecution {
+  queueId: string;
+  title: string;
+  postType: "daily_deal" | "blog_article";
+  scheduledFor: string | null;
+  status: "published" | "error" | "dry_run";
+  postId?: string;
+  commentId?: string;
+  error?: string;
+}
+
+export async function processDueQueuedSocialPosts(options?: {
+  siteBaseUrl?: string;
+  dryRun?: boolean;
+  forceQueueId?: string;
+}): Promise<QueuedPostExecution[]> {
+  const items = await listSocialQueueItems(100);
+  const nowMs = Date.now();
+  const dueItems = items
+    .filter((item) => {
+      if (options?.forceQueueId) return item.id === options.forceQueueId;
+      if (item.status !== "approved") return false;
+      const rawTime = item.scheduled_for || (item.dep_date && item.dep_date.includes("T") ? item.dep_date : "");
+      if (!rawTime) return false;
+      const ms = Date.parse(rawTime);
+      return Number.isFinite(ms) && ms <= nowMs + 2 * 60_000;
+    })
+    .slice(0, 3);
+
+  const results: QueuedPostExecution[] = [];
+
+  for (const item of dueItems) {
+    const postType = item.post_type === "blog_article" || item.blog_post_id ? "blog_article" : "daily_deal";
+    if (options?.dryRun) {
+      results.push({
+        queueId: item.id,
+        title: item.title,
+        postType,
+        scheduledFor: item.scheduled_for || null,
+        status: "dry_run",
+      });
+      continue;
+    }
+
+    const publicImageUrl = normalizePublicFacebookImageUrl(item.image_url, options?.siteBaseUrl);
+    if (!publicImageUrl || /\.svg(?:\?|$)/i.test(publicImageUrl)) {
+      const errMsg = !publicImageUrl
+        ? "ไม่มีรูปภาพสำหรับโพสต์ Facebook"
+        : "Facebook Graph API ไม่รองรับไฟล์ .svg (กรุณาแปลงรูปปกเป็น PNG)";
+      await saveSocialQueueItemDetailed({
+        ...item,
+        status: "failed",
+        error_message: errMsg,
+        updated_at: new Date().toISOString(),
+      });
+      results.push({
+        queueId: item.id,
+        title: item.title,
+        postType,
+        scheduledFor: item.scheduled_for || null,
+        status: "error",
+        error: errMsg,
+      });
+      continue;
+    }
+
+    const pub = await publishToFacebookPageWithFirstComment({
+      imageUrl: publicImageUrl,
+      captionText: item.caption_text,
+      firstCommentText: item.first_comment_text,
+    });
+
+    await saveSocialQueueItemDetailed({
+      ...item,
+      image_url: publicImageUrl,
+      status: pub.published ? "published" : "failed",
+      fb_page_id: pub.pageId || item.fb_page_id,
+      fb_post_id: pub.postId || item.fb_post_id,
+      fb_comment_id: pub.commentId || item.fb_comment_id,
+      error_message: pub.error || "",
+      published_at: pub.published ? new Date().toISOString() : item.published_at,
+      updated_at: new Date().toISOString(),
+    });
+
+    results.push({
+      queueId: item.id,
+      title: item.title,
+      postType,
+      scheduledFor: item.scheduled_for || null,
+      status: pub.published ? "published" : "error",
+      postId: pub.postId,
+      commentId: pub.commentId,
+      error: pub.error,
+    });
+  }
+
+  return results;
+}
+
 export interface ScheduleTickExecution {
   ruleId: string;
   label: string;
@@ -510,6 +716,7 @@ export async function runScheduleTick(options: {
   totalRules: number;
   dueRulesCount: number;
   executed: ScheduleTickExecution[];
+  queuedPostsExecuted: QueuedPostExecution[];
 }> {
   const clock = getBangkokClockNow();
   const windowMinutes = Math.max(10, Math.min(180, options.windowMinutes ?? 59));
@@ -652,11 +859,19 @@ export async function runScheduleTick(options: {
     }
   }
 
+  const queuedPostsExecuted = options.forceRuleId
+    ? []
+    : await processDueQueuedSocialPosts({
+        siteBaseUrl: options.siteBaseUrl,
+        dryRun: options.dryRun,
+      });
+
   return {
     bangkokNow: clock,
     tableMissing,
     totalRules: rules.length,
     dueRulesCount: dueRules.length,
     executed,
+    queuedPostsExecuted,
   };
 }
