@@ -44,6 +44,9 @@
   - Top Sticky Bar แบบ **Single-Row** (ไม่มีข้อความ `Blog Workspace`/`Supabase` และไม่ตัดล้นขอบ): ฝั่งซ้ายใช้โลโก้ + Breadcrumb Switcher Dropdown (กางเต็มขอบปลอดภัย `left: 12px; right: 12px`), ฝั่งขวาแสดง `+ เขียนใหม่`, `ดู blog`, และ Logout เป็นปุ่ม **icon-only SVG** (`min-width: 36px; min-height: 36px`)
   - Single-Column Canvas เต็มความกว้าง พร้อมปุ่มเปิด **Slide-Over Drawers** (`คิวบทความ`, `ตั้งค่า & SEO` พร้อมจุดสีส้ม `.ta-ed-amber-dot` เมื่อยังไม่ครบเกณฑ์)
   - แถบคำสั่งบนมือถือเลื่อนแนวนอนได้ (`overflow-x: auto`) และมี **Sticky Bottom Action Bar** ความสูง `>= 56px` รองรับ `env(safe-area-inset-bottom)` (`บันทึก Draft` + `Approve & Publish`)
+- **AI Grounded Rewrite Drawer & Preview Modal (`AdminBlogStudio.tsx`, `globals.css`):**
+  - Drawer ข้างขวา (`.ta-ed-ai-drawer` กว้าง `min(520px, 100vw)`, สูง `100dvh`) ต้องใช้ `.ta-ed-ai-tabs` (`flex-shrink: 0; margin-top: 0; border-bottom: 1px solid #E5E7EB`) ร่วมกับ `.ta-ed-ai-drawer-body` (`min-height: 0; overflow-y: auto`) และสไตล์ `.ta-ed-seg` / `.ta-ed-seg-btn` เพื่อให้ปุ่ม Scope Selector (`ทั้งบทความ` / `เฉพาะหัวข้อ H2`) มองเห็นครบไม่ถูกซ้อนทับ
+  - กล่องผลลัพธ์จาก AI (`.ta-ed-ai-proposal`) มีปุ่ม **`พรีวิว`** (`AdminIcon name="eye"`) เพื่อเปิด **Preview Modal** (`.ta-ed-preview-modal`, `z-index: 80`, Desktop `900px × 85vh` / Mobile `100vw × 100dvh`) พร้อม Segmented Toggle สลับระหว่าง **`ฉบับใหม่ (AI แก้ไข)`** กับ **`ฉบับเดิม (ปัจจุบัน)`** เรนเดอร์ผ่าน `<BlogArticleRenderer />`, แสดงแหล่งอ้างอิงที่จะเพิ่มเข้า `References`, และ Sticky Footer (`นำไปใช้ในบทความ (Apply)` + `ปิด`)
 
 ## Blog Visual & Infographic Standards (Price Radar & Auto Blog Covers)
 ใช้มาตรฐานนี้สำหรับตัวสร้างภาพบทความทั้งหมด (`src/lib/infographic-generator.ts`, `src/lib/infographic-canvas.ts`, `src/lib/blog-cover-generator.ts`, `src/lib/blog-visual-labels.ts`):

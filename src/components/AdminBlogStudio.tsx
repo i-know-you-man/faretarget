@@ -304,6 +304,8 @@ export function AdminBlogStudio() {
     setAiChatMessages([]);
     setAiMissingKeyError(null);
     setAiSelectedH2Idx(0);
+    setShowAiPreviewModal(false);
+    setAiPreviewVersion("new");
   }, [form.id]);
 
   const handleRunFactCheck = async () => {
@@ -347,6 +349,8 @@ export function AdminBlogStudio() {
 
   const [showAiAssist, setShowAiAssist] = useState(false);
   const [aiDrawerTab, setAiDrawerTab] = useState<"rewrite" | "visual">("rewrite");
+  const [showAiPreviewModal, setShowAiPreviewModal] = useState(false);
+  const [aiPreviewVersion, setAiPreviewVersion] = useState<"new" | "original">("new");
   const [aiInstruction, setAiInstruction] = useState("");
   const [aiScope, setAiScope] = useState<"full" | "section">("full");
   const [aiSelectedH2Idx, setAiSelectedH2Idx] = useState(0);
@@ -388,15 +392,19 @@ export function AdminBlogStudio() {
   }, [aiH2Sections.length, aiSelectedH2Idx]);
 
   useEffect(() => {
-    if (!showAiAssist) return;
+    if (!showAiAssist && !showAiPreviewModal) return;
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
-        setShowAiAssist(false);
+        if (showAiPreviewModal) {
+          setShowAiPreviewModal(false);
+        } else {
+          setShowAiAssist(false);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showAiAssist]);
+  }, [showAiAssist, showAiPreviewModal]);
 
   const handleAiRewrite = async (overrideInstruction?: string) => {
     const promptToSend = (overrideInstruction ?? aiInstruction).trim();
@@ -495,6 +503,7 @@ export function AdminBlogStudio() {
         model: json.model || "gemini",
         sources,
       });
+      setAiPreviewVersion("new");
       if (!overrideInstruction) {
         setAiInstruction("");
       }
@@ -543,6 +552,7 @@ export function AdminBlogStudio() {
     }));
 
     setAiPendingProposal(null);
+    setShowAiPreviewModal(false);
     setBannerMsg({
       type: "ok",
       text:
@@ -2554,7 +2564,7 @@ export function AdminBlogStudio() {
           </div>
 
           {/* Drawer Mode Sub-Tabs */}
-          <div className="ta-ed-subtabs-bar" style={{ padding: "0 14px", background: "#FFFFFF" }}>
+          <div className="ta-ed-subtabs-bar ta-ed-ai-tabs">
             <button
               type="button"
               onClick={() => setAiDrawerTab("rewrite")}
@@ -2762,7 +2772,7 @@ export function AdminBlogStudio() {
                       </div>
                     )}
 
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                    <div className="ta-ed-ai-proposal-actions">
                       <button
                         type="button"
                         onClick={handleApplyAiProposal}
@@ -2770,6 +2780,17 @@ export function AdminBlogStudio() {
                       >
                         <AdminIcon name="check" size={14} />
                         <span>นำไปใช้ในบทความ (Apply)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAiPreviewVersion("new");
+                          setShowAiPreviewModal(true);
+                        }}
+                        className="ta-ed-btn ta-ed-btn-outline"
+                      >
+                        <AdminIcon name="eye" size={14} />
+                        <span>พรีวิว</span>
                       </button>
                       <button
                         type="button"
@@ -2904,6 +2925,162 @@ export function AdminBlogStudio() {
           )}
         </aside>
       )}
+
+      {/* AI REWRITE RENDERED PREVIEW MODAL (NEW VS ORIGINAL TOGGLE) */}
+      {showAiPreviewModal && aiPendingProposal && (() => {
+        const originalMarkdown =
+          aiPendingProposal.scope === "section"
+            ? aiH2Sections[aiPendingProposal.sectionIndex]?.fullSection ||
+              form.content_markdown
+            : form.content_markdown;
+        const previewMarkdown =
+          aiPreviewVersion === "new"
+            ? aiPendingProposal.proposedMarkdown
+            : originalMarkdown;
+        const previewTitle =
+          aiPreviewVersion === "new" && aiPendingProposal.scope === "full"
+            ? aiPendingProposal.proposedH1 || form.h1
+            : form.h1;
+        const previewMeta =
+          aiPreviewVersion === "new" && aiPendingProposal.scope === "full"
+            ? aiPendingProposal.proposedMetaDesc || form.meta_description
+            : form.meta_description;
+
+        return (
+          <div
+            className="ta-ed-preview-modal-backdrop"
+            onClick={() => setShowAiPreviewModal(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="พรีวิวบทความที่ AI ปรับแก้เทียบกับฉบับเดิม"
+              className="ta-ed-preview-modal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="ta-ed-preview-modal-head">
+                <div className="ta-ed-preview-modal-title-row">
+                  <div className="ta-ed-panel-title-group" style={{ minWidth: 0 }}>
+                    <AdminIcon name="eye" size={16} />
+                    <strong style={{ whiteSpace: "nowrap" }}>พรีวิวเปรียบเทียบ</strong>
+                    <span className="ta-ed-mini-pill">
+                      {aiPendingProposal.scope === "section"
+                        ? aiPendingProposal.sectionHeading || "เฉพาะหัวข้อ H2"
+                        : "ทั้งบทความ"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAiPreviewModal(false)}
+                    className="ta-ed-icon-btn ta-ed-preview-close-mob"
+                    aria-label="ปิดหน้าต่างพรีวิว"
+                  >
+                    <AdminIcon name="x" size={16} />
+                  </button>
+                </div>
+
+                <div className="ta-ed-preview-head-right">
+                  <div className="ta-ed-seg is-preview-toggle" role="tablist" aria-label="เลือกเวอร์ชันพรีวิว">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={aiPreviewVersion === "new"}
+                      onClick={() => setAiPreviewVersion("new")}
+                      className={`ta-ed-seg-btn${aiPreviewVersion === "new" ? " active" : ""}`}
+                    >
+                      <AdminIcon name="sparkles" size={13} />
+                      <span>ฉบับใหม่ (AI แก้ไข)</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={aiPreviewVersion === "original"}
+                      onClick={() => setAiPreviewVersion("original")}
+                      className={`ta-ed-seg-btn${aiPreviewVersion === "original" ? " active" : ""}`}
+                    >
+                      <AdminIcon name="file_text" size={13} />
+                      <span>ฉบับเดิม (ปัจจุบัน)</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAiPreviewModal(false)}
+                    className="ta-ed-icon-btn ta-ed-preview-close-desk"
+                    aria-label="ปิดหน้าต่างพรีวิว"
+                  >
+                    <AdminIcon name="x" size={16} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Body */}
+              <div className="ta-ed-preview-modal-body">
+                <div className="ta-ed-preview-paper">
+                  {aiPendingProposal.scope === "full" && previewTitle && (
+                    <div style={{ marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid #E5E7EB" }}>
+                      <h1 style={{ margin: "0 0 6px", fontSize: "1.45rem", fontWeight: 800, color: "#0A192F", lineHeight: 1.3 }}>
+                        {previewTitle}
+                      </h1>
+                      {previewMeta && (
+                        <div style={{ fontSize: "0.8rem", color: "#64748B", lineHeight: 1.5 }}>
+                          {previewMeta}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <BlogArticleRenderer
+                    markdown={previewMarkdown}
+                    lang={form.lang}
+                    showAdminWarnings
+                  />
+
+                  {aiPreviewVersion === "new" && aiPendingProposal.sources.length > 0 && (
+                    <div className="ta-ed-preview-refs-box">
+                      <div className="ta-ed-ai-section-lbl" style={{ marginBottom: 6 }}>
+                        <AdminIcon name="link" size={14} />
+                        <span>
+                          แหล่งอ้างอิงจาก Google Search Grounding ที่จะเพิ่มเข้า References อัตโนมัติ ({aiPendingProposal.sources.length})
+                        </span>
+                      </div>
+                      <ul className="ta-ed-ai-source-list">
+                        {aiPendingProposal.sources.map((src, sIdx) => (
+                          <li key={sIdx}>
+                            <a href={src.url} target="_blank" rel="noopener noreferrer">
+                              {src.title || src.url}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Sticky Modal Footer */}
+              <div className="ta-ed-preview-modal-foot">
+                <button
+                  type="button"
+                  onClick={() => setShowAiPreviewModal(false)}
+                  className="ta-ed-btn ta-ed-btn-outline"
+                >
+                  <AdminIcon name="x" size={14} />
+                  <span>ปิด (กลับไปสั่งแก้ต่อ)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplyAiProposal}
+                  className="ta-ed-btn ta-ed-btn-primary"
+                >
+                  <AdminIcon name="check" size={14} />
+                  <span>นำไปใช้ในบทความ (Apply)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
