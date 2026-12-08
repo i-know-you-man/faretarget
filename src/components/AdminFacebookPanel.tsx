@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   FacebookContentPillar,
   FacebookPublishResult,
@@ -11,6 +11,7 @@ import type {
 import type { BangkokClockNow, SocialScheduleRule } from "@/lib/social-scheduler";
 import {
   formatPlaceLabelWithCode,
+  type ParsedGroupQuestion,
   parseGroupFlightQuestionDeterministic,
   resolvePlaceLabelTh,
 } from "@/lib/group-question-parser";
@@ -174,15 +175,39 @@ export function AdminFacebookPanel() {
   }, []);
 
   // --- Group Copilot State ---
-  const [questionText, setQuestionText] = useState("หาตั๋วเครื่องบินไปฮ่องกง 8-10/1/27 2 ใบ");
-  const [debouncedQuestionText, setDebouncedQuestionText] = useState("หาตั๋วเครื่องบินไปฮ่องกง 8-10/1/27 2 ใบ");
+  const initialQuestion = "หาตั๋วเครื่องบินไปฮ่องกง 8-10/1/27 2 ใบ";
+  const initialParsed = useMemo(
+    () => parseGroupFlightQuestionDeterministic(initialQuestion, 0),
+    []
+  );
+  const [questionText, setQuestionText] = useState(initialQuestion);
+  const [debouncedQuestionText, setDebouncedQuestionText] = useState(initialQuestion);
   const [overrideOrigin, setOverrideOrigin] = useState("");
   const [overrideDest, setOverrideDest] = useState("");
-  const [overrideDepDate, setOverrideDepDate] = useState("");
-  const [overrideRetDate, setOverrideRetDate] = useState("");
+  const [overrideDepDate, setOverrideDepDate] = useState(initialParsed.depDate);
+  const [overrideRetDate, setOverrideRetDate] = useState(
+    initialParsed.tripType === "Round-trip" && initialParsed.retDate
+      ? initialParsed.retDate
+      : ""
+  );
   const [overrideTripType, setOverrideTripType] = useState<"" | TripType>("");
   const [overrideAdults, setOverrideAdults] = useState<string>("");
   const [overridePlusDays, setOverridePlusDays] = useState<SmartPlusDays>(0);
+  const [aiParsedResult, setAiParsedResult] = useState<ParsedGroupQuestion | null>(null);
+  const [aiParsing, setAiParsing] = useState(false);
+  const [aiParseHint, setAiParseHint] = useState<{
+    mode: "ai" | "local" | "warn";
+    text: string;
+  } | null>(null);
+
+  const manualDatesDirtyRef = useRef(false);
+  const aiAbortRef = useRef<AbortController | null>(null);
+  const lastAutoAiQueryRef = useRef("");
+  const latestQuestionRef = useRef(initialQuestion);
+
+  useEffect(() => {
+    latestQuestionRef.current = questionText;
+  }, [questionText]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -192,14 +217,148 @@ export function AdminFacebookPanel() {
   }, [questionText]);
 
   const resetManualOverrides = useCallback(() => {
+    manualDatesDirtyRef.current = false;
     setOverrideOrigin("");
     setOverrideDest("");
-    setOverrideDepDate("");
-    setOverrideRetDate("");
     setOverrideTripType("");
     setOverrideAdults("");
     setOverridePlusDays(0);
+    setAiParsedResult(null);
+    setAiParseHint(null);
   }, []);
+
+  const runAiParseQuestion = useCallback(
+    async (qText: string, manualTrigger: boolean) => {
+      const cleanQ = qText.trim();
+      if (!cleanQ) {
+        if (manualTrigger) {
+          showToast("err", "กรุณาวางข้อความคำถามก่อนให้ AI แกะโจทย์");
+        }
+        return;
+      }
+
+      aiAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      aiAbortRef.current = ctrl;
+      setAiParsing(true);
+      if (manualTrigger) {
+        setAiParseHint(null);
+      }
+
+      try {
+        const resp = await fetch("/api/admin/social/parse-question", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            question: cleanQ,
+            plusDays: overridePlusDays,
+          }),
+        });
+        const json = (await resp.json()) as {
+          ok?: boolean;
+          usedAi?: boolean;
+          aiError?: string;
+          parsed?: ParsedGroupQuestion;
+          error?: string;
+        };
+
+        if (ctrl.signal.aborted || latestQuestionRef.current.trim() !== cleanQ) {
+          return;
+        }
+
+        if (!resp.ok || !json.parsed) {
+          if (manualTrigger) {
+            setAiParseHint({
+              mode: "warn",
+              text: json.error || "เรียก AI แกะโจทย์ไม่สำเร็จ (ใช้ผล Local Parser แทน)",
+            });
+          }
+          return;
+        }
+
+        if (manualTrigger) {
+          manualDatesDirtyRef.current = false;
+          setOverrideOrigin("");
+          setOverrideDest("");
+          setOverrideTripType("");
+          setOverrideAdults("");
+        }
+
+        if (json.usedAi) {
+          setAiParsedResult(json.parsed);
+          if (!manualDatesDirtyRef.current || manualTrigger) {
+            setOverrideDepDate(json.parsed.depDate);
+            setOverrideRetDate(
+              json.parsed.tripType === "Round-trip" && json.parsed.retDate
+                ? json.parsed.retDate
+                : ""
+            );
+          }
+          setAiParseHint({
+            mode: "ai",
+            text: "AI แกะโจทย์และอัปเดตวันไป-วันกลับให้แล้ว",
+          });
+        } else {
+          setAiParsedResult(null);
+          if (!manualDatesDirtyRef.current || manualTrigger) {
+            setOverrideDepDate(json.parsed.depDate);
+            setOverrideRetDate(
+              json.parsed.tripType === "Round-trip" && json.parsed.retDate
+                ? json.parsed.retDate
+                : ""
+            );
+          }
+          setAiParseHint({
+            mode: manualTrigger ? "warn" : "local",
+            text:
+              json.aiError ||
+              "ใช้ผลการแกะโจทย์จาก Local Regex Parser",
+          });
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        if (manualTrigger) {
+          setAiParseHint({
+            mode: "warn",
+            text: "เชื่อมต่อ AI ไม่สำเร็จ กำลังใช้ผลจาก Local Parser แทน",
+          });
+        }
+      } finally {
+        if (!ctrl.signal.aborted) {
+          setAiParsing(false);
+        }
+      }
+    },
+    [overridePlusDays]
+  );
+
+  // Sync deterministic dates into วันไป / วันกลับ inputs and trigger AI fallback when Regex needs help
+  useEffect(() => {
+    const cleanDebounced = debouncedQuestionText.trim();
+    if (!cleanDebounced) {
+      if (!manualDatesDirtyRef.current) {
+        setOverrideDepDate("");
+        setOverrideRetDate("");
+      }
+      return;
+    }
+
+    const det = parseGroupFlightQuestionDeterministic(cleanDebounced, overridePlusDays);
+    if (!manualDatesDirtyRef.current) {
+      setOverrideDepDate(det.depDate);
+      setOverrideRetDate(det.tripType === "Round-trip" && det.retDate ? det.retDate : "");
+    }
+
+    if (
+      det.needsAiFallback &&
+      cleanDebounced.length >= 5 &&
+      lastAutoAiQueryRef.current !== cleanDebounced
+    ) {
+      lastAutoAiQueryRef.current = cleanDebounced;
+      void runAiParseQuestion(cleanDebounced, false);
+    }
+  }, [debouncedQuestionText, overridePlusDays, runAiParseQuestion]);
 
   const [scanningCopilot, setScanningCopilot] = useState(false);
   const [copilotData, setCopilotData] = useState<GroupCopilotResponse | null>(null);
@@ -207,9 +366,15 @@ export function AdminFacebookPanel() {
   const [copyingImage, setCopyingImage] = useState(false);
   const [showGroupTips, setShowGroupTips] = useState(false);
 
-  // Live Pre-Scan Understanding Summary (updates cleanly with 250ms debounce + manual overrides)
+  // Live Pre-Scan Understanding Summary (Hybrid: Deterministic + AI Fallback + immediate manual date overrides)
   const liveParsedPreview = useMemo(() => {
-    const base = parseGroupFlightQuestionDeterministic(debouncedQuestionText || "หาตั๋วเครื่องบิน", overridePlusDays);
+    const cleanDebounced = (debouncedQuestionText || "").trim();
+    const useAiBase =
+      aiParsedResult &&
+      aiParsedResult.rawQuestion.trim() === cleanDebounced;
+    const base = useAiBase
+      ? { ...aiParsedResult, plusDays: overridePlusDays }
+      : parseGroupFlightQuestionDeterministic(cleanDebounced || "หาตั๋วเครื่องบิน", overridePlusDays);
     const origin = overrideOrigin.trim() ? overrideOrigin.trim().toUpperCase() : base.origin;
     const dest = overrideDest.trim() ? overrideDest.trim().toUpperCase() : base.dest;
     const tripType: TripType = overrideTripType || base.tripType;
@@ -233,8 +398,11 @@ export function AdminFacebookPanel() {
       destLabelTh: overrideDest.trim() ? resolvePlaceLabelTh(dest) : base.destLabelTh,
       tripType,
       depDate,
-      altDepDate: overrideDepDate.trim() ? null : base.altDepDate || null,
-      altDepDateTh: !overrideDepDate.trim() && base.altDepDate ? formatThaiShortDateCe(base.altDepDate, "th") : null,
+      altDepDate: manualDatesDirtyRef.current || useAiBase ? null : base.altDepDate || null,
+      altDepDateTh:
+        !manualDatesDirtyRef.current && !useAiBase && base.altDepDate
+          ? formatThaiShortDateCe(base.altDepDate, "th")
+          : null,
       retDate,
       depDateTh: formatThaiShortDateCe(depDate, "th"),
       retDateTh: retDate ? formatThaiShortDateCe(retDate, "th") : null,
@@ -243,6 +411,7 @@ export function AdminFacebookPanel() {
     };
   }, [
     debouncedQuestionText,
+    aiParsedResult,
     overrideOrigin,
     overrideDest,
     overrideDepDate,
@@ -689,17 +858,23 @@ export function AdminFacebookPanel() {
     setScanningCopilot(true);
     setToastMsg(null);
     try {
+      const matchingAi =
+        !ignoreOverrides &&
+        aiParsedResult &&
+        aiParsedResult.rawQuestion.trim() === qToUse.trim()
+          ? aiParsedResult
+          : null;
       const resp = await fetch("/api/admin/social/group-copilot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: qToUse,
-          origin: ignoreOverrides ? undefined : overrideOrigin.trim() || undefined,
-          dest: ignoreOverrides ? undefined : overrideDest.trim() || undefined,
-          depDate: ignoreOverrides ? undefined : overrideDepDate.trim() || undefined,
-          retDate: ignoreOverrides ? undefined : overrideRetDate.trim() || undefined,
-          tripType: ignoreOverrides ? undefined : overrideTripType || undefined,
-          adults: ignoreOverrides ? undefined : overrideAdults ? Number(overrideAdults) : undefined,
+          origin: ignoreOverrides ? undefined : overrideOrigin.trim() || matchingAi?.origin || undefined,
+          dest: ignoreOverrides ? undefined : overrideDest.trim() || matchingAi?.dest || undefined,
+          depDate: ignoreOverrides ? undefined : overrideDepDate.trim() || matchingAi?.depDate || undefined,
+          retDate: ignoreOverrides ? undefined : overrideRetDate.trim() || matchingAi?.retDate || undefined,
+          tripType: ignoreOverrides ? undefined : overrideTripType || matchingAi?.tripType || undefined,
+          adults: ignoreOverrides ? undefined : overrideAdults ? Number(overrideAdults) : matchingAi?.adults || undefined,
           plusDays: ignoreOverrides ? 0 : overridePlusDays,
         }),
       });
@@ -958,10 +1133,11 @@ export function AdminFacebookPanel() {
                 value={questionText}
                 onChange={(e) => {
                   const nextText = e.target.value;
+                  lastAutoAiQueryRef.current = "";
                   setQuestionText(nextText);
                   resetManualOverrides();
                 }}
-                placeholder="เช่น หาตั๋วเครื่องบินไปฮ่องกง 8-10/1/27 2 ใบ"
+                placeholder="เช่น หาตั๋วเครื่องบิน กรุงเทพ-ฮานอย&#10;ไป > วันที่ 10/12&#10;กลับ > วันที่ 13/1"
                 style={{
                   width: "100%",
                   borderRadius: 12,
@@ -974,6 +1150,39 @@ export function AdminFacebookPanel() {
                 }}
               />
 
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  flexWrap: "wrap",
+                }}
+              >
+                <div style={{ fontSize: "0.74rem", fontWeight: 600, color: aiParseHint?.mode === "warn" ? "#92400E" : aiParseHint?.mode === "ai" ? "#065F46" : "#64748B" }}>
+                  {aiParsing
+                    ? "กำลังให้ AI ช่วยแกะข้อความคำถาม..."
+                    : aiParseHint
+                      ? aiParseHint.text
+                      : "รองรับโจทย์หลายบรรทัด และข้ามปีอัตโนมัติ (10/12 → 13/1)"}
+                </div>
+                <button
+                  type="button"
+                  disabled={aiParsing || !questionText.trim()}
+                  onClick={() => void runAiParseQuestion(questionText, true)}
+                  className="ta-ed-btn ta-ed-btn-outline ta-ed-btn-xs"
+                  style={{
+                    borderColor: "#CBD5E1",
+                    color: "#0A192F",
+                    fontWeight: 700,
+                    cursor: aiParsing ? "wait" : "pointer",
+                  }}
+                >
+                  <AdminIcon name="sparkles" size={13} />
+                  <span>{aiParsing ? "กำลังให้ AI แกะโจทย์..." : "ให้ AI แกะโจทย์"}</span>
+                </button>
+              </div>
+
               <div>
                 <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#64748B", marginBottom: 6 }}>
                   ตัวอย่างคำถามจริงในกลุ่ม (คลิกเพื่อทดสอบสแกนทันที):
@@ -984,9 +1193,13 @@ export function AdminFacebookPanel() {
                       key={sq}
                       type="button"
                       onClick={() => {
+                        const det = parseGroupFlightQuestionDeterministic(sq, 0);
+                        lastAutoAiQueryRef.current = sq;
                         setQuestionText(sq);
                         setDebouncedQuestionText(sq);
                         resetManualOverrides();
+                        setOverrideDepDate(det.depDate);
+                        setOverrideRetDate(det.tripType === "Round-trip" && det.retDate ? det.retDate : "");
                         void handleRunGroupCopilot(undefined, sq, true);
                       }}
                       style={{
@@ -1047,6 +1260,7 @@ export function AdminFacebookPanel() {
                       }}
                       onChange={(e) => {
                         const nextDep = e.target.value;
+                        manualDatesDirtyRef.current = true;
                         setOverrideDepDate(nextDep);
                         if (nextDep && overrideRetDate && overrideRetDate < nextDep) {
                           setOverrideRetDate(addDaysIso(nextDep, 2));
@@ -1077,7 +1291,10 @@ export function AdminFacebookPanel() {
                           // Fallback to native date click
                         }
                       }}
-                      onChange={(e) => setOverrideRetDate(e.target.value)}
+                      onChange={(e) => {
+                        manualDatesDirtyRef.current = true;
+                        setOverrideRetDate(e.target.value);
+                      }}
                       style={{
                         width: "100%",
                         padding: "6px 8px",
@@ -1093,7 +1310,16 @@ export function AdminFacebookPanel() {
                     <label style={{ fontSize: "0.72rem", fontWeight: 700, color: "#475569" }}>ประเภททริป</label>
                     <select
                       value={overrideTripType}
-                      onChange={(e) => setOverrideTripType(e.target.value as "" | TripType)}
+                      onChange={(e) => {
+                        const nextType = e.target.value as "" | TripType;
+                        manualDatesDirtyRef.current = true;
+                        setOverrideTripType(nextType);
+                        if (nextType === "One-way") {
+                          setOverrideRetDate("");
+                        } else if (nextType === "Round-trip" && !overrideRetDate) {
+                          setOverrideRetDate(addDaysIso(overrideDepDate || liveParsedPreview.depDate, 3));
+                        }
+                      }}
                       style={{ width: "100%", padding: "6px 8px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: "0.8rem" }}
                     >
                       <option value="">อัตโนมัติตามคำถาม</option>

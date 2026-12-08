@@ -151,95 +151,177 @@ function sbHeaders(apiKey: string, json = false): Record<string, string> {
 }
 
 /**
+ * Hybrid group flight question parser (Multi-line Regex + Gemini AI Fallback).
+ * Returns detailed extraction metadata & never throws when GEMINI_API_KEY is missing.
+ */
+export async function parseGroupFlightQuestionDetailed(
+  rawQuestion: string,
+  defaultPlusDays: SmartPlusDays = 0
+): Promise<{
+  parsed: ParsedGroupQuestion;
+  usedAi: boolean;
+  aiError?: string;
+}> {
+  const base = parseGroupFlightQuestionDeterministic(rawQuestion, defaultPlusDays);
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) {
+    return {
+      parsed: base,
+      usedAi: false,
+      aiError: "GEMINI_API_KEY ยังไม่ได้ตั้งค่า ใช้ผลการแกะโจทย์แบบ Local Parser",
+    };
+  }
+
+  const todayIso = getBangkokTodayIso();
+  const todayWeekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Bangkok",
+    weekday: "long",
+  }).format(new Date());
+
+  const prompt = `คุณคือระบบ AI แกะโจทย์คำถามหาตั๋วเครื่องบินจากกลุ่ม Facebook (ภาษาไทย/อังกฤษ รองรับหลายบรรทัดและภาษาพูด)
+วันปัจจุบัน (Asia/Bangkok UTC+7): ${todayIso} (${todayWeekday})
+ข้อความจากผู้ใช้:
+"""
+${rawQuestion}
+"""
+ค่าเบื้องต้นที่ Local Regex แกะได้: ${JSON.stringify({
+    origin: base.origin,
+    dest: base.dest,
+    depDate: base.depDate,
+    retDate: base.retDate,
+    tripType: base.tripType,
+    adults: base.adults,
+  })}
+
+กฎสำคัญ:
+1. ต้นทาง (origin) อาจเป็นจังหวัดอื่นในไทย (เช่น เชียงใหม่=CNX, ภูเก็ต=HKT, หาดใหญ่=HDY, ขอนแก่น=KKC, อุบล=UBP) หรือต่างประเทศ (เช่น โตเกียว=METRO_TYO, โซล=ICN, ลอนดอน=LHR, ฮานอย=HAN) ถ้าไม่ระบุต้นทางให้ใช้ "BKK,DMK"
+2. แยกแยะ tripType และคำบอกทิศทางหลายบรรทัดให้แม่นยำ:
+   - ถ้ามีทั้งขาไปและขากลับ (เช่น "ไป > วันที่ 10/12" + "กลับ > วันที่ 13/1", "อยู่ 5 วัน", "กลับอาทิตย์หน้า", "ไป-กลับ") -> tripType = "Round-trip" และต้องระบุทั้ง depDate และ retDate
+   - ถ้ามีแค่วันเดียว หรือระบุ "เที่ยวเดียว/ขาเดียว/ขาไปอย่างเดียว/ขากลับอย่างเดียว" -> tripType = "One-way" และ retDate = null
+3. คำนวณวันที่สัมพันธ์จากวันนี้ (${todayIso} / ${todayWeekday}) เช่น "ศุกร์หน้า", "อาทิตย์หน้า", "ต้นเดือนหน้า", "อยู่ 5 วัน" (retDate = depDate + 5 วัน)
+4. การทบปีอัตโนมัติ:
+   - ถ้าไม่ระบุปี ให้เลือกวันที่ใกล้ที่สุดในอนาคต (>= ${todayIso})
+   - ถ้าวันกลับ (retDate) ไม่มีปีและอยู่ก่อนวันไป (เช่น ไป 10/12 กลับ 13/1) ให้ทบปีวันกลับข้ามไปปีถัดไป (เช่น 2026-12-10 และ 2027-01-13)
+   - ถ้าปีเป็น 2 หลัก: 26=2026, 27=2027; พ.ศ. เช่น 69=2026, 70=2027, 2569=2026, 2570=2027
+
+ตอบกลับเป็น JSON Object เท่านั้น (ห้ามใส่ markdown หรือคำอธิบายเพิ่มเติม):
+{
+  "origin": "IATA หรือ Macro เช่น BKK,DMK, CNX, HKT, METRO_TYO",
+  "originLabelTh": "ชื่อเมืองต้นทางภาษาไทย",
+  "dest": "IATA 3 ตัวอักษร หรือ BKK,DMK, METRO_TYO, METRO_OSA",
+  "destLabelTh": "ชื่อเมืองปลายทางภาษาไทย",
+  "depDate": "YYYY-MM-DD",
+  "retDate": "YYYY-MM-DD หรือ null",
+  "tripType": "Round-trip หรือ One-way",
+  "adults": 1
+}`;
+
+  const primaryModel = (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim();
+  const modelsToTry = Array.from(new Set([primaryModel, "gemini-2.5-flash"].filter(Boolean)));
+  let lastErr = "AI response unavailable";
+
+  for (const model of modelsToTry) {
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+            },
+          }),
+          signal: AbortSignal.timeout(6500),
+        }
+      );
+      if (!resp.ok) {
+        lastErr = `Gemini HTTP ${resp.status}`;
+        continue;
+      }
+      const data = (await resp.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const rawTxt = (data.candidates?.[0]?.content?.parts?.[0]?.text || "")
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```\s*$/i, "")
+        .trim();
+      if (!rawTxt) {
+        lastErr = "Empty AI output";
+        continue;
+      }
+
+      const parsed = JSON.parse(rawTxt) as Partial<ParsedGroupQuestion> & {
+        destination?: string;
+        outboundDate?: string;
+        returnDate?: string | null;
+        passengers?: number;
+      };
+
+      const rawDep = parsed.depDate || parsed.outboundDate || "";
+      const dep =
+        rawDep && isValidIsoDate(rawDep) && rawDep >= todayIso ? rawDep : base.depDate;
+      const tripType: TripType =
+        parsed.tripType === "One-way" || parsed.tripType === "Round-trip"
+          ? parsed.tripType
+          : base.tripType;
+      const rawRet =
+        parsed.retDate !== undefined ? parsed.retDate : parsed.returnDate;
+      const ret =
+        tripType === "One-way"
+          ? null
+          : rawRet && isValidIsoDate(rawRet) && rawRet >= dep
+            ? rawRet
+            : base.retDate || addDaysIso(dep, 3);
+
+      const finalOrigin = String(parsed.origin || base.origin).trim().toUpperCase();
+      const finalDest = String(parsed.dest || parsed.destination || base.dest)
+        .trim()
+        .toUpperCase();
+      const finalAdults = Math.max(
+        1,
+        Math.min(9, Number(parsed.adults || parsed.passengers || base.adults) || 1)
+      );
+
+      const merged: ParsedGroupQuestion = {
+        ...base,
+        origin: finalOrigin,
+        originLabelTh: parsed.originLabelTh || resolvePlaceLabelTh(finalOrigin),
+        dest: finalDest,
+        destLabelTh: parsed.destLabelTh || resolvePlaceLabelTh(finalDest),
+        depDate: dep,
+        retDate: ret,
+        tripType,
+        adults: finalAdults,
+        parsedBy: "gemini",
+        hasDetectedRoute: true,
+        hasDetectedDepDate: true,
+        hasDetectedRetDate: tripType === "Round-trip" ? Boolean(ret) : false,
+        needsAiFallback: false,
+        notes: "",
+      };
+      merged.notes = buildParsedNotesSummary(merged);
+      return { parsed: merged, usedAi: true };
+    } catch (err) {
+      lastErr = err instanceof Error ? err.message : "AI parse failed";
+    }
+  }
+
+  return { parsed: base, usedAi: false, aiError: lastErr };
+}
+
+/**
  * Optional Gemini refinement on top of deterministic parser when GEMINI_API_KEY is configured.
  */
 export async function parseGroupFlightQuestion(
   rawQuestion: string,
   defaultPlusDays: SmartPlusDays = 0
 ): Promise<ParsedGroupQuestion> {
-  const base = parseGroupFlightQuestionDeterministic(rawQuestion, defaultPlusDays);
-  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  if (!apiKey) return base;
-
-  const todayIso = getBangkokTodayIso();
-  const prompt = `คุณคือระบบ AI แกะโจทย์คำถามหาตั๋วเครื่องบินจากกลุ่ม Facebook
-วันนี้คือวันที่ ${todayIso}
-ข้อความจากผู้ใช้: "${rawQuestion}"
-ค่าเบื้องต้นที่ระบบ Regex แกะได้: ${JSON.stringify(base)}
-
-กฎสำคัญ:
-1. ต้นทาง (origin) อาจเป็นจังหวัดอื่นในไทย (เช่น เชียงใหม่=CNX, ภูเก็ต=HKT, หาดใหญ่=HDY, ขอนแก่น=KKC, อุบล=UBP) หรือต่างประเทศ (เช่น โตเกียว=METRO_TYO, โซล=ICN, ลอนดอน=LHR) ถ้าไม่ระบุต้นทางให้ใช้ "BKK,DMK"
-2. แยกแยะ tripType ให้แม่นยำ: ถ้าถามแค่วันเดียว หรือมีคำว่า "เที่ยวเดียว/ขาเดียว/ขาไปอย่างเดียว/ขากลับอย่างเดียว" ให้เป็น "One-way" และ retDate เป็น null; ถ้ามีช่วงวันไป-กลับ หรือระบุว่า "ไป-กลับ" ให้เป็น "Round-trip"
-3. ถ้าคนถามระบุแค่วันที่โดยไม่บอกเดือน เช่น "30หรือ31ก็ได้ ขากลับวันที่3" ให้เทียบจากวันนี้ (${todayIso}) โดยเลือกวันที่ใกล้ที่สุดที่ยังไม่ผ่านไป (เช่น 2026-12-30) และถ้าวันกลับน้อยกว่าวันไป (เช่น วันที่ 3 < 30) ให้ข้ามไปเดือนถัดไปโดยอัตโนมัติ (เช่น 2027-01-03)
-
-กรุณาตอบกลับเป็น JSON เท่านั้น:
-{
-  "origin": "รหัสสนามบินต้นทาง เช่น BKK,DMK, CNX, HKT, HDY, METRO_TYO, ICN, LHR",
-  "originLabelTh": "ชื่อเมืองต้นทางภาษาไทย",
-  "dest": "รหัสสนามบินปลายทาง 3 ตัวอักษร หรือ BKK,DMK, METRO_TYO, METRO_OSA",
-  "destLabelTh": "ชื่อเมืองปลายทางภาษาไทย",
-  "depDate": "YYYY-MM-DD (ถ้าปีเป็นเลข 2 หลัก เช่น 27 คือปี 2027, ถ้า 69 คือ 2026, 70 คือ 2027)",
-  "retDate": "YYYY-MM-DD หรือ null ถ้าเป็นเที่ยวเดียว",
-  "tripType": "Round-trip หรือ One-way",
-  "adults": จำนวนผู้เดินทาง (ตัวเลข 1-9)
-}`;
-
-  try {
-    const model = (process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite").trim();
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: "application/json",
-          },
-        }),
-        signal: AbortSignal.timeout(4500),
-      }
-    );
-    if (!resp.ok) return base;
-    const data = (await resp.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const txt = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    if (!txt) return base;
-    const parsed = JSON.parse(txt) as Partial<ParsedGroupQuestion>;
-    const dep = parsed.depDate && isValidIsoDate(parsed.depDate) && parsed.depDate >= todayIso
-      ? parsed.depDate
-      : base.depDate;
-    const tripType: TripType =
-      parsed.tripType === "One-way" || parsed.tripType === "Round-trip"
-        ? parsed.tripType
-        : base.tripType;
-    const ret =
-      tripType === "One-way"
-        ? null
-        : parsed.retDate && isValidIsoDate(parsed.retDate) && parsed.retDate >= dep
-          ? parsed.retDate
-          : base.retDate;
-
-    const merged: ParsedGroupQuestion = {
-      ...base,
-      origin: (parsed.origin || base.origin).toUpperCase(),
-      originLabelTh: parsed.originLabelTh || resolvePlaceLabelTh(parsed.origin || base.origin),
-      dest: (parsed.dest || base.dest).toUpperCase(),
-      destLabelTh: parsed.destLabelTh || resolvePlaceLabelTh(parsed.dest || base.dest),
-      depDate: dep,
-      retDate: ret,
-      tripType,
-      adults: Math.max(1, Math.min(9, Number(parsed.adults || base.adults))),
-      parsedBy: "gemini",
-      notes: "",
-    };
-    merged.notes = buildParsedNotesSummary(merged);
-    return merged;
-  } catch {
-    return base;
-  }
+  const { parsed } = await parseGroupFlightQuestionDetailed(rawQuestion, defaultPlusDays);
+  return parsed;
 }
 
 function itemToCopilotDealCard(

@@ -18,6 +18,10 @@ export interface ParsedGroupQuestion {
   suggestedPlusDays?: SmartPlusDays;
   parsedBy: "gemini" | "smart_thai_parser";
   notes: string;
+  hasDetectedRoute?: boolean;
+  hasDetectedDepDate?: boolean;
+  hasDetectedRetDate?: boolean;
+  needsAiFallback?: boolean;
 }
 
 export interface PlaceKeywordEntry {
@@ -184,6 +188,76 @@ function clampValidIso(year: number, month: number, day: number, fallbackIso: st
   const d = Math.max(1, Math.min(maxDaysInMonth, day));
   const candidate = `${year}-${pad2(m)}-${pad2(d)}`;
   return isValidIsoDate(candidate) ? candidate : fallbackIso;
+}
+
+/**
+ * Resolves a day + month (with optional year) to the next upcoming valid date >= todayIso.
+ */
+function resolveUpcomingMonthDayDate(
+  day: number,
+  month: number,
+  rawYearStr: string | undefined,
+  todayIso: string,
+  fallbackIso: string
+): string {
+  if (rawYearStr) {
+    const yr = normalizeYear(rawYearStr, month, todayIso);
+    return clampValidIso(yr, month, day, fallbackIso);
+  }
+  const curY = Number(todayIso.slice(0, 4));
+  const candidateThisYear = clampValidIso(curY, month, day, fallbackIso);
+  if (candidateThisYear >= todayIso) {
+    return candidateThisYear;
+  }
+  return clampValidIso(curY + 1, month, day, fallbackIso);
+}
+
+/**
+ * Resolves a return day + month relative to depIso, automatically rolling year forward if chronologically earlier.
+ */
+function resolveReturnMonthDayAfterDep(
+  day: number,
+  month: number,
+  rawYearStr: string | undefined,
+  depIso: string,
+  todayIso: string
+): string {
+  const fallbackRet = addDaysIso(depIso, 3);
+  if (rawYearStr) {
+    const yr = normalizeYear(rawYearStr, month, todayIso);
+    return clampValidIso(yr, month, day, fallbackRet);
+  }
+  let yr = Number(depIso.slice(0, 4));
+  let candidate = clampValidIso(yr, month, day, fallbackRet);
+  if (candidate < depIso) {
+    yr += 1;
+    candidate = clampValidIso(yr, month, day, fallbackRet);
+  }
+  return candidate;
+}
+
+function classifyClauseRole(rawText: string, matchIndex: number): "dep" | "ret" | "unknown" {
+  const lineStart = rawText.lastIndexOf("\n", Math.max(0, matchIndex - 1)) + 1;
+  const snippet = rawText.slice(Math.max(lineStart, matchIndex - 32), matchIndex).toLowerCase();
+  const hasRet = /(?:ขากลับ|วันกลับ|กลับ|return|inbound|ret)\b/.test(snippet);
+  const hasDep = /(?:ขาไป|วันไป|ออกเดินทาง|ไป|depart|outbound|out)\b/.test(snippet);
+  if (hasRet && !hasDep) return "ret";
+  if (hasDep && !hasRet) return "dep";
+  if (hasRet && hasDep) {
+    const lastRet = Math.max(
+      snippet.lastIndexOf("กลับ"),
+      snippet.lastIndexOf("return"),
+      snippet.lastIndexOf("inbound")
+    );
+    const lastDep = Math.max(
+      snippet.lastIndexOf("ขาไป"),
+      snippet.lastIndexOf("ออกเดินทาง"),
+      snippet.lastIndexOf("depart"),
+      snippet.lastIndexOf("ไป")
+    );
+    return lastRet >= lastDep ? "ret" : "dep";
+  }
+  return "unknown";
 }
 
 /**
@@ -422,12 +496,16 @@ export function parseGroupFlightQuestionDeterministic(
     );
   const hasExplicitRoundTrip =
     /(ไป\s*-?\s*กลับ|round\s*-?\s*trip|\brt\b)/i.test(low);
+  const hasReturnLineCue =
+    /(?:^|\n|\s)(?:ขากลับ|วันกลับ|กลับ\s*(?:>|:|วันที่)|return\s*(?:>|:|date)|inbound)\b/i.test(low);
 
   // 4. Detect Dates & Infer Trip Type accurately
   let depDate = defaultDep;
   let altDepDate: string | null = null;
   let retDate: string | null = null;
   let hasDateRange = false;
+  let hasDetectedDepDate = false;
+  let hasDetectedRetDate = false;
   let suggestedPlusDays: SmartPlusDays | undefined = undefined;
 
   // Pattern A: D1/M - D2/M(/Y) (e.g., "28/1 - 2/2/27")
@@ -435,8 +513,6 @@ export function parseGroupFlightQuestionDeterministic(
     /(\d{1,2})\s*\/\s*(\d{1,2})\s*(?:-|–|ถึง|to)\s*(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/i;
   // Pattern B: D1-D2/M(/Y) (e.g., "8-10/1/27", "8-10/01/2027")
   const slashRangeRe = /(\d{1,2})\s*(?:-|–|ถึง|to)\s*(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/i;
-  // Pattern C: Single slash date D/M(/Y) (e.g. "9/1/27")
-  const singleSlashRe = /\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/;
 
   const crossMatch = crossMonthSlashRe.exec(clean);
   const rangeMatch = !crossMatch ? slashRangeRe.exec(clean) : null;
@@ -446,23 +522,27 @@ export function parseGroupFlightQuestionDeterministic(
     const m1 = Number(crossMatch[2]);
     const d2 = Number(crossMatch[3]);
     const m2 = Number(crossMatch[4]);
-    const yr1 = normalizeYear(crossMatch[5], m1, todayIso);
-    const yr2 = m2 < m1 ? yr1 + 1 : yr1;
-    depDate = clampValidIso(yr1, m1, d1, defaultDep);
-    retDate = clampValidIso(yr2, m2, d2, addDaysIso(depDate, 3));
+    depDate = resolveUpcomingMonthDayDate(d1, m1, crossMatch[5], todayIso, defaultDep);
+    retDate = resolveReturnMonthDayAfterDep(d2, m2, crossMatch[5], depDate, todayIso);
     hasDateRange = true;
+    hasDetectedDepDate = true;
+    hasDetectedRetDate = true;
   } else if (rangeMatch) {
     const d1 = Number(rangeMatch[1]);
     const d2 = Number(rangeMatch[2]);
     const m = Number(rangeMatch[3]);
-    const yr = normalizeYear(rangeMatch[4], m, todayIso);
-    depDate = clampValidIso(yr, m, d1, defaultDep);
+    depDate = resolveUpcomingMonthDayDate(d1, m, rangeMatch[4], todayIso, defaultDep);
     const m2 = d2 < d1 ? (m === 12 ? 1 : m + 1) : m;
-    const yr2 = d2 < d1 && m === 12 ? yr + 1 : yr;
-    retDate = clampValidIso(yr2, m2, d2, addDaysIso(depDate, 2));
+    const yr1 = Number(depDate.slice(0, 4));
+    const yr2 = d2 < d1 && m === 12 ? yr1 + 1 : yr1;
+    retDate = rangeMatch[4]
+      ? clampValidIso(d2 < d1 && m === 12 ? yr1 + 1 : yr1, m2, d2, addDaysIso(depDate, 2))
+      : clampValidIso(yr2, m2, d2, addDaysIso(depDate, 2));
     hasDateRange = true;
+    hasDetectedDepDate = true;
+    hasDetectedRetDate = true;
   } else {
-    // Pattern D: Thai/EN month names (supports multiple dates e.g. "30 ธ.ค. ครับกลับ 3 ม.ค.", "12-17 เม.ย. 69", "15 ก.พ.")
+    // Pattern D: Thai/EN month names AND multi-line slash dates (supports mixed/multi-line e.g. "ไป > วันที่ 10/12\nกลับ > วันที่ 13/1")
     const MONTH_TOKEN =
       "(?:มกราคม|มกรา|ม\\.?ค\\.?|กุมภาพันธ์|กุมภา|ก\\.?พ\\.?|มีนาคม|มีนา|มี\\.?ค\\.?|เมษายน|เมษา|เม\\.?ย\\.?|พฤษภาคม|พฤษภา|พ\\.?ค\\.?|มิถุนายน|มิถุนา|มิ\\.?ย\\.?|กรกฎาคม|กรกฎา|ก\\.?ค\\.?|สิงหาคม|สิงหา|ส\\.?ค\\.?|กันยายน|กันยา|ก\\.?ย\\.?|ตุลาคม|ตุลา|ต\\.?ค\\.?|พฤศจิกายน|พฤศจิกา|พ\\.?ย\\.?|ธันวาคม|ธันวา|ธ\\.?ค\\.?|january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|october|oct|november|nov|december|dec)";
     const thRangeRe = new RegExp(
@@ -473,54 +553,88 @@ export function parseGroupFlightQuestionDeterministic(
       `(\\d{1,2})\\s*(${MONTH_TOKEN})(?:\\s*(\\d{2,4}))?`,
       "gi"
     );
+    const slashAllRe = /(?:^|[^\d/])(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?(?=$|[^\d/])/g;
 
     const trm = thRangeRe.exec(clean);
-    const allMonthDates = Array.from(clean.matchAll(thAllSinglesRe));
+    const allMonthDates = Array.from(clean.matchAll(thAllSinglesRe)).map((m) => ({
+      day: Number(m[1]),
+      month: resolveMonthToken(m[2]) || 1,
+      yearRaw: m[3],
+      index: m.index ?? 0,
+      role: classifyClauseRole(clean, m.index ?? 0),
+    }));
+    const allSlashDates = Array.from(clean.matchAll(slashAllRe))
+      .map((m) => {
+        const leadingOffset = m[0].length - m[0].replace(/^[^\d]+/, "").length;
+        const idx = (m.index ?? 0) + leadingOffset;
+        return {
+          day: Number(m[1]),
+          month: Number(m[2]),
+          yearRaw: m[3],
+          index: idx,
+          role: classifyClauseRole(clean, idx),
+        };
+      })
+      .filter((x) => x.day >= 1 && x.day <= 31 && x.month >= 1 && x.month <= 12);
 
     if (trm) {
       const d1 = Number(trm[1]);
       const d2 = Number(trm[2]);
       const m = resolveMonthToken(trm[3]) || 1;
-      const yr = normalizeYear(trm[4], m, todayIso);
-      depDate = clampValidIso(yr, m, d1, defaultDep);
+      depDate = resolveUpcomingMonthDayDate(d1, m, trm[4], todayIso, defaultDep);
       const m2 = d2 < d1 ? (m === 12 ? 1 : m + 1) : m;
-      const yr2 = d2 < d1 && m === 12 ? yr + 1 : yr;
-      retDate = clampValidIso(yr2, m2, d2, addDaysIso(depDate, 3));
+      retDate = resolveReturnMonthDayAfterDep(d2, m2, trm[4], depDate, todayIso);
       hasDateRange = true;
-    } else if (allMonthDates.length >= 2) {
-      // Two explicit month dates (e.g. "30 ธ.ค. ... กลับ 3 ม.ค.")
-      const first = allMonthDates[0];
-      const second = allMonthDates[1];
-      const d1 = Number(first[1]);
-      const m1 = resolveMonthToken(first[2]) || 1;
-      const yr1 = normalizeYear(first[3], m1, todayIso);
-      depDate = clampValidIso(yr1, m1, d1, defaultDep);
+      hasDetectedDepDate = true;
+      hasDetectedRetDate = true;
+    } else if (allMonthDates.length + allSlashDates.length >= 2) {
+      const combined = [...allMonthDates, ...allSlashDates].sort((a, b) => a.index - b.index);
+      const depPick = combined.find((x) => x.role === "dep") || combined[0];
+      const retPick =
+        combined.find((x) => x !== depPick && x.role === "ret") ||
+        combined.find((x) => x !== depPick);
 
-      const d2 = Number(second[1]);
-      const m2 = resolveMonthToken(second[2]) || m1;
-      const yr2 = second[3]
-        ? normalizeYear(second[3], m2, todayIso)
-        : m2 < m1
-          ? yr1 + 1
-          : yr1;
-      retDate = clampValidIso(yr2, m2, d2, addDaysIso(depDate, 3));
-      hasDateRange = true;
-    } else if (allMonthDates.length === 1) {
-      const first = allMonthDates[0];
-      const d1 = Number(first[1]);
-      const m1 = resolveMonthToken(first[2]) || 1;
-      const yr1 = normalizeYear(first[3], m1, todayIso);
-      depDate = clampValidIso(yr1, m1, d1, defaultDep);
+      depDate = resolveUpcomingMonthDayDate(
+        depPick.day,
+        depPick.month,
+        depPick.yearRaw,
+        todayIso,
+        defaultDep
+      );
+      hasDetectedDepDate = true;
+
+      if (retPick) {
+        retDate = resolveReturnMonthDayAfterDep(
+          retPick.day,
+          retPick.month,
+          retPick.yearRaw,
+          depDate,
+          todayIso
+        );
+        hasDateRange = true;
+        hasDetectedRetDate = true;
+      }
+    } else if (allMonthDates.length === 1 || allSlashDates.length === 1) {
+      const single = allMonthDates[0] || allSlashDates[0];
+      depDate = resolveUpcomingMonthDayDate(
+        single.day,
+        single.month,
+        single.yearRaw,
+        todayIso,
+        defaultDep
+      );
+      hasDetectedDepDate = true;
       retDate = null;
 
-      // Check if there is a monthless return day after it (e.g. "30 ธ.ค. กลับวันที่ 3")
-      const explicitRetRe = /(?:ขากลับ|กลับวันที่|กลับ)\s*(?:วันที่\s*)?(\d{1,2})(?!\d)/i;
+      // Check if there is a monthless return day after it (e.g. "30 ธ.ค. กลับวันที่ 3" or "ไป 10/12 กลับวันที่ 15")
+      const explicitRetRe = /(?:ขากลับ|กลับวันที่|กลับ\s*(?:>|:)?)\s*(?:วันที่\s*)?(\d{1,2})(?!\s*\/\s*\d)/i;
       const retMatch = explicitRetRe.exec(clean);
       if (retMatch) {
         const rDay = Number(retMatch[1]);
         if (rDay >= 1 && rDay <= 31) {
           retDate = resolveReturnDayAfterDep(rDay, depDate);
           hasDateRange = true;
+          hasDetectedRetDate = true;
         }
       }
     } else {
@@ -532,16 +646,7 @@ export function parseGroupFlightQuestionDeterministic(
         }
       }
       if (matchedThaiMonth !== null) {
-        const yr = normalizeYear(undefined, matchedThaiMonth, todayIso);
-        depDate = clampValidIso(yr, matchedThaiMonth, 10, defaultDep);
-        retDate = null;
-      } else {
-      const sm = singleSlashRe.exec(clean);
-      if (sm) {
-        const d1 = Number(sm[1]);
-        const m1 = Number(sm[2]);
-        const yr = normalizeYear(sm[3], m1, todayIso);
-        depDate = clampValidIso(yr, m1, d1, defaultDep);
+        depDate = resolveUpcomingMonthDayDate(10, matchedThaiMonth, undefined, todayIso, defaultDep);
         retDate = null;
       } else {
         // Pattern E: Monthless Thai dates (e.g. "30หรือ31ก็ได้ค่ะ ขากลับวันที่3", "ไปวันที่ 25 กลับวันที่ 2", "ขาไป 10 ขากลับ 14")
@@ -561,17 +666,18 @@ export function parseGroupFlightQuestionDeterministic(
               suggestedPlusDays = diff as SmartPlusDays;
             }
             foundDepFromMonthless = true;
+            hasDetectedDepDate = true;
           }
         }
 
-        // 2) Explicit return day: "ขากลับวันที่3", "กลับวันที่ 3", "ขากลับ 3"
-        const explicitRetRe = /(?:ขากลับ|กลับวันที่|กลับ)\s*(?:วันที่\s*)?(\d{1,2})(?!\d)/i;
+        // 2) Explicit return day: "ขากลับวันที่3", "กลับวันที่ 3", "กลับ > วันที่ 3", "ขากลับ 3"
+        const explicitRetRe = /(?:ขากลับ|วันกลับ|กลับ)\s*(?:>|:)?\s*(?:วันที่\s*)?(\d{1,2})(?!\d)/i;
         const explicitRetMatch = explicitRetRe.exec(clean);
 
         // 3) If dep wasn't matched by flexOr, check explicit departure day or plain day range
         if (!foundDepFromMonthless) {
           const monthlessRangeRe = /(\d{1,2})\s*(?:-|–|ถึง)\s*(\d{1,2})(?!\s*(?:ใบ|คน|ท่าน|ที่นั่ง|วัน|คืน|บาท|kg|กก|\/))/;
-          const explicitDepRe = /(?:ขาไป|ไปวันที่|เดินทางวันที่|บินวันที่|วันที่)\s*(\d{1,2})(?!\d)/i;
+          const explicitDepRe = /(?:ขาไป|ไป|ออกเดินทาง|วันไป|เดินทาง|บิน)\s*(?:>|:)?\s*(?:วันที่\s*)?(\d{1,2})(?!\d)/i;
           const mrMatch = monthlessRangeRe.exec(clean);
           const edMatch = explicitDepRe.exec(clean);
 
@@ -582,12 +688,15 @@ export function parseGroupFlightQuestionDeterministic(
               depDate = resolveUpcomingDayOfMonth(d1, todayIso, defaultDep);
               retDate = resolveReturnDayAfterDep(d2, depDate);
               hasDateRange = true;
+              hasDetectedDepDate = true;
+              hasDetectedRetDate = true;
               foundDepFromMonthless = true;
             }
           } else if (edMatch) {
             const d1 = Number(edMatch[1]);
             if (d1 >= 1 && d1 <= 31) {
               depDate = resolveUpcomingDayOfMonth(d1, todayIso, defaultDep);
+              hasDetectedDepDate = true;
               foundDepFromMonthless = true;
             }
           }
@@ -598,44 +707,63 @@ export function parseGroupFlightQuestionDeterministic(
           if (rDay >= 1 && rDay <= 31) {
             retDate = resolveReturnDayAfterDep(rDay, depDate);
             hasDateRange = true;
+            hasDetectedRetDate = true;
           }
         }
-      }
       }
     }
   }
 
   // Decide TripType cleanly:
   // - Explicit One-way always wins
-  // - Date range (e.g. 8-10/1/27) -> Round-trip
-  // - Explicit Round-trip -> Round-trip (with default +3 days if retDate missing)
+  // - Date range (e.g. 8-10/1/27 or multi-line ไป/กลับ dates) -> Round-trip
+  // - Explicit Round-trip or return cue -> Round-trip (with default +3 days if retDate missing)
   // - Single date with no Round-trip mention -> One-way!
   let tripType: TripType;
   if (hasExplicitOneWay) {
     tripType = "One-way";
     retDate = null;
-  } else if (hasDateRange || hasExplicitRoundTrip) {
+  } else if (hasDateRange || hasExplicitRoundTrip || (hasReturnLineCue && hasDetectedRetDate)) {
     tripType = "Round-trip";
     if (!retDate) retDate = addDaysIso(depDate, 3);
+  } else if (hasExplicitRoundTrip || hasReturnLineCue) {
+    tripType = "Round-trip";
+    retDate = addDaysIso(depDate, 3);
   } else {
     tripType = "One-way";
     retDate = null;
   }
 
-  // Ensure depDate is not in the past
+  // Ensure depDate is not in the past while preserving chronological year rollover for retDate
   if (depDate < todayIso) {
     const [, m, d] = depDate.split("-").map(Number);
     const nextYr = Number(todayIso.slice(0, 4)) + 1;
+    const oldDepYr = Number(depDate.slice(0, 4));
+    const yrShift = Math.max(1, nextYr - oldDepYr);
     depDate = clampValidIso(nextYr, m, d, defaultDep);
     if (retDate) {
-      const [, rm, rd] = retDate.split("-").map(Number);
-      retDate = clampValidIso(nextYr, rm, rd, addDaysIso(depDate, 2));
+      const [oldRetY, rm, rd] = retDate.split("-").map(Number);
+      retDate = clampValidIso(oldRetY + yrShift, rm, rd, addDaysIso(depDate, 2));
     }
   }
 
   if (tripType === "Round-trip" && retDate && retDate < depDate) {
-    retDate = addDaysIso(depDate, 2);
+    const [, rm, rd] = retDate.split("-").map(Number);
+    const rolled = clampValidIso(Number(depDate.slice(0, 4)) + 1, rm, rd, addDaysIso(depDate, 2));
+    retDate = rolled >= depDate ? rolled : addDaysIso(depDate, 2);
   }
+
+  const hasDetectedRoute = Boolean(iataPair || mentionedPlaces.length >= 1);
+  const hasFuzzyThaiDates =
+    /(พรุ่งนี้|มะรืน|สัปดาห์หน้า|อาทิตย์หน้า|เดือนหน้า|ต้นเดือน|กลางเดือน|ปลายเดือน|อีก\s*\d+\s*วัน|อยู่\s*\d+\s*(?:วัน|คืน)|ช่วงสงกรานต์|ช่วงปีใหม่|วันหยุดยาว|ศุกร์หน้า|เสาร์หน้า|อาทิตย์นี้|ศุกร์นี้|เสาร์นี้|จันทร์หน้า|อังคารหน้า|พุธหน้า|พฤหัสหน้า|next\s+(?:week|month|friday|saturday|sunday|monday)|tomorrow)/i.test(
+      low
+    );
+  const needsAiFallback = Boolean(
+    !hasDetectedRoute ||
+      !hasDetectedDepDate ||
+      hasFuzzyThaiDates ||
+      ((hasExplicitRoundTrip || hasReturnLineCue) && !hasDetectedRetDate)
+  );
 
   const result: ParsedGroupQuestion = {
     rawQuestion: clean,
@@ -653,6 +781,10 @@ export function parseGroupFlightQuestionDeterministic(
     suggestedPlusDays,
     parsedBy: "smart_thai_parser",
     notes: "",
+    hasDetectedRoute,
+    hasDetectedDepDate,
+    hasDetectedRetDate,
+    needsAiFallback,
   };
   result.notes = buildParsedNotesSummary(result);
   return result;
