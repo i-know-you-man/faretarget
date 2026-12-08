@@ -1,4 +1,4 @@
-import type { LangCode, StopFilter } from "./types";
+import type { LangCode, SmartPlusDays, StopFilter } from "./types";
 
 export const TRANSLATIONS = {
   th: {
@@ -224,44 +224,163 @@ export function getStopFilterLabel(stopFilter: StopFilter, lang: LangCode): stri
   }
 }
 
-export function formatThaiShortDateCe(isoDate: string, lang: LangCode): string {
-  const monthsTh = [
-    "",
-    "ม.ค.",
-    "ก.พ.",
-    "มี.ค.",
-    "เม.ย.",
-    "พ.ค.",
-    "มิ.ย.",
-    "ก.ค.",
-    "ส.ค.",
-    "ก.ย.",
-    "ต.ค.",
-    "พ.ย.",
-    "ธ.ค.",
-  ];
-  const monthsEn = [
-    "",
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
+const SHORT_MONTHS_TH = [
+  "",
+  "ม.ค.",
+  "ก.พ.",
+  "มี.ค.",
+  "เม.ย.",
+  "พ.ค.",
+  "มิ.ย.",
+  "ก.ค.",
+  "ส.ค.",
+  "ก.ย.",
+  "ต.ค.",
+  "พ.ย.",
+  "ธ.ค.",
+];
+
+const SHORT_MONTHS_EN = [
+  "",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const FULL_MONTHS_TH = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+];
+
+const FULL_MONTHS_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function parseIsoParts(isoDate: string): { year: number; month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((isoDate || "").trim());
-  if (!m) return isoDate;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  const label = (lang === "th" ? monthsTh : monthsEn)[month] || String(month);
-  return `${day} ${label} ${year}`;
+  if (!m) return null;
+  return {
+    year: Number(m[1]),
+    month: Number(m[2]),
+    day: Number(m[3]),
+  };
+}
+
+function shiftIsoDays(isoDate: string, days: number): string {
+  const parts = parseIsoParts(isoDate);
+  if (!parts) return isoDate;
+  const dt = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+export function formatThaiShortDateCe(isoDate: string, lang: LangCode): string {
+  const parts = parseIsoParts(isoDate);
+  if (!parts) return isoDate;
+  const label =
+    (lang === "th" ? SHORT_MONTHS_TH : SHORT_MONTHS_EN)[parts.month] ||
+    String(parts.month);
+  return `${parts.day} ${label} ${parts.year}`;
+}
+
+export function formatMonthYearHeader(
+  year: number,
+  monthIndex0: number,
+  lang: LangCode
+): string {
+  const name =
+    (lang === "th" ? FULL_MONTHS_TH : FULL_MONTHS_EN)[monthIndex0] ||
+    String(monthIndex0 + 1);
+  return `${name} ${year}`;
+}
+
+export function formatFlexBadgeLabel(plusDays: SmartPlusDays, lang: LangCode): string {
+  if (plusDays <= 0) {
+    return lang === "th" ? "ตรงเป๊ะ" : "Exact";
+  }
+  if (lang === "th") {
+    return `+${plusDays} วัน`;
+  }
+  return plusDays === 1 ? "+1 day" : `+${plusDays} days`;
+}
+
+export function formatEstimatedDateRange(
+  startIso: string,
+  plusDays: SmartPlusDays,
+  lang: LangCode
+): string {
+  const start = parseIsoParts(startIso);
+  if (!start) return startIso;
+  if (plusDays <= 0) {
+    return formatThaiShortDateCe(startIso, lang);
+  }
+  const endIso = shiftIsoDays(startIso, plusDays);
+  const end = parseIsoParts(endIso);
+  if (!end) return formatThaiShortDateCe(startIso, lang);
+
+  const months = lang === "th" ? SHORT_MONTHS_TH : SHORT_MONTHS_EN;
+  const m1 = months[start.month] || String(start.month);
+  const m2 = months[end.month] || String(end.month);
+
+  if (start.year === end.year && start.month === end.month) {
+    return `${start.day} – ${end.day} ${m1} ${start.year}`;
+  }
+  if (start.year === end.year) {
+    return `${start.day} ${m1} – ${end.day} ${m2} ${start.year}`;
+  }
+  return `${start.day} ${m1} ${start.year} – ${end.day} ${m2} ${end.year}`;
+}
+
+export function formatShortMonthSpan(
+  startIso: string,
+  plusDays: SmartPlusDays,
+  lang: LangCode
+): string {
+  const start = parseIsoParts(startIso);
+  if (!start) return startIso;
+  const months = lang === "th" ? SHORT_MONTHS_TH : SHORT_MONTHS_EN;
+  const m1 = months[start.month] || String(start.month);
+  if (plusDays <= 0) {
+    return `${start.day} ${m1}`;
+  }
+  const endIso = shiftIsoDays(startIso, plusDays);
+  const end = parseIsoParts(endIso);
+  if (!end) return `${start.day} ${m1}`;
+  const m2 = months[end.month] || String(end.month);
+  if (start.month === end.month) {
+    return `${start.day}–${end.day} ${m1}`;
+  }
+  return `${start.day} ${m1}–${end.day} ${m2}`;
 }
 
 export function formatTimeAgo(isoOrDateTime: string, lang: LangCode): string {

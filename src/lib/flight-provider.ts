@@ -412,7 +412,7 @@ async function evaluateSpecViaTravelpayouts(params: {
   // Respect Cloudflare Workers' 50-subrequest limit across multi-country scans:
   // - exact_all: exact YYYY-MM-DD per (origin, offset)
   // - exact_merged_bkk: exact YYYY-MM-DD with BKK+DMK deduplicated into Bangkok city code BKK
-  // - monthly_merged_bkk: YYYY-MM monthly batching when 2 countries + ±2..3 days exceed 42 exact calls
+  // - monthly_merged_bkk: YYYY-MM monthly batching when 2 countries + +2..+3 days exceed 42 exact calls
   const allowedOrigins = new Set(spec.origins.map((o) => o.trim().toUpperCase()));
   const queryOrigins = getEffectiveQueryOrigins(
     spec.origins,

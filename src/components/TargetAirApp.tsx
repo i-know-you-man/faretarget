@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { SmartDateRangePicker } from "@/components/SmartDateRangePicker";
 import {
   trackAffiliateClick,
   trackEvent,
@@ -33,7 +34,13 @@ import {
   getSliderStep,
   SUPPORTED_CURRENCIES,
 } from "@/lib/currency";
-import { formatTimeAgo, getStopFilterLabel, getT } from "@/lib/i18n";
+import {
+  formatEstimatedDateRange,
+  formatFlexBadgeLabel,
+  formatTimeAgo,
+  getStopFilterLabel,
+  getT,
+} from "@/lib/i18n";
 import {
   type DynamicSeoRouteGuide,
   toStaticDynamicGuides,
@@ -196,6 +203,11 @@ export function TargetAirApp({
   });
 
   const [plusDays, setPlusDays] = useState<SmartPlusDays>(1);
+  const [datePickerState, setDatePickerState] = useState<{
+    open: boolean;
+    rowId: number;
+    activeField: "dep" | "ret";
+  }>({ open: false, rowId: 1, activeField: "dep" });
   const [tripType, setTripType] = useState<TripType>("One-way");
   const [stopFilter, setStopFilter] = useState<StopFilter>("Direct Flight Only (Nonstop)");
   const [adults, setAdults] = useState(1);
@@ -843,20 +855,23 @@ export function TargetAirApp({
     const plusTxt =
       plusDays === 0
         ? isTh
-          ? "(วันตรงเป๊ะ)"
-          : "(Exact Date)"
-        : isTh
-          ? `(±${plusDays} วัน)`
-          : `(±${plusDays} Days)`;
+          ? "(ตรงเป๊ะ)"
+          : "(Exact)"
+        : `(${formatFlexBadgeLabel(plusDays, lang)})`;
     const tripLbl = tripType === "Round-trip" ? tr.roundTrip : tr.oneWay;
     const paxTxt = isTh
       ? `ผู้ใหญ่ ${adults} ท่าน${childrenCount > 0 ? `, เด็ก ${childrenCount} ท่าน` : ""}`
       : `${adults} Adult${adults > 1 ? "s" : ""}${childrenCount > 0 ? `, ${childrenCount} Child` : ""}`;
     const stopLbl = getStopFilterLabel(stopFilter, lang);
-    const dateRange =
+    const depFormatted = formatEstimatedDateRange(r0?.depDate || defaultDep, plusDays, lang);
+    const retFormatted =
       tripType === "Round-trip" && r0?.retDate
-        ? `${r0.depDate} – ${r0.retDate} ${plusTxt}`
-        : `${r0?.depDate || defaultDep} ${plusTxt}`;
+        ? formatEstimatedDateRange(r0.retDate, plusDays, lang)
+        : "";
+    const dateRange =
+      tripType === "Round-trip" && retFormatted
+        ? `${depFormatted} ➔ ${retFormatted} ${plusTxt}`
+        : `${depFormatted} ${plusTxt}`;
     return { origTxt, destTxt, extraCount, dateRange, tripLbl, paxTxt, stopLbl };
   }, [rows, catalog, macros, primaryHubs, airports, lang, plusDays, isTh, tripType, tr, adults, childrenCount, stopFilter, defaultDep]);
 
@@ -1253,29 +1268,6 @@ export function TargetAirApp({
                           >
                             {tr.roundTrip}
                           </button>
-                        </div>
-
-                        {/* Compact Date-Scan Pill */}
-                        <div className="ta-segmented-card" role="group" aria-label={tr.smartSearchLabel}>
-                          <span className="ta-segmented-cal-icon" aria-hidden="true">
-                            <BrandIcon name="calendar" size={14} color="#0a192f" accent="#36CE66" />
-                          </span>
-                          {([0, 1, 2, 3] as SmartPlusDays[]).map((d) => (
-                            <button
-                              key={d}
-                              type="button"
-                              className={`ta-seg-btn${plusDays === d ? " active" : ""}`}
-                              onClick={() => {
-                                setPlusDays(d);
-                                trackEvent("filter_or_sort_change", {
-                                  control: "plus_days",
-                                  value: d,
-                                });
-                              }}
-                            >
-                              {d === 0 ? (isTh ? "ตรงเป๊ะ" : "Exact") : `±${d}`}
-                            </button>
-                          ))}
                         </div>
                       </div>
 
@@ -1679,32 +1671,64 @@ export function TargetAirApp({
                               </div>
 
                               {/* Dep Date */}
-                              <div className={`ta-cap-cell date-cell${depErr ? " cell-error" : ""}`}>
-                                <label className="ta-cap-label" htmlFor={`dep-${row.id}`}>
-                                  {tr.depDate}
-                                </label>
-                                <input
+                              <div
+                                className={`ta-cap-cell date-cell${
+                                  datePickerState.open &&
+                                  datePickerState.rowId === row.id &&
+                                  datePickerState.activeField === "dep"
+                                    ? " is-picker-active"
+                                    : ""
+                                }${depErr ? " cell-error" : ""}`}
+                              >
+                                <button
                                   id={`dep-${row.id}`}
-                                  type="date"
-                                  className="ta-date-input"
-                                  min={todayBkk}
-                                  value={row.depDate}
-                                  onChange={(e) => {
-                                    const nextDep = e.target.value;
-                                    setRows((prev) =>
-                                      prev.map((r) =>
-                                        r.id === row.id
-                                          ? {
-                                              ...r,
-                                              depDate: nextDep,
-                                              retDate:
-                                                r.retDate < nextDep ? addDaysIso(nextDep, 7) : r.retDate,
-                                            }
-                                          : r
-                                      )
+                                  type="button"
+                                  data-ta-date-trigger="true"
+                                  className="ta-date-trigger"
+                                  aria-expanded={
+                                    datePickerState.open &&
+                                    datePickerState.rowId === row.id &&
+                                    datePickerState.activeField === "dep"
+                                  }
+                                  onClick={() => {
+                                    setDatePickerState((prev) =>
+                                      prev.open && prev.rowId === row.id && prev.activeField === "dep"
+                                        ? { ...prev, open: false }
+                                        : { open: true, rowId: row.id, activeField: "dep" }
                                     );
                                   }}
-                                />
+                                >
+                                  <div className="ta-date-trigger-top">
+                                    <span className="ta-cap-label">{tr.depDate}</span>
+                                    {plusDays > 0 && (
+                                      <span className="ta-date-flex-badge">
+                                        {formatFlexBadgeLabel(plusDays, lang)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="ta-date-trigger-val">
+                                    <span className="ta-date-range-text">
+                                      {formatEstimatedDateRange(row.depDate, plusDays, lang)}
+                                    </span>
+                                    <svg
+                                      className="ta-date-trigger-icon"
+                                      width="14"
+                                      height="14"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      aria-hidden="true"
+                                    >
+                                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                                      <line x1="16" y1="2" x2="16" y2="6" />
+                                      <line x1="8" y1="2" x2="8" y2="6" />
+                                      <line x1="3" y1="10" x2="21" y2="10" />
+                                    </svg>
+                                  </div>
+                                </button>
                                 {depErr && (
                                   <div className="ta-cell-err-msg">
                                     {isTh ? depErr.messageTh : depErr.messageEn}
@@ -1714,25 +1738,64 @@ export function TargetAirApp({
 
                               {/* Dedicated Return Date Column */}
                               {tripType === "Round-trip" && (
-                                <div className={`ta-cap-cell date-cell${retErr ? " cell-error" : ""}`}>
-                                  <label className="ta-cap-label" htmlFor={`ret-${row.id}`}>
-                                    {tr.retDate}
-                                  </label>
-                                  <input
+                                <div
+                                  className={`ta-cap-cell date-cell${
+                                    datePickerState.open &&
+                                    datePickerState.rowId === row.id &&
+                                    datePickerState.activeField === "ret"
+                                      ? " is-picker-active"
+                                      : ""
+                                  }${retErr ? " cell-error" : ""}`}
+                                >
+                                  <button
                                     id={`ret-${row.id}`}
-                                    type="date"
-                                    className="ta-date-input"
-                                    min={row.depDate || todayBkk}
-                                    value={row.retDate}
-                                    onChange={(e) => {
-                                      const nextRet = e.target.value;
-                                      setRows((prev) =>
-                                        prev.map((r) =>
-                                          r.id === row.id ? { ...r, retDate: nextRet } : r
-                                        )
+                                    type="button"
+                                    data-ta-date-trigger="true"
+                                    className="ta-date-trigger"
+                                    aria-expanded={
+                                      datePickerState.open &&
+                                      datePickerState.rowId === row.id &&
+                                      datePickerState.activeField === "ret"
+                                    }
+                                    onClick={() => {
+                                      setDatePickerState((prev) =>
+                                        prev.open && prev.rowId === row.id && prev.activeField === "ret"
+                                          ? { ...prev, open: false }
+                                          : { open: true, rowId: row.id, activeField: "ret" }
                                       );
                                     }}
-                                  />
+                                  >
+                                    <div className="ta-date-trigger-top">
+                                      <span className="ta-cap-label">{tr.retDate}</span>
+                                      {plusDays > 0 && (
+                                        <span className="ta-date-flex-badge">
+                                          {formatFlexBadgeLabel(plusDays, lang)}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="ta-date-trigger-val">
+                                      <span className="ta-date-range-text">
+                                        {formatEstimatedDateRange(row.retDate, plusDays, lang)}
+                                      </span>
+                                      <svg
+                                        className="ta-date-trigger-icon"
+                                        width="14"
+                                        height="14"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                      >
+                                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                                        <line x1="16" y1="2" x2="16" y2="6" />
+                                        <line x1="8" y1="2" x2="8" y2="6" />
+                                        <line x1="3" y1="10" x2="21" y2="10" />
+                                      </svg>
+                                    </div>
+                                  </button>
                                   {retErr && (
                                     <div className="ta-cell-err-msg">
                                       {isTh ? retErr.messageTh : retErr.messageEn}
@@ -1741,6 +1804,46 @@ export function TargetAirApp({
                                 </div>
                               )}
                             </div>
+
+                            {datePickerState.open && datePickerState.rowId === row.id && (
+                              <SmartDateRangePicker
+                                open={datePickerState.open}
+                                activeField={
+                                  tripType === "Round-trip" ? datePickerState.activeField : "dep"
+                                }
+                                tripType={tripType}
+                                depDate={row.depDate}
+                                retDate={row.retDate}
+                                minDate={todayBkk}
+                                plusDays={plusDays}
+                                lang={lang}
+                                onChangeDates={(nextDep, nextRet) => {
+                                  setRows((prev) =>
+                                    prev.map((r) =>
+                                      r.id === row.id
+                                        ? { ...r, depDate: nextDep, retDate: nextRet }
+                                        : r
+                                    )
+                                  );
+                                }}
+                                onChangePlusDays={(nextPlus) => {
+                                  setPlusDays(nextPlus);
+                                  trackEvent("filter_or_sort_change", {
+                                    control: "plus_days",
+                                    value: nextPlus,
+                                  });
+                                }}
+                                onChangeActiveField={(field) =>
+                                  setDatePickerState((prev) => ({
+                                    ...prev,
+                                    activeField: field,
+                                  }))
+                                }
+                                onClose={() =>
+                                  setDatePickerState((prev) => ({ ...prev, open: false }))
+                                }
+                              />
+                            )}
                           </div>
                         );
                       })}
@@ -1922,8 +2025,8 @@ export function TargetAirApp({
             </div>
             <p style={{ fontSize: "0.86rem", color: "#64748B", margin: "0 0 16px" }}>
               {isTh
-                ? "เปรียบเทียบหลายสนามบินในประเทศเดียวกัน • สแกนวันถูกสุด ±3 วัน • เทียบราคาจองรวม vs แยกขา"
-                : "Compare multiple airports simultaneously • ±3 day flexible radar • Bundled vs separate leg savings"}
+                ? "เปรียบเทียบหลายสนามบินในประเทศเดียวกัน • สแกนวันถูกสุดล่วงหน้า +3 วัน • เทียบราคาจองรวม vs แยกขา"
+                : "Compare multiple airports simultaneously • +3 day forward flexible radar • Bundled vs separate leg savings"}
             </p>
             <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
               {QUICK_TRIP_PRESETS.slice(0, 4).map((p) => (
