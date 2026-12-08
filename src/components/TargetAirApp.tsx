@@ -65,6 +65,7 @@ import { AdSlot } from "./AdSlot";
 import { BoardingPassCard } from "./BoardingPassCard";
 import { BrandIcon, DropdownChevron, TargetAirLogo } from "./BrandIcons";
 import { HomepageFaqSection } from "./HomepageFaqSection";
+import { PartnerTrustBar } from "./PartnerTrustBar";
 import { SmartAirportPicker } from "./SmartAirportPicker";
 import { SubAirportPopover } from "./SubAirportPopover";
 import { SiteFooter } from "./SiteFooter";
@@ -1246,233 +1247,243 @@ export function TargetAirApp({
                 {/* Card 1: Top Control Bar */}
                 <div className="ta-control-card">
                   <div className="ta-card-topbar">
-                    {/* Trip Type Segmented Pill */}
-                    <div className="ta-trip-toggle" role="radiogroup" aria-label="Trip Type">
-                      <button
-                        type="button"
-                        className={`ta-trip-opt${tripType === "One-way" ? " active" : ""}`}
-                        onClick={() => {
-                          setTripType("One-way");
-                          trackEvent("filter_or_sort_change", {
-                            control: "trip_type",
-                            value: "One-way",
-                          });
-                        }}
-                      >
-                        {tr.oneWay}
-                      </button>
-                      <button
-                        type="button"
-                        className={`ta-trip-opt${tripType === "Round-trip" ? " active" : ""}`}
-                        onClick={() => {
-                          setTripType("Round-trip");
-                          trackEvent("filter_or_sort_change", {
-                            control: "trip_type",
-                            value: "Round-trip",
-                          });
-                        }}
-                      >
-                        {tr.roundTrip}
-                      </button>
-                    </div>
-
-                    {/* Passenger Popover */}
-                    <div className="ta-pax-wrap" style={{ position: "relative" }} ref={paxRef}>
-                      <button
-                        type="button"
-                        className="ta-pax-btn"
-                        onClick={() => setPaxOpen((o) => !o)}
-                      >
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                          <BrandIcon name="passengers" size={14} color="#0a192f" accent="#36CE66" />
-                          <span className="ta-pax-label-desktop">{paxButtonLabel}</span>
-                          <span className="ta-pax-label-mobile">{paxMobileLabel}</span>
-                        </span>
-                        <DropdownChevron size={13} />
-                      </button>
-
-                      {paxOpen && (
-                        <div
-                          style={{
-                            position: "absolute",
-                            top: "calc(100% + 8px)",
-                            left: 0,
-                            zIndex: 400,
-                            background: "#FFFFFF",
-                            color: "#0F172A",
-                            borderRadius: 16,
-                            border: "1px solid #CBD5E1",
-                            boxShadow: "0 16px 36px rgba(15, 23, 42, 0.2)",
-                            padding: "16px 18px",
-                            width: "min(320px, calc(100vw - 32px))",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 12,
-                          }}
-                        >
-                          <div style={{ fontSize: "0.78rem", color: "#64748B" }}>{tr.paxHint}</div>
-
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{tr.adults}</div>
-                              <div style={{ fontSize: "0.76rem", color: "#64748B" }}>{tr.adultsSub}</div>
-                            </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                              <button
-                                type="button"
-                                disabled={adults <= 1}
-                                onClick={() => setAdults((a) => Math.max(1, a - 1))}
-                                style={{
-                                  width: 34,
-                                  height: 34,
-                                  borderRadius: "50%",
-                                  border: "1.5px solid #CBD5E1",
-                                  background: "#FFFFFF",
-                                  fontWeight: 700,
-                                  cursor: adults <= 1 ? "not-allowed" : "pointer",
-                                  opacity: adults <= 1 ? 0.45 : 1,
-                                }}
-                              >
-                                −
-                              </button>
-                              <strong style={{ minWidth: 18, textAlign: "center" }}>{adults}</strong>
-                              <button
-                                type="button"
-                                disabled={adults + childrenCount >= 9}
-                                onClick={() =>
-                                  setAdults((a) => (a + childrenCount < 9 ? a + 1 : a))
-                                }
-                                style={{
-                                  width: 34,
-                                  height: 34,
-                                  borderRadius: "50%",
-                                  border: "1.5px solid #CBD5E1",
-                                  background: "#FFFFFF",
-                                  fontWeight: 700,
-                                  cursor: adults + childrenCount >= 9 ? "not-allowed" : "pointer",
-                                  opacity: adults + childrenCount >= 9 ? 0.45 : 1,
-                                }}
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-
-                          <div style={{ height: 1, background: "#E2E8F0" }} />
-
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{tr.children}</div>
-                              <div style={{ fontSize: "0.76rem", color: "#64748B" }}>{tr.childrenSub}</div>
-                            </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                              <button
-                                type="button"
-                                disabled={childrenCount <= 0}
-                                onClick={() => setChildrenCount((c) => Math.max(0, c - 1))}
-                                style={{
-                                  width: 34,
-                                  height: 34,
-                                  borderRadius: "50%",
-                                  border: "1.5px solid #CBD5E1",
-                                  background: "#FFFFFF",
-                                  fontWeight: 700,
-                                  cursor: childrenCount <= 0 ? "not-allowed" : "pointer",
-                                  opacity: childrenCount <= 0 ? 0.45 : 1,
-                                }}
-                              >
-                                −
-                              </button>
-                              <strong style={{ minWidth: 18, textAlign: "center" }}>
-                                {childrenCount}
-                              </strong>
-                              <button
-                                type="button"
-                                disabled={adults + childrenCount >= 9}
-                                onClick={() =>
-                                  setChildrenCount((c) => (adults + c < 9 ? c + 1 : c))
-                                }
-                                style={{
-                                  width: 34,
-                                  height: 34,
-                                  borderRadius: "50%",
-                                  border: "1.5px solid #CBD5E1",
-                                  background: "#FFFFFF",
-                                  fontWeight: 700,
-                                  cursor: adults + childrenCount >= 9 ? "not-allowed" : "pointer",
-                                  opacity: adults + childrenCount >= 9 ? 0.45 : 1,
-                                }}
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-
+                    <div className="ta-ctrl-cluster">
+                      {/* Group 1: Trip Type & Flexible Date Scan Window */}
+                      <div className="ta-ctrl-group">
+                        {/* Trip Type Segmented Pill */}
+                        <div className="ta-trip-toggle" role="radiogroup" aria-label="Trip Type">
                           <button
                             type="button"
-                            onClick={() => setPaxOpen(false)}
-                            style={{
-                              background: "#36CE66",
-                              color: "#0A192F",
-                              border: "none",
-                              borderRadius: 9999,
-                              padding: "9px 16px",
-                              fontWeight: 700,
-                              cursor: "pointer",
+                            className={`ta-trip-opt${tripType === "One-way" ? " active" : ""}`}
+                            onClick={() => {
+                              setTripType("One-way");
+                              trackEvent("filter_or_sort_change", {
+                                control: "trip_type",
+                                value: "One-way",
+                              });
                             }}
                           >
-                            {tr.paxConfirm}
+                            {tr.oneWay}
+                          </button>
+                          <button
+                            type="button"
+                            className={`ta-trip-opt${tripType === "Round-trip" ? " active" : ""}`}
+                            onClick={() => {
+                              setTripType("Round-trip");
+                              trackEvent("filter_or_sort_change", {
+                                control: "trip_type",
+                                value: "Round-trip",
+                              });
+                            }}
+                          >
+                            {tr.roundTrip}
                           </button>
                         </div>
-                      )}
-                    </div>
 
-                    {/* Stops Filter */}
-                    <div className="ta-stops-wrap">
-                      <select
-                        aria-label="Flight Stops"
-                        className="ta-stops-select"
-                        value={stopFilter}
-                        onChange={(e) => {
-                          const nextStop = e.target.value as StopFilter;
-                          setStopFilter(nextStop);
-                          trackEvent("filter_or_sort_change", {
-                            control: "stop_filter",
-                            value: nextStop,
-                          });
-                        }}
-                      >
-                        <option value="All Flights">{tr.allFlights}</option>
-                        <option value="Direct Flight Only (Nonstop)">{tr.directOnly}</option>
-                        <option value="Up to 1 Stop">{tr.upToOneStop}</option>
-                        <option value="Transit / Connecting Flights">{tr.transitOnly}</option>
-                      </select>
-                      <span className="ta-stops-chev" aria-hidden="true">
-                        <DropdownChevron size={13} />
-                      </span>
-                    </div>
+                        {/* Compact Date-Scan Pill */}
+                        <div className="ta-segmented-card" role="group" aria-label={tr.smartSearchLabel}>
+                          <span className="ta-segmented-cal-icon" aria-hidden="true">
+                            <BrandIcon name="calendar" size={14} color="#0a192f" accent="#36CE66" />
+                          </span>
+                          {([0, 1, 2, 3] as SmartPlusDays[]).map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              className={`ta-seg-btn${plusDays === d ? " active" : ""}`}
+                              onClick={() => {
+                                setPlusDays(d);
+                                trackEvent("filter_or_sort_change", {
+                                  control: "plus_days",
+                                  value: d,
+                                });
+                              }}
+                            >
+                              {d === 0 ? (isTh ? "ตรงเป๊ะ" : "Exact") : `±${d}`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
 
-                    {/* Compact Date-Scan Pill */}
-                    <div className="ta-segmented-card" role="group" aria-label={tr.smartSearchLabel}>
-                      <span className="ta-segmented-cal-icon" aria-hidden="true">
-                        <BrandIcon name="calendar" size={14} color="#0a192f" accent="#36CE66" />
-                      </span>
-                      {([0, 1, 2, 3] as SmartPlusDays[]).map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          className={`ta-seg-btn${plusDays === d ? " active" : ""}`}
-                          onClick={() => {
-                            setPlusDays(d);
-                            trackEvent("filter_or_sort_change", {
-                              control: "plus_days",
-                              value: d,
-                            });
-                          }}
-                        >
-                          {d === 0 ? (isTh ? "ตรงเป๊ะ" : "Exact") : `±${d}`}
-                        </button>
-                      ))}
+                      <span className="ta-ctrl-divider" aria-hidden="true" />
+
+                      {/* Group 2: Passengers & Stops Filter */}
+                      <div className="ta-ctrl-group">
+                        {/* Passenger Popover */}
+                        <div className="ta-pax-wrap" style={{ position: "relative" }} ref={paxRef}>
+                          <button
+                            type="button"
+                            className="ta-pax-btn"
+                            onClick={() => setPaxOpen((o) => !o)}
+                          >
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                              <BrandIcon name="passengers" size={14} color="#0a192f" accent="#36CE66" />
+                              <span className="ta-pax-label-desktop">{paxButtonLabel}</span>
+                              <span className="ta-pax-label-mobile">{paxMobileLabel}</span>
+                            </span>
+                            <DropdownChevron size={13} />
+                          </button>
+
+                          {paxOpen && (
+                            <div
+                              style={{
+                                position: "absolute",
+                                top: "calc(100% + 8px)",
+                                left: 0,
+                                zIndex: 400,
+                                background: "#FFFFFF",
+                                color: "#0F172A",
+                                borderRadius: 16,
+                                border: "1px solid #CBD5E1",
+                                boxShadow: "0 16px 36px rgba(15, 23, 42, 0.2)",
+                                padding: "16px 18px",
+                                width: "min(320px, calc(100vw - 32px))",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 12,
+                              }}
+                            >
+                              <div style={{ fontSize: "0.78rem", color: "#64748B" }}>{tr.paxHint}</div>
+
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                                <div>
+                                  <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{tr.adults}</div>
+                                  <div style={{ fontSize: "0.76rem", color: "#64748B" }}>{tr.adultsSub}</div>
+                                </div>
+                                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                  <button
+                                    type="button"
+                                    disabled={adults <= 1}
+                                    onClick={() => setAdults((a) => Math.max(1, a - 1))}
+                                    style={{
+                                      width: 34,
+                                      height: 34,
+                                      borderRadius: "50%",
+                                      border: "1.5px solid #CBD5E1",
+                                      background: "#FFFFFF",
+                                      fontWeight: 700,
+                                      cursor: adults <= 1 ? "not-allowed" : "pointer",
+                                      opacity: adults <= 1 ? 0.45 : 1,
+                                    }}
+                                  >
+                                    −
+                                  </button>
+                                  <strong style={{ minWidth: 18, textAlign: "center" }}>{adults}</strong>
+                                  <button
+                                    type="button"
+                                    disabled={adults + childrenCount >= 9}
+                                    onClick={() =>
+                                      setAdults((a) => (a + childrenCount < 9 ? a + 1 : a))
+                                    }
+                                    style={{
+                                      width: 34,
+                                      height: 34,
+                                      borderRadius: "50%",
+                                      border: "1.5px solid #CBD5E1",
+                                      background: "#FFFFFF",
+                                      fontWeight: 700,
+                                      cursor: adults + childrenCount >= 9 ? "not-allowed" : "pointer",
+                                      opacity: adults + childrenCount >= 9 ? 0.45 : 1,
+                                    }}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div style={{ height: 1, background: "#E2E8F0" }} />
+
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                                <div>
+                                  <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{tr.children}</div>
+                                  <div style={{ fontSize: "0.76rem", color: "#64748B" }}>{tr.childrenSub}</div>
+                                </div>
+                                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                  <button
+                                    type="button"
+                                    disabled={childrenCount <= 0}
+                                    onClick={() => setChildrenCount((c) => Math.max(0, c - 1))}
+                                    style={{
+                                      width: 34,
+                                      height: 34,
+                                      borderRadius: "50%",
+                                      border: "1.5px solid #CBD5E1",
+                                      background: "#FFFFFF",
+                                      fontWeight: 700,
+                                      cursor: childrenCount <= 0 ? "not-allowed" : "pointer",
+                                      opacity: childrenCount <= 0 ? 0.45 : 1,
+                                    }}
+                                  >
+                                    −
+                                  </button>
+                                  <strong style={{ minWidth: 18, textAlign: "center" }}>
+                                    {childrenCount}
+                                  </strong>
+                                  <button
+                                    type="button"
+                                    disabled={adults + childrenCount >= 9}
+                                    onClick={() =>
+                                      setChildrenCount((c) => (adults + c < 9 ? c + 1 : c))
+                                    }
+                                    style={{
+                                      width: 34,
+                                      height: 34,
+                                      borderRadius: "50%",
+                                      border: "1.5px solid #CBD5E1",
+                                      background: "#FFFFFF",
+                                      fontWeight: 700,
+                                      cursor: adults + childrenCount >= 9 ? "not-allowed" : "pointer",
+                                      opacity: adults + childrenCount >= 9 ? 0.45 : 1,
+                                    }}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => setPaxOpen(false)}
+                                style={{
+                                  background: "#36CE66",
+                                  color: "#0A192F",
+                                  border: "none",
+                                  borderRadius: 9999,
+                                  padding: "9px 16px",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {tr.paxConfirm}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Stops Filter */}
+                        <div className="ta-stops-wrap">
+                          <select
+                            aria-label="Flight Stops"
+                            className="ta-stops-select"
+                            value={stopFilter}
+                            onChange={(e) => {
+                              const nextStop = e.target.value as StopFilter;
+                              setStopFilter(nextStop);
+                              trackEvent("filter_or_sort_change", {
+                                control: "stop_filter",
+                                value: nextStop,
+                              });
+                            }}
+                          >
+                            <option value="All Flights">{tr.allFlights}</option>
+                            <option value="Direct Flight Only (Nonstop)">{tr.directOnly}</option>
+                            <option value="Up to 1 Stop">{tr.upToOneStop}</option>
+                            <option value="Transit / Connecting Flights">{tr.transitOnly}</option>
+                          </select>
+                          <span className="ta-stops-chev" aria-hidden="true">
+                            <DropdownChevron size={13} />
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Circular Collapse Icon Button */}
@@ -1818,22 +1829,24 @@ export function TargetAirApp({
                             ? `${tr.maxFlightsReached} (${MAX_ROUTE_ROWS}/${MAX_ROUTE_ROWS} ${tr.rowsUnit})`
                             : `${tr.addFlight} (${rows.length}/${MAX_ROUTE_ROWS} ${tr.rowsUnit})`}
                         </button>
+                      </div>
 
+                      <div className="ta-bottombar-cta-group">
                         <label className="ta-notify-toggle" title={tr.notifyHelp}>
                           <input
                             type="checkbox"
                             checked={notifyOnComplete}
                             onChange={(e) => setNotifyOnComplete(e.target.checked)}
-                            style={{ accentColor: "#36CE66", width: 16, height: 16, cursor: "pointer" }}
+                            style={{ accentColor: "#36CE66", width: 15, height: 15, cursor: "pointer" }}
                           />
                           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                             <BrandIcon name="bell_radar" size={16} color="#0a192f" accent="#36CE66" />
                             <span>{tr.notifyLabel}</span>
                           </span>
                         </label>
-                      </div>
 
-                      <div className="ta-bottombar-cta-group">
+                        <span className="ta-ctrl-divider ta-bottombar-divider" aria-hidden="true" />
+
                         {failedResults.length > 0 && (
                           <button
                             type="button"
@@ -1867,6 +1880,9 @@ export function TargetAirApp({
           MAIN BODY
          ============================================================ */}
       <main className="ta-main-content">
+        {/* Partner Trust Bar directly beneath Hero Search Card */}
+        {!isScanning && !heroCompact && <PartnerTrustBar lang={lang} />}
+
         {/* Global Validation / Error Alert */}
         {globalError && (
           <div
