@@ -222,7 +222,7 @@ export async function renderOgPngResponse(d: OgDealCardData): Promise<ImageRespo
 
           {/* Hero Route Headline */}
           <div style={{ display: "flex", flexDirection: "column", position: "relative" }}>
-            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "24px" }}>
               <span
                 style={{
                   fontSize: `${sqHeroFont}px`,
@@ -243,8 +243,7 @@ export async function renderOgPngResponse(d: OgDealCardData): Promise<ImageRespo
                   borderRadius: "999px",
                   background: "rgba(54,206,102,0.2)",
                   border: "2.5px solid #36CE66",
-                  marginLeft: "20px",
-                  marginRight: "20px",
+                  flexShrink: 0,
                 }}
               >
                 {d.isRoundTrip ? (
@@ -307,38 +306,32 @@ export async function renderOgPngResponse(d: OgDealCardData): Promise<ImageRespo
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: "10px",
-                    padding: "6px 16px",
+                    padding: "6px 18px",
                     borderRadius: "999px",
                     background: "rgba(54,206,102,0.18)",
                     border: "1px solid rgba(54,206,102,0.45)",
-                    fontSize: "22px",
+                    fontSize: "21px",
                     fontWeight: 800,
                     color: "#86EFAC",
                   }}
                 >
-                  <span>OUT</span>
-                  <span style={{ opacity: 0.6 }}>•</span>
-                  <span style={{ color: "#FFFFFF" }}>{d.depDateShort}</span>
+                  <span>{d.isRoundTrip ? "ROUND-TRIP" : "ONE-WAY"}</span>
                 </div>
 
                 <div
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: "8px",
-                    padding: "6px 16px",
+                    padding: "6px 18px",
                     borderRadius: "999px",
                     background: "rgba(255,255,255,0.1)",
                     border: "1px solid rgba(255,255,255,0.22)",
                     fontSize: "21px",
                     fontWeight: 800,
-                    color: "#E2E8F0",
+                    color: "#FFFFFF",
                   }}
                 >
-                  <span>{d.originCode}</span>
-                  <span style={{ color: "#36CE66" }}>→</span>
-                  <span>{d.destCode}</span>
+                  <span>{d.depDateShort}</span>
                 </div>
               </div>
 
@@ -380,38 +373,32 @@ export async function renderOgPngResponse(d: OgDealCardData): Promise<ImageRespo
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: "10px",
-                      padding: "6px 16px",
+                      padding: "6px 18px",
                       borderRadius: "999px",
                       background: "rgba(196,181,253,0.18)",
                       border: "1px solid rgba(196,181,253,0.45)",
-                      fontSize: "22px",
+                      fontSize: "21px",
                       fontWeight: 800,
                       color: "#DDD6FE",
                     }}
                   >
-                    <span>RET</span>
-                    <span style={{ opacity: 0.6 }}>•</span>
-                    <span style={{ color: "#FFFFFF" }}>{d.retDateShort}</span>
+                    <span>RETURN</span>
                   </div>
 
                   <div
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: "8px",
-                      padding: "6px 16px",
+                      padding: "6px 18px",
                       borderRadius: "999px",
                       background: "rgba(255,255,255,0.1)",
                       border: "1px solid rgba(255,255,255,0.22)",
                       fontSize: "21px",
                       fontWeight: 800,
-                      color: "#E2E8F0",
+                      color: "#FFFFFF",
                     }}
                   >
-                    <span>{d.destCode}</span>
-                    <span style={{ color: "#DDD6FE" }}>→</span>
-                    <span>{d.originCode}</span>
+                    <span>{d.retDateShort}</span>
                   </div>
                 </div>
 
@@ -653,7 +640,7 @@ export async function renderOgPngResponse(d: OgDealCardData): Promise<ImageRespo
             position: "relative",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
             <span
               style={{
                 fontSize: `${d.heroFontSize}px`,
@@ -675,8 +662,7 @@ export async function renderOgPngResponse(d: OgDealCardData): Promise<ImageRespo
                 borderRadius: "999px",
                 background: "rgba(54,206,102,0.2)",
                 border: "2.5px solid #36CE66",
-                marginLeft: "20px",
-                marginRight: "20px",
+                flexShrink: 0,
               }}
             >
               {d.isRoundTrip ? (
@@ -769,36 +755,23 @@ export async function renderOgPngResponse(d: OgDealCardData): Promise<ImageRespo
                       fontSize: "19px",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <span style={{ fontWeight: 800, color: "#36CE66" }}>OUT</span>
-                      <span style={{ color: "rgba(255,255,255,0.4)" }}>•</span>
-                      <span style={{ fontWeight: 700, color: "#E2E8F0" }}>{d.depDateShort}</span>
+                    <div style={{ display: "flex", alignItems: "center" }}>
+                      <span style={{ fontWeight: 800, color: "#36CE66" }}>ROUND-TRIP</span>
                     </div>
                     <div
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "6px",
                         padding: "4px 12px",
                         borderRadius: "999px",
                         background: "rgba(54,206,102,0.16)",
                         border: "1px solid rgba(54,206,102,0.45)",
                         fontSize: "17px",
                         fontWeight: 800,
-                        color: "#6EE7B7",
+                        color: "#FFFFFF",
                       }}
                     >
-                      <span>{d.originCode}</span>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                        <path
-                          d="M4 12H19M13 6L19 12L13 18"
-                          stroke="#36CE66"
-                          strokeWidth="2.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      <span>{d.destCode}</span>
+                      <span>{d.depDateShort}</span>
                     </div>
                   </div>
 
@@ -860,36 +833,23 @@ export async function renderOgPngResponse(d: OgDealCardData): Promise<ImageRespo
                       fontSize: "19px",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <span style={{ fontWeight: 800, color: "#DDD6FE" }}>RET</span>
-                      <span style={{ color: "rgba(255,255,255,0.4)" }}>•</span>
-                      <span style={{ fontWeight: 700, color: "#E2E8F0" }}>{d.retDateShort}</span>
+                    <div style={{ display: "flex", alignItems: "center" }}>
+                      <span style={{ fontWeight: 800, color: "#DDD6FE" }}>RETURN</span>
                     </div>
                     <div
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "6px",
                         padding: "4px 12px",
                         borderRadius: "999px",
                         background: "rgba(196,181,253,0.16)",
                         border: "1px solid rgba(196,181,253,0.45)",
                         fontSize: "17px",
                         fontWeight: 800,
-                        color: "#E9D5FF",
+                        color: "#FFFFFF",
                       }}
                     >
-                      <span>{d.destCode}</span>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                        <path
-                          d="M4 12H19M13 6L19 12L13 18"
-                          stroke="#DDD6FE"
-                          strokeWidth="2.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      <span>{d.originCode}</span>
+                      <span>{d.retDateShort}</span>
                     </div>
                   </div>
 

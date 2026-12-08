@@ -10,6 +10,7 @@ import type {
 } from "@/lib/facebook-social";
 import type { BangkokClockNow, SocialScheduleRule } from "@/lib/social-scheduler";
 import {
+  formatPlaceLabelWithCode,
   parseGroupFlightQuestionDeterministic,
   resolvePlaceLabelTh,
 } from "@/lib/group-question-parser";
@@ -127,12 +128,54 @@ function getDayLabelTh(day: number): string {
   return DAY_OF_WEEK_OPTIONS.find((d) => d.value === day)?.label || "ทุกวัน";
 }
 
+type FacebookSubTab = "group_copilot" | "page_autopost" | "schedule_manager";
+
+const FB_SUB_QUERY_TO_TAB: Record<string, FacebookSubTab> = {
+  scanner: "group_copilot",
+  group_copilot: "group_copilot",
+  deals: "page_autopost",
+  page_autopost: "page_autopost",
+  schedule: "schedule_manager",
+  schedule_manager: "schedule_manager",
+};
+
+const FB_TAB_TO_SUB_QUERY: Record<FacebookSubTab, string> = {
+  group_copilot: "scanner",
+  page_autopost: "deals",
+  schedule_manager: "schedule",
+};
+
+function readFbSubTabFromUrl(): FacebookSubTab {
+  if (typeof window === "undefined") return "group_copilot";
+  const raw = new URLSearchParams(window.location.search).get("sub")?.trim().toLowerCase() || "";
+  return FB_SUB_QUERY_TO_TAB[raw] || "group_copilot";
+}
+
 export function AdminFacebookPanel() {
-  const [subTab, setSubTab] = useState<"group_copilot" | "page_autopost" | "schedule_manager">("group_copilot");
+  const [subTab, setSubTab] = useState<FacebookSubTab>(readFbSubTabFromUrl);
   const [toastMsg, setToastMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const nextSub = FB_TAB_TO_SUB_QUERY[subTab];
+    url.searchParams.set("tab", "facebook");
+    url.searchParams.set("sub", nextSub);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [subTab]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      setSubTab(readFbSubTabFromUrl());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // --- Group Copilot State ---
   const [questionText, setQuestionText] = useState("หาตั๋วเครื่องบินไปฮ่องกง 8-10/1/27 2 ใบ");
+  const [debouncedQuestionText, setDebouncedQuestionText] = useState("หาตั๋วเครื่องบินไปฮ่องกง 8-10/1/27 2 ใบ");
   const [overrideOrigin, setOverrideOrigin] = useState("");
   const [overrideDest, setOverrideDest] = useState("");
   const [overrideDepDate, setOverrideDepDate] = useState("");
@@ -141,15 +184,32 @@ export function AdminFacebookPanel() {
   const [overrideAdults, setOverrideAdults] = useState<string>("");
   const [overridePlusDays, setOverridePlusDays] = useState<SmartPlusDays>(0);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuestionText(questionText);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [questionText]);
+
+  const resetManualOverrides = useCallback(() => {
+    setOverrideOrigin("");
+    setOverrideDest("");
+    setOverrideDepDate("");
+    setOverrideRetDate("");
+    setOverrideTripType("");
+    setOverrideAdults("");
+    setOverridePlusDays(0);
+  }, []);
+
   const [scanningCopilot, setScanningCopilot] = useState(false);
   const [copilotData, setCopilotData] = useState<GroupCopilotResponse | null>(null);
   const [selectedCardMode, setSelectedCardMode] = useState<"oneway" | "roundtrip" | "exact">("oneway");
   const [copyingImage, setCopyingImage] = useState(false);
   const [showGroupTips, setShowGroupTips] = useState(false);
 
-  // Live Pre-Scan Understanding Summary (updates immediately as user types or edits overrides)
+  // Live Pre-Scan Understanding Summary (updates cleanly with 250ms debounce + manual overrides)
   const liveParsedPreview = useMemo(() => {
-    const base = parseGroupFlightQuestionDeterministic(questionText || "หาตั๋วเครื่องบิน", overridePlusDays);
+    const base = parseGroupFlightQuestionDeterministic(debouncedQuestionText || "หาตั๋วเครื่องบิน", overridePlusDays);
     const origin = overrideOrigin.trim() ? overrideOrigin.trim().toUpperCase() : base.origin;
     const dest = overrideDest.trim() ? overrideDest.trim().toUpperCase() : base.dest;
     const tripType: TripType = overrideTripType || base.tripType;
@@ -182,7 +242,7 @@ export function AdminFacebookPanel() {
       plusDays: overridePlusDays,
     };
   }, [
-    questionText,
+    debouncedQuestionText,
     overrideOrigin,
     overrideDest,
     overrideDepDate,
@@ -614,10 +674,14 @@ export function AdminFacebookPanel() {
   };
 
   // Run Group Copilot Scan
-  const handleRunGroupCopilot = async (e?: React.FormEvent, customQuestion?: string) => {
+  const handleRunGroupCopilot = async (
+    e?: React.FormEvent,
+    customQuestion?: string,
+    ignoreOverrides = false
+  ) => {
     if (e) e.preventDefault();
     const qToUse = customQuestion ?? questionText;
-    if (!qToUse.trim() && !overrideDest.trim()) {
+    if (!qToUse.trim() && (ignoreOverrides || !overrideDest.trim())) {
       showToast("err", "กรุณาวางข้อความคำถามจากกลุ่ม Facebook ก่อนกดสแกน");
       return;
     }
@@ -630,13 +694,13 @@ export function AdminFacebookPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: qToUse,
-          origin: overrideOrigin.trim() || undefined,
-          dest: overrideDest.trim() || undefined,
-          depDate: overrideDepDate.trim() || undefined,
-          retDate: overrideRetDate.trim() || undefined,
-          tripType: overrideTripType || undefined,
-          adults: overrideAdults ? Number(overrideAdults) : undefined,
-          plusDays: overridePlusDays,
+          origin: ignoreOverrides ? undefined : overrideOrigin.trim() || undefined,
+          dest: ignoreOverrides ? undefined : overrideDest.trim() || undefined,
+          depDate: ignoreOverrides ? undefined : overrideDepDate.trim() || undefined,
+          retDate: ignoreOverrides ? undefined : overrideRetDate.trim() || undefined,
+          tripType: ignoreOverrides ? undefined : overrideTripType || undefined,
+          adults: ignoreOverrides ? undefined : overrideAdults ? Number(overrideAdults) : undefined,
+          plusDays: ignoreOverrides ? 0 : overridePlusDays,
         }),
       });
       const json = (await resp.json()) as GroupCopilotResponse & { error?: string };
@@ -892,7 +956,11 @@ export function AdminFacebookPanel() {
               <textarea
                 rows={3}
                 value={questionText}
-                onChange={(e) => setQuestionText(e.target.value)}
+                onChange={(e) => {
+                  const nextText = e.target.value;
+                  setQuestionText(nextText);
+                  resetManualOverrides();
+                }}
                 placeholder="เช่น หาตั๋วเครื่องบินไปฮ่องกง 8-10/1/27 2 ใบ"
                 style={{
                   width: "100%",
@@ -917,7 +985,9 @@ export function AdminFacebookPanel() {
                       type="button"
                       onClick={() => {
                         setQuestionText(sq);
-                        void handleRunGroupCopilot(undefined, sq);
+                        setDebouncedQuestionText(sq);
+                        resetManualOverrides();
+                        void handleRunGroupCopilot(undefined, sq, true);
                       }}
                       style={{
                         background: "#F1F5F9",
@@ -1129,11 +1199,11 @@ export function AdminFacebookPanel() {
                   <div className="ta-ed-inline" style={{ flexWrap: "wrap" }}>
                     <span style={{ color: "#0369A1", fontWeight: 800 }}>ขาไป:</span>
                     <strong>
-                      {liveParsedPreview.originLabelTh} ({liveParsedPreview.origin})
+                      {formatPlaceLabelWithCode(liveParsedPreview.originLabelTh, liveParsedPreview.origin)}
                     </strong>
                     <AdminIcon name="arrow_right" size={12} />
                     <strong>
-                      {liveParsedPreview.destLabelTh} ({liveParsedPreview.dest})
+                      {formatPlaceLabelWithCode(liveParsedPreview.destLabelTh, liveParsedPreview.dest)}
                     </strong>
                     <span style={{ color: "#334155", fontWeight: 700 }}>
                       · วันที่ {liveParsedPreview.depDateTh}
@@ -1145,11 +1215,11 @@ export function AdminFacebookPanel() {
                     <div className="ta-ed-inline" style={{ flexWrap: "wrap" }}>
                       <span style={{ color: "#047857", fontWeight: 800 }}>ขากลับ:</span>
                       <strong>
-                        {liveParsedPreview.destLabelTh} ({liveParsedPreview.dest})
+                        {formatPlaceLabelWithCode(liveParsedPreview.destLabelTh, liveParsedPreview.dest)}
                       </strong>
                       <AdminIcon name="arrow_right" size={12} />
                       <strong>
-                        {liveParsedPreview.originLabelTh} ({liveParsedPreview.origin})
+                        {formatPlaceLabelWithCode(liveParsedPreview.originLabelTh, liveParsedPreview.origin)}
                       </strong>
                       <span style={{ color: "#334155", fontWeight: 700 }}>
                         · วันที่ {liveParsedPreview.retDateTh}

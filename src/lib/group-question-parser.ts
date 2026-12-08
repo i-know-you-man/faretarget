@@ -293,6 +293,21 @@ function findMentionedPlacesInOrder(rawText: string): Array<{
   return deduped;
 }
 
+export function formatPlaceLabelWithCode(label: string, code: string): string {
+  const cleanLabel = (label || "").trim();
+  const cleanCode = (code || "").trim().toUpperCase();
+  if (!cleanCode) return cleanLabel;
+  if (!cleanLabel) return cleanCode;
+  const upperLabel = cleanLabel.toUpperCase();
+  if (upperLabel.includes(`(${cleanCode})`)) {
+    return cleanLabel;
+  }
+  if (cleanCode === "BKK,DMK" && upperLabel.includes("(BKK/DMK)")) {
+    return cleanLabel;
+  }
+  return `${cleanLabel} (${cleanCode})`;
+}
+
 export function buildParsedNotesSummary(parsed: {
   origin: string;
   originLabelTh?: string;
@@ -316,7 +331,7 @@ export function buildParsedNotesSummary(parsed: {
       : depTh;
   const flexLabel = parsed.plusDays === 0 ? "วันเป๊ะๆ" : `+${parsed.plusDays} วัน`;
 
-  return `${origLbl} (${parsed.origin}) ${arrow} ${destLbl} (${parsed.dest}) • ${tripLabel} • ${datePart} (${flexLabel}) • ${parsed.adults} ท่าน`;
+  return `${formatPlaceLabelWithCode(origLbl, parsed.origin)} ${arrow} ${formatPlaceLabelWithCode(destLbl, parsed.dest)} • ${tripLabel} • ${datePart} (${flexLabel}) • ${parsed.adults} ท่าน`;
 }
 
 /**

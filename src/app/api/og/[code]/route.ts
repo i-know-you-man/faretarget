@@ -27,19 +27,21 @@ function approxTextWidth(
   for (const ch of text) {
     if (ch === " ") {
       units += 0.28;
-    } else if ("ilIjtf1!.,:;".includes(ch)) {
-      units += 0.3;
+    } else if ("ilIjtf1!.,:;'\"|".includes(ch)) {
+      units += 0.31;
     } else if ("mwMW@".includes(ch)) {
-      units += 0.88;
+      units += 0.92;
     } else if (ch >= "A" && ch <= "Z") {
-      units += 0.7;
+      units += 0.74;
     } else if (ch >= "0" && ch <= "9") {
-      units += 0.56;
+      units += 0.58;
+    } else if ((ch >= "a" && ch <= "z")) {
+      units += 0.60;
     } else {
-      units += 0.54;
+      units += 0.58;
     }
   }
-  const weightScale = weight === "bold" ? 1.12 : weight === "semibold" ? 1.08 : 1.04;
+  const weightScale = weight === "bold" ? 1.17 : weight === "semibold" ? 1.1 : 1.04;
   return Math.ceil(units * fontSize * weightScale);
 }
 
@@ -293,7 +295,7 @@ function normalizeOgAirlineName(raw: string): string {
 
   let heroFontSize = 64;
   const arrowCircleR = 25;
-  const arrowGap = 20;
+  const arrowGap = 26;
   const arrowBlockW = arrowCircleR * 2 + arrowGap * 2;
 
   let origCityW = approxTextWidth(rawOrigCity, heroFontSize, "bold");
@@ -379,35 +381,51 @@ function normalizeOgAirlineName(raw: string): string {
       ? `<rect x="${sqRtPillX}" y="54" width="${rtPillW}" height="52" rx="26" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
   <text x="${sqRtPillX + rtPillW / 2}" y="87" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" fill="#F1F5F9">Round-trip</text>`
       : "";
-    const sqHeroSize = Math.min(68, Math.max(46, heroFontSize + 4));
-    const sqOrigW = approxTextWidth(rawOrigCity, sqHeroSize, "bold");
-    const sqArrowX = 56 + sqOrigW + 20 + 26;
-    const sqDestX = sqArrowX + 26 + 20;
+    const sqCircleR = 27;
+    const sqArrowGap = 26;
+    const sqArrowBlockW = sqCircleR * 2 + sqArrowGap * 2;
+    let sqHeroSize = Math.min(68, Math.max(44, heroFontSize + 4));
+    let sqOrigW = approxTextWidth(rawOrigCity, sqHeroSize, "bold");
+    let sqDestW = approxTextWidth(rawDestCity, sqHeroSize, "bold");
+    if (sqOrigW + sqArrowBlockW + sqDestW > 968) {
+      sqHeroSize = Math.max(
+        40,
+        Math.floor((sqHeroSize * (968 - sqArrowBlockW)) / Math.max(1, sqOrigW + sqDestW))
+      );
+      sqOrigW = approxTextWidth(rawOrigCity, sqHeroSize, "bold");
+      sqDestW = approxTextWidth(rawDestCity, sqHeroSize, "bold");
+    }
+    const sqArrowX = 56 + sqOrigW + sqArrowGap + sqCircleR;
+    const sqDestX = sqArrowX + sqCircleR + sqArrowGap;
     const sqPriceSize = rawPrice.length > 12 ? 60 : 70;
+    const sqDepPillW = Math.max(166, Math.min(264, approxTextWidth(depDateShort, 20, "bold") + 46));
+    const sqRetPillW = Math.max(166, Math.min(264, approxTextWidth(retDateShort, 20, "bold") + 46));
+    const sqDepPillX = 994 - sqDepPillW;
+    const sqRetPillX = 994 - sqRetPillW;
 
     const sqCardsSvg = isRoundTrip
       ? `
   <rect x="56" y="346" width="968" height="220" rx="22" fill="rgba(255,255,255,0.09)" stroke="rgba(54,206,102,0.52)" stroke-width="2"/>
-  <rect x="86" y="376" width="248" height="40" rx="20" fill="rgba(54,206,102,0.18)" stroke="rgba(54,206,102,0.45)" stroke-width="1.5"/>
-  <text x="104" y="403" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="800" fill="#86EFAC">OUT <tspan fill="rgba(255,255,255,0.5)">•</tspan> <tspan fill="#FFFFFF">${escXml(depDateShort)}</tspan></text>
-  <rect x="838" y="376" width="156" height="40" rx="20" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
-  <text x="916" y="403" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#E2E8F0">${escXml(originCode)} <tspan fill="#36CE66">&#8594;</tspan> ${escXml(destCode)}</text>
+  <rect x="86" y="376" width="168" height="40" rx="20" fill="rgba(54,206,102,0.18)" stroke="rgba(54,206,102,0.45)" stroke-width="1.5"/>
+  <text x="170" y="403" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#86EFAC">ROUND-TRIP</text>
+  <rect x="${sqDepPillX}" y="376" width="${sqDepPillW}" height="40" rx="20" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+  <text x="${sqDepPillX + sqDepPillW / 2}" y="403" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#FFFFFF">${escXml(depDateShort)}</text>
   <text x="86" y="474" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="800" fill="#FFFFFF">${escXml(outDepText)}${outSched.duration ? `<tspan fill="rgba(255,255,255,0.38)">  •  </tspan><tspan font-size="32" fill="#36CE66">${escXml(outSched.duration)}</tspan>` : ""}</text>
   <text x="86" y="528" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="600" fill="#CBD5E1">${escXml(outboundAirline)}  <tspan fill="rgba(255,255,255,0.35)">•</tspan>  <tspan fill="#A7F3D0">${escXml(rawStops)}</tspan></text>
 
   <rect x="56" y="590" width="968" height="220" rx="22" fill="rgba(255,255,255,0.09)" stroke="rgba(196,181,253,0.48)" stroke-width="2"/>
-  <rect x="86" y="620" width="248" height="40" rx="20" fill="rgba(196,181,253,0.18)" stroke="rgba(196,181,253,0.45)" stroke-width="1.5"/>
-  <text x="104" y="647" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="800" fill="#DDD6FE">RET <tspan fill="rgba(255,255,255,0.5)">•</tspan> <tspan fill="#FFFFFF">${escXml(retDateShort)}</tspan></text>
-  <rect x="838" y="620" width="156" height="40" rx="20" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
-  <text x="916" y="647" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#E2E8F0">${escXml(destCode)} <tspan fill="#DDD6FE">&#8594;</tspan> ${escXml(originCode)}</text>
+  <rect x="86" y="620" width="136" height="40" rx="20" fill="rgba(196,181,253,0.18)" stroke="rgba(196,181,253,0.45)" stroke-width="1.5"/>
+  <text x="154" y="647" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#DDD6FE">RETURN</text>
+  <rect x="${sqRetPillX}" y="620" width="${sqRetPillW}" height="40" rx="20" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+  <text x="${sqRetPillX + sqRetPillW / 2}" y="647" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#FFFFFF">${escXml(retDateShort)}</text>
   <text x="86" y="718" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="800" fill="#FFFFFF">${escXml(retDepText)}${retSched.duration ? `<tspan fill="rgba(255,255,255,0.38)">  •  </tspan><tspan font-size="32" fill="#FCD34D">${escXml(retSched.duration)}</tspan>` : ""}</text>
   <text x="86" y="772" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="600" fill="#CBD5E1">${escXml(returnAirline)}  <tspan fill="rgba(255,255,255,0.35)">•</tspan>  <tspan fill="#DDD6FE">${escXml(rawStops)}</tspan></text>`
       : `
   <rect x="56" y="380" width="968" height="320" rx="22" fill="rgba(255,255,255,0.09)" stroke="rgba(54,206,102,0.52)" stroke-width="2"/>
-  <rect x="86" y="420" width="260" height="42" rx="21" fill="rgba(54,206,102,0.18)" stroke="rgba(54,206,102,0.45)" stroke-width="1.5"/>
-  <text x="106" y="448" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="800" fill="#86EFAC">ONE-WAY <tspan fill="rgba(255,255,255,0.5)">•</tspan> <tspan fill="#FFFFFF">${escXml(depDateShort)}</tspan></text>
-  <rect x="838" y="420" width="156" height="42" rx="21" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
-  <text x="916" y="448" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#E2E8F0">${escXml(originCode)} <tspan fill="#36CE66">&#8594;</tspan> ${escXml(destCode)}</text>
+  <rect x="86" y="420" width="144" height="42" rx="21" fill="rgba(54,206,102,0.18)" stroke="rgba(54,206,102,0.45)" stroke-width="1.5"/>
+  <text x="158" y="448" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#86EFAC">ONE-WAY</text>
+  <rect x="${sqDepPillX}" y="420" width="${sqDepPillW}" height="42" rx="21" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+  <text x="${sqDepPillX + sqDepPillW / 2}" y="448" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#FFFFFF">${escXml(depDateShort)}</text>
   <text x="86" y="544" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="800" fill="#FFFFFF">${escXml(outDepText)}${outSched.duration ? `<tspan fill="rgba(255,255,255,0.38)">  •  </tspan><tspan font-size="36" fill="#36CE66">${escXml(outSched.duration)}</tspan>` : ""}</text>
   <text x="86" y="618" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="600" fill="#CBD5E1">${escXml(outboundAirline)}  <tspan fill="rgba(255,255,255,0.35)">•</tspan>  <tspan fill="#A7F3D0">${escXml(fbPax)}</tspan></text>`;
 
@@ -477,21 +495,26 @@ function normalizeOgAirlineName(raw: string): string {
     });
   }
 
+  const rtDepPillW191 = Math.max(132, Math.min(200, approxTextWidth(depDateShort, 16, "bold") + 34));
+  const rtRetPillW191 = Math.max(132, Math.min(200, approxTextWidth(retDateShort, 16, "bold") + 34));
+  const rtDepPillX191 = 566 - rtDepPillW191;
+  const rtRetPillX191 = 1114 - rtRetPillW191;
+
   const middleSvg = isRoundTrip
     ? `<!-- Round-Trip Option A (Refined): Airport Subtitle + 2-Column Legs with Full Dates & Airlines -->
   <text x="64" y="274" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="600" fill="#E2E8F0"><tspan font-weight="800" fill="#6EE7B7">${escXml(originCode)}</tspan> ${escXml(rawOrigAirport)}  <tspan font-weight="800" fill="#36CE66">&#8644;</tspan>  <tspan font-weight="800" fill="#6EE7B7">${escXml(destCode)}</tspan> ${escXml(rawDestAirport)}</text>
 
   <rect x="64" y="294" width="524" height="126" rx="16" fill="rgba(255,255,255,0.1)" stroke="rgba(54,206,102,0.52)" stroke-width="1.5"/>
-  <text x="88" y="330" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="800" fill="#36CE66">OUT  <tspan fill="rgba(255,255,255,0.45)">•</tspan>  <tspan font-weight="700" fill="#E2E8F0">${escXml(depDateShort)}</tspan></text>
-  <rect x="438" y="308" width="128" height="30" rx="15" fill="rgba(54,206,102,0.16)" stroke="rgba(54,206,102,0.45)" stroke-width="1"/>
-  <text x="502" y="329" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="800" fill="#6EE7B7">${escXml(originCode)} &#8594; ${escXml(destCode)}</text>
+  <text x="88" y="330" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="800" fill="#36CE66">ROUND-TRIP</text>
+  <rect x="${rtDepPillX191}" y="308" width="${rtDepPillW191}" height="30" rx="15" fill="rgba(54,206,102,0.16)" stroke="rgba(54,206,102,0.45)" stroke-width="1"/>
+  <text x="${rtDepPillX191 + rtDepPillW191 / 2}" y="329" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">${escXml(depDateShort)}</text>
   <text x="88" y="372" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="800" fill="#FFFFFF">${escXml(outDepText)}${outSched.duration ? `<tspan fill="rgba(255,255,255,0.4)">  •  </tspan><tspan font-size="25" fill="#36CE66">${escXml(outSched.duration)}</tspan>` : ""}</text>
   <text x="88" y="404" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#E2E8F0">${escXml(outboundAirline)}</text>
 
   <rect x="612" y="294" width="524" height="126" rx="16" fill="rgba(255,255,255,0.1)" stroke="rgba(196,181,253,0.48)" stroke-width="1.5"/>
-  <text x="636" y="330" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="800" fill="#DDD6FE">RET  <tspan fill="rgba(255,255,255,0.45)">•</tspan>  <tspan font-weight="700" fill="#E2E8F0">${escXml(retDateShort)}</tspan></text>
-  <rect x="986" y="308" width="128" height="30" rx="15" fill="rgba(196,181,253,0.16)" stroke="rgba(196,181,253,0.45)" stroke-width="1"/>
-  <text x="1050" y="329" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="800" fill="#E9D5FF">${escXml(destCode)} &#8594; ${escXml(originCode)}</text>
+  <text x="636" y="330" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="800" fill="#DDD6FE">RETURN</text>
+  <rect x="${rtRetPillX191}" y="308" width="${rtRetPillW191}" height="30" rx="15" fill="rgba(196,181,253,0.16)" stroke="rgba(196,181,253,0.45)" stroke-width="1"/>
+  <text x="${rtRetPillX191 + rtRetPillW191 / 2}" y="329" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">${escXml(retDateShort)}</text>
   <text x="636" y="372" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="800" fill="#FFFFFF">${escXml(retDepText)}${retSched.duration ? `<tspan fill="rgba(255,255,255,0.4)">  •  </tspan><tspan font-size="25" fill="#FCD34D">${escXml(retSched.duration)}</tspan>` : ""}</text>
   <text x="636" y="404" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#E2E8F0">${escXml(returnAirline)}</text>`
     : `<!-- One-Way Option A: Timeline Strip with Official Origin & Destination Airport Names -->

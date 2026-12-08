@@ -232,6 +232,32 @@ function statusLabel(status: BlogStatus): string {
   }
 }
 
+type StudioMode = "editor" | "automation" | "facebook" | "gear" | "media";
+
+const TAB_QUERY_TO_MODE: Record<string, StudioMode> = {
+  articles: "editor",
+  editor: "editor",
+  research: "automation",
+  automation: "automation",
+  media: "media",
+  facebook: "facebook",
+  gear: "gear",
+};
+
+const MODE_TO_TAB_QUERY: Record<StudioMode, string> = {
+  editor: "articles",
+  automation: "research",
+  media: "media",
+  facebook: "facebook",
+  gear: "gear",
+};
+
+function readStudioModeFromUrl(): StudioMode {
+  if (typeof window === "undefined") return "editor";
+  const raw = new URLSearchParams(window.location.search).get("tab")?.trim().toLowerCase() || "";
+  return TAB_QUERY_TO_MODE[raw] || "editor";
+}
+
 export function AdminBlogStudio() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
@@ -249,7 +275,29 @@ export function AdminBlogStudio() {
     archived: 0,
   });
   const [storageMode, setStorageMode] = useState<"supabase" | "local_dev">("local_dev");
-  const [studioMode, setStudioMode] = useState<"editor" | "automation" | "facebook" | "gear" | "media">("editor");
+  const [studioMode, setStudioMode] = useState<StudioMode>(readStudioModeFromUrl);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const nextTabParam = MODE_TO_TAB_QUERY[studioMode];
+    if (url.searchParams.get("tab") !== nextTabParam) {
+      url.searchParams.set("tab", nextTabParam);
+    }
+    if (studioMode !== "facebook") {
+      url.searchParams.delete("sub");
+    }
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [studioMode]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      setStudioMode(readStudioModeFromUrl());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   const [queuedCount, setQueuedCount] = useState(0);
   const [activeTab, setActiveTab] = useState<"all" | BlogStatus>("all");
   const [form, setForm] = useState<EditorFormState>(EMPTY_FORM);
