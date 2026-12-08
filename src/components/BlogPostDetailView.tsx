@@ -15,6 +15,7 @@ import {
   type BlogLang,
 } from "@/lib/blog-i18n";
 import { extractTocFromBlocks, parseBlogMarkdown } from "@/lib/blog-markdown";
+import { extractAllFaqItems } from "@/lib/blog-seo-audit";
 import type { BlogPost } from "@/lib/blog-types";
 
 function formatPublishDate(iso: string | null, lang: BlogLang): string {
@@ -73,13 +74,14 @@ export function BlogPostDetailView({
     mainEntityOfPage: `${siteUrl}${postPath}`,
   };
 
+  const faqItems = extractAllFaqItems(post);
   const faqLd =
-    post.faqs_json.length > 0
+    faqItems.length > 0
       ? {
           "@context": "https://schema.org",
           "@type": "FAQPage",
           inLanguage: lang,
-          mainEntity: post.faqs_json.map((f) => ({
+          mainEntity: faqItems.map((f) => ({
             "@type": "Question",
             name: f.question,
             acceptedAnswer: { "@type": "Answer", text: f.answer },

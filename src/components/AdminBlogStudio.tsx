@@ -14,6 +14,7 @@ import {
   extractYouTubeId,
   replaceMarkdownH2Section,
 } from "@/lib/blog-markdown";
+import { auditBlogPostSeo } from "@/lib/blog-seo-audit";
 
 const AdminAutomationPanel = dynamic(
   () => import("@/components/AdminAutomationPanel").then((m) => m.AdminAutomationPanel),
@@ -60,6 +61,8 @@ interface EditorFormState {
   h1: string;
   meta_title: string;
   meta_description: string;
+  og_title: string;
+  og_description: string;
   excerpt: string;
   cover_image_url: string;
   cover_image_alt: string;
@@ -86,6 +89,8 @@ const EMPTY_FORM: EditorFormState = {
   h1: "",
   meta_title: "",
   meta_description: "",
+  og_title: "",
+  og_description: "",
   excerpt: "",
   cover_image_url: "",
   cover_image_alt: "",
@@ -114,6 +119,8 @@ function postToForm(p: BlogPost): EditorFormState {
     h1: p.h1,
     meta_title: p.meta_title,
     meta_description: p.meta_description,
+    og_title: p.og_title || "",
+    og_description: p.og_description || "",
     excerpt: p.excerpt,
     cover_image_url: p.cover_image_url,
     cover_image_alt: p.cover_image_alt,
@@ -130,74 +137,6 @@ function postToForm(p: BlogPost): EditorFormState {
     ai_provider: p.ai_provider || "",
     admin_notes: p.admin_notes || "",
     author_name: p.author_name || "FareTarget Editorial",
-  };
-}
-
-function computeClientSeoAudit(f: EditorFormState): BlogSeoAudit {
-  const cleanSlug = f.slug
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  const h1Ok = f.h1.trim().length >= 8;
-  const slugOk = cleanSlug.length >= 3;
-  const metaTitleOk = f.meta_title.trim().length >= 10;
-  const mdLen = f.meta_description.trim().length;
-  const mdOk = mdLen >= 80 && mdLen <= 165;
-  const h2Count = (f.content_markdown.match(/^##\s+.+$/gm) || []).length;
-
-  let inlineImageCount = 0;
-  let missingInlineAltCount = 0;
-  const imgRe = /!\[([^\]]*)\]\(([^)]+)\)/g;
-  let m: RegExpExecArray | null;
-  while ((m = imgRe.exec(f.content_markdown || "")) !== null) {
-    inlineImageCount += 1;
-    if (!m[1] || !m[1].trim()) missingInlineAltCount += 1;
-  }
-
-  const hasCover = f.cover_image_url.trim().length > 0;
-  const hasCoverAlt = !hasCover || f.cover_image_alt.trim().length >= 3;
-  const tagsList = f.tagsText
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
-  const refsList = f.references_json.filter((r) => r.url.trim());
-
-  const errors: string[] = [];
-  const warnings: string[] = [];
-
-  if (!slugOk) errors.push("ต้องมี URL Slug ภาษาอังกฤษอย่างน้อย 3 ตัวอักษร");
-  if (!h1Ok) errors.push("ต้องระบุ H1 อย่างน้อย 8 ตัวอักษร");
-  if (f.content_markdown.trim().length < 80) errors.push("เนื้อหายังสั้นเกินไป (< 80 ตัวอักษร)");
-  if (hasCover && !hasCoverAlt) errors.push("รูปปกยังขาด Alt Text");
-  if (missingInlineAltCount > 0) {
-    errors.push(`มีรูปในเนื้อหา ${missingInlineAltCount} รูปที่ยังไม่มี Alt Text`);
-  }
-
-  if (!metaTitleOk) warnings.push("แนะนำตั้ง Meta Title ให้ครบ");
-  if (!mdOk) warnings.push(`Meta Description ยาว ${mdLen} ตัวอักษร (แนะนำ 120–160)`);
-  if (h2Count < 2) warnings.push(`ควรมีหัวข้อย่อย H2 อย่างน้อย 2 จุด (ตอนนี้ ${h2Count})`);
-  if (!hasCover) warnings.push("แนะนำอัปโหลดรูปปก (1200×630)");
-  if (tagsList.length === 0) warnings.push("แนะนำเพิ่ม Tags อย่างน้อย 1 คำ");
-  if (refsList.length === 0) warnings.push("แนะนำเพิ่มแหล่งอ้างอิง (References)");
-
-  return {
-    hasH1: h1Ok,
-    hasSlug: slugOk,
-    hasMetaTitle: metaTitleOk,
-    metaDescriptionLength: mdLen,
-    metaDescriptionOk: mdOk,
-    h2Count,
-    hasMinH2: h2Count >= 2,
-    hasCoverImage: hasCover,
-    hasCoverAlt,
-    inlineImageCount,
-    missingInlineAltCount,
-    hasTags: tagsList.length > 0,
-    hasReferences: refsList.length > 0,
-    canPublish: errors.length === 0,
-    errors,
-    warnings,
   };
 }
 
@@ -341,12 +280,39 @@ export function AdminBlogStudio() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const h1InputRef = useRef<HTMLInputElement | null>(null);
   const slugInputRef = useRef<HTMLInputElement | null>(null);
+  const metaTitleRef = useRef<HTMLInputElement | null>(null);
   const metaDescRef = useRef<HTMLTextAreaElement | null>(null);
+  const ogTitleRef = useRef<HTMLTextAreaElement | null>(null);
+  const ogDescRef = useRef<HTMLTextAreaElement | null>(null);
   const coverAltRef = useRef<HTMLInputElement | null>(null);
   const tagsInputRef = useRef<HTMLInputElement | null>(null);
   const deepLinkedRef = useRef(false);
+  const [slugOverrideUnlocked, setSlugOverrideUnlocked] = useState(false);
+  const [generatingOgDraft, setGeneratingOgDraft] = useState(false);
 
-  const seoAudit = useMemo(() => computeClientSeoAudit(form), [form]);
+  const seoAudit: BlogSeoAudit = useMemo(
+    () =>
+      auditBlogPostSeo({
+        id: form.id,
+        slug: form.slug,
+        lang: form.lang,
+        h1: form.h1,
+        meta_title: form.meta_title,
+        meta_description: form.meta_description,
+        og_title: form.og_title,
+        og_description: form.og_description,
+        cover_image_url: form.cover_image_url,
+        cover_image_alt: form.cover_image_alt,
+        tags: form.tagsText
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+        content_markdown: form.content_markdown,
+        faqs_json: form.faqs_json,
+        references_json: form.references_json,
+      }),
+    [form]
+  );
 
   useEffect(() => {
     setFactCheckReport(null);
@@ -356,6 +322,7 @@ export function AdminBlogStudio() {
     setAiSelectedH2Idx(0);
     setShowAiPreviewModal(false);
     setAiPreviewVersion("new");
+    setSlugOverrideUnlocked(false);
   }, [form.id]);
 
   const handleRunFactCheck = async () => {
@@ -464,7 +431,10 @@ export function AdminBlogStudio() {
     sectionIndex: number;
     sectionHeading: string;
     proposedH1: string;
+    proposedMetaTitle?: string;
     proposedMetaDesc: string;
+    proposedOgTitle?: string;
+    proposedOgDesc?: string;
     proposedMarkdown: string;
     assistantNote: string;
     groundingUsed: boolean;
@@ -531,7 +501,10 @@ export function AdminBlogStudio() {
         body: JSON.stringify({
           action: "rewrite",
           h1: form.h1,
+          meta_title: form.meta_title,
           meta_description: form.meta_description,
+          og_title: form.og_title,
+          og_description: form.og_description,
           content_markdown: form.content_markdown,
           instruction: promptToSend,
           scope: activeScope,
@@ -548,7 +521,10 @@ export function AdminBlogStudio() {
         scope?: "full" | "section";
         sectionHeading?: string;
         h1?: string;
+        meta_title?: string;
         meta_description?: string;
+        og_title?: string;
+        og_description?: string;
         content_markdown?: string;
         assistantNote?: string;
         sources?: Array<{ title: string; url: string }>;
@@ -594,7 +570,10 @@ export function AdminBlogStudio() {
         sectionIndex: sectionIdx,
         sectionHeading: targetSec?.headingLine || "",
         proposedH1: json.h1 || form.h1,
+        proposedMetaTitle: json.meta_title || form.meta_title,
         proposedMetaDesc: json.meta_description || form.meta_description,
+        proposedOgTitle: json.og_title || form.og_title,
+        proposedOgDesc: json.og_description || form.og_description,
         proposedMarkdown: json.content_markdown,
         assistantNote,
         groundingUsed: Boolean(json.groundingUsed),
@@ -642,10 +621,22 @@ export function AdminBlogStudio() {
     setForm((prev) => ({
       ...prev,
       h1: aiPendingProposal.scope === "full" ? aiPendingProposal.proposedH1 || prev.h1 : prev.h1,
+      meta_title:
+        aiPendingProposal.scope === "full"
+          ? aiPendingProposal.proposedMetaTitle || prev.meta_title
+          : prev.meta_title,
       meta_description:
         aiPendingProposal.scope === "full"
           ? aiPendingProposal.proposedMetaDesc || prev.meta_description
           : prev.meta_description,
+      og_title:
+        aiPendingProposal.scope === "full"
+          ? aiPendingProposal.proposedOgTitle || prev.og_title
+          : prev.og_title,
+      og_description:
+        aiPendingProposal.scope === "full"
+          ? aiPendingProposal.proposedOgDesc || prev.og_description
+          : prev.og_description,
       content_markdown: nextMarkdown,
       references_json:
         addedRefs.length > 0 ? [...prev.references_json, ...addedRefs] : prev.references_json,
@@ -660,6 +651,61 @@ export function AdminBlogStudio() {
           ? `นำเนื้อหาฉบับปรับปรุงลงใน Editor และเพิ่มแหล่งอ้างอิงใหม่ ${addedRefs.length} รายการเข้า References แล้ว`
           : "นำเนื้อหาฉบับปรับปรุงลงใน Editor เรียบร้อยแล้ว ตรวจทานและกดบันทึก/Publish ได้เลย",
     });
+  };
+
+  const handleAutoDraftOg = async (target: "og_title" | "og_description" | "both" = "both") => {
+    setGeneratingOgDraft(true);
+    setBannerMsg(null);
+    try {
+      const resp = await fetch("/api/admin/posts/ai-assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "og_draft",
+          h1: form.h1,
+          meta_title: form.meta_title,
+          meta_description: form.meta_description,
+          content_markdown: form.content_markdown,
+          lang: form.lang,
+          origin: form.cta_origin,
+          dest: form.cta_dest,
+        }),
+      });
+      const json = (await resp.json()) as {
+        og_title?: string;
+        og_description?: string;
+        error?: string;
+      };
+      if (!resp.ok || (!json.og_title && !json.og_description)) {
+        setBannerMsg({
+          type: "err",
+          text: json.error || `AI ร่าง OG Metadata ไม่สำเร็จ (HTTP ${resp.status})`,
+        });
+        return;
+      }
+      setForm((prev) => ({
+        ...prev,
+        og_title:
+          target === "og_description" && prev.og_title.trim()
+            ? prev.og_title
+            : json.og_title || prev.og_title,
+        og_description:
+          target === "og_title" && prev.og_description.trim()
+            ? prev.og_description
+            : json.og_description || prev.og_description,
+      }));
+      setBannerMsg({
+        type: "ok",
+        text: "ร่าง OG Title / OG Description แยกเฉพาะสำหรับ Social Share เรียบร้อยแล้ว",
+      });
+    } catch (err) {
+      setBannerMsg({
+        type: "err",
+        text: err instanceof Error ? err.message : "AI ร่าง OG Metadata ไม่สำเร็จ",
+      });
+    } finally {
+      setGeneratingOgDraft(false);
+    }
   };
 
   const handleGenerateImagePrompt = async () => {
@@ -1339,6 +1385,8 @@ export function AdminBlogStudio() {
         h1: form.h1,
         meta_title: form.meta_title || form.h1,
         meta_description: form.meta_description || form.excerpt,
+        og_title: form.og_title,
+        og_description: form.og_description,
         excerpt: form.excerpt,
         cover_image_url: form.cover_image_url,
         cover_image_alt: form.cover_image_alt,
@@ -1375,6 +1423,7 @@ export function AdminBlogStudio() {
       }
 
       setForm(postToForm(json.post));
+      setSlugOverrideUnlocked(false);
       await loadPosts();
       setBannerMsg({
         type: "ok",
@@ -1415,6 +1464,8 @@ export function AdminBlogStudio() {
         h1: form.h1,
         meta_title: form.meta_title,
         meta_description: form.meta_description,
+        og_title: form.og_title,
+        og_description: form.og_description,
         excerpt: form.excerpt,
         cover_image_url: form.cover_image_url,
         cover_image_alt: form.cover_image_alt,
@@ -1516,14 +1567,20 @@ export function AdminBlogStudio() {
   }, [posts, activeTab, queueSearch]);
 
   const seoChecksList = [
-    { key: "h1", ok: seoAudit.hasH1, lbl: "H1" },
+    { key: "word_count", ok: seoAudit.wordCountOk, lbl: `คำ ${seoAudit.wordCount}/800+` },
+    { key: "h1", ok: seoAudit.hasH1 && seoAudit.h1CountValid, lbl: "H1" },
     { key: "slug", ok: seoAudit.hasSlug, lbl: "URL Slug" },
-    { key: "meta_desc", ok: seoAudit.metaDescriptionOk, lbl: `Meta Desc (${seoAudit.metaDescriptionLength}/160)` },
-    { key: "h2", ok: seoAudit.hasMinH2, lbl: `H2 (${seoAudit.h2Count})` },
+    { key: "h2", ok: seoAudit.h2RangeOk, lbl: `H2 (${seoAudit.h2Count}/3–8)` },
+    { key: "h3", ok: seoAudit.h3HierarchyOk, lbl: "H3 Hierarchy" },
+    { key: "meta_title", ok: seoAudit.metaTitleOk, lbl: `SEO Title (${seoAudit.metaTitleLength})` },
+    { key: "meta_desc", ok: seoAudit.metaDescriptionOk, lbl: `Meta Desc (${seoAudit.metaDescriptionLength})` },
+    { key: "og_title", ok: seoAudit.ogTitleOk, lbl: `OG Title (${seoAudit.ogTitleLength})` },
+    { key: "og_desc", ok: seoAudit.ogDescriptionOk, lbl: `OG Desc (${seoAudit.ogDescriptionLength})` },
+    { key: "internal_links", ok: seoAudit.internalLinksOk, lbl: `Links (${seoAudit.internalLinkCount}/2+)` },
     { key: "cover", ok: seoAudit.hasCoverImage && seoAudit.hasCoverAlt, lbl: "Cover + Alt" },
     { key: "inline_alt", ok: seoAudit.missingInlineAltCount === 0, lbl: `Inline Alts (${seoAudit.inlineImageCount})` },
-    { key: "tags", ok: seoAudit.hasTags, lbl: "Tags" },
-    { key: "refs", ok: seoAudit.hasReferences, lbl: "References" },
+    { key: "faqs", ok: seoAudit.faqsOk, lbl: `FAQs (${seoAudit.faqCount}/2+)` },
+    { key: "tags_refs", ok: seoAudit.hasTags && seoAudit.hasReferences && seoAudit.canonicalSchemaOk, lbl: "Tags & Refs" },
   ] as const;
 
   const seoPassedCount = seoChecksList.filter((c) => c.ok).length;
@@ -1546,7 +1603,7 @@ export function AdminBlogStudio() {
     if (key === "h1") {
       handleViewModeChange("edit");
       requestAnimationFrame(() => h1InputRef.current?.focus());
-    } else if (key === "h2" || key === "inline_alt") {
+    } else if (key === "word_count" || key === "h2" || key === "h3" || key === "internal_links" || key === "inline_alt") {
       handleViewModeChange("edit");
       requestAnimationFrame(() => markdownRef.current?.focus());
     } else if (key === "cover") {
@@ -1556,15 +1613,27 @@ export function AdminBlogStudio() {
       setInspectorHidden(false);
       setInspectorOpen((s) => ({ ...s, seo: true }));
       requestAnimationFrame(() => slugInputRef.current?.focus());
+    } else if (key === "meta_title") {
+      setInspectorHidden(false);
+      setInspectorOpen((s) => ({ ...s, seo: true }));
+      requestAnimationFrame(() => metaTitleRef.current?.focus());
     } else if (key === "meta_desc") {
       setInspectorHidden(false);
       setInspectorOpen((s) => ({ ...s, seo: true }));
       requestAnimationFrame(() => metaDescRef.current?.focus());
-    } else if (key === "tags") {
+    } else if (key === "og_title") {
+      setInspectorHidden(false);
+      setInspectorOpen((s) => ({ ...s, seo: true }));
+      requestAnimationFrame(() => ogTitleRef.current?.focus());
+    } else if (key === "og_desc") {
+      setInspectorHidden(false);
+      setInspectorOpen((s) => ({ ...s, seo: true }));
+      requestAnimationFrame(() => ogDescRef.current?.focus());
+    } else if (key === "tags_refs") {
       setInspectorHidden(false);
       setInspectorOpen((s) => ({ ...s, seo: true }));
       requestAnimationFrame(() => tagsInputRef.current?.focus());
-    } else if (key === "refs") {
+    } else if (key === "faqs") {
       setInspectorHidden(false);
       setInspectorOpen((s) => ({ ...s, conversion: true }));
     }
@@ -2043,32 +2112,92 @@ export function AdminBlogStudio() {
                   <span>ต้องแก้ไขก่อน Publish: {seoAudit.errors.join(" • ")}</span>
                 </div>
               )}
+              {form.slug.trim() && (
+                <div className="ta-ed-ext-verify-row">
+                  <a
+                    href={`https://search.google.com/test/rich-results?url=${encodeURIComponent(
+                      `https://faretarget.com${form.lang === "en" ? `/en/blog/${form.slug.trim()}` : `/blog/${form.slug.trim()}`}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ta-ed-ext-verify-btn"
+                  >
+                    <AdminIcon name="external_link" size={12} />
+                    <span>ตรวจสอบ Rich Results (Google)</span>
+                  </a>
+                  <a
+                    href={`https://developers.facebook.com/tools/debug/?q=${encodeURIComponent(
+                      `https://faretarget.com${form.lang === "en" ? `/en/blog/${form.slug.trim()}` : `/blog/${form.slug.trim()}`}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ta-ed-ext-verify-btn"
+                  >
+                    <AdminIcon name="external_link" size={12} />
+                    <span>ตรวจสอบ Facebook Debugger</span>
+                  </a>
+                </div>
+              )}
             </div>
 
-            <label className="ta-ed-field">
-              <span className="ta-ed-field-label">URL Slug (a-z, -) *</span>
+            <div className="ta-ed-field">
+              <div className="ta-ed-field-row">
+                <span className="ta-ed-field-label">URL Slug (a-z, -) *</span>
+                {form.status === "published" && (
+                  <span className="ta-ed-slug-status-badge">
+                    <AdminIcon name="lock" size={11} />
+                    <span>{slugOverrideUnlocked ? "ปลดล็อกชั่วคราว" : "ล็อก URL แล้ว"}</span>
+                  </span>
+                )}
+              </div>
               <input
                 ref={slugInputRef}
                 value={form.slug}
+                disabled={form.status === "published" && !slugOverrideUnlocked}
                 onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
                 placeholder="narita-vs-haneda"
-                className="ta-ed-input"
+                className={`ta-ed-input${
+                  form.status === "published" && !slugOverrideUnlocked ? " ta-ed-input-locked" : ""
+                }`}
               />
-            </label>
+              {form.status === "published" && (
+                <div className="ta-ed-slug-lock-box">
+                  <div className="ta-ed-slug-lock-msg">
+                    <AdminIcon name="lock" size={14} />
+                    <span>
+                      URL ถูกล็อกเนื่องจากบทความเผยแพร่แล้ว (การเปลี่ยน Slug จะทำให้อันดับ SEO และลิงก์เดิมเสีย)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSlugOverrideUnlocked((v) => !v)}
+                    className="ta-ed-slug-override-btn"
+                  >
+                    {slugOverrideUnlocked ? "ล็อกคืน" : "ปลดล็อกแก้ไข Slug ฉุกเฉิน"}
+                  </button>
+                </div>
+              )}
+            </div>
 
             <label className="ta-ed-field">
-              <span className="ta-ed-field-label">Meta Title</span>
+              <div className="ta-ed-field-row">
+                <span className="ta-ed-field-label">Meta Title (Google Search)</span>
+                <span className={`ta-ed-char-cnt${seoAudit.metaTitleOk ? " ok" : ""}`}>
+                  {form.meta_title.trim().length}/{form.lang === "en" ? 60 : 65}
+                </span>
+              </div>
               <input
+                ref={metaTitleRef}
                 value={form.meta_title}
                 onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))}
-                placeholder="Title บน Google Search"
+                placeholder="Title บน Google Search (50–65 ตัวอักษร)"
                 className="ta-ed-input"
               />
             </label>
 
             <label className="ta-ed-field">
               <div className="ta-ed-field-row">
-                <span className="ta-ed-field-label">Meta Description</span>
+                <span className="ta-ed-field-label">Meta Description (Google Search)</span>
                 <span
                   className={`ta-ed-char-cnt${
                     seoAudit.metaDescriptionOk ? " ok" : ""
@@ -2082,10 +2211,66 @@ export function AdminBlogStudio() {
                 rows={3}
                 value={form.meta_description}
                 onChange={(e) => setForm((p) => ({ ...p, meta_description: e.target.value }))}
-                placeholder="สรุปเนื้อหาสั้นๆ ดึงดูดคลิกบนหน้าค้นหา Google"
+                placeholder="สรุปเนื้อหาสั้นๆ ดึงดูดคลิกบนหน้าค้นหา Google (140–160 ตัวอักษร)"
                 className="ta-ed-textarea"
               />
             </label>
+
+            <div className="ta-ed-field">
+              <div className="ta-ed-field-row">
+                <span className="ta-ed-field-label">OG Title (Social)</span>
+                <div className="ta-ed-og-head-right">
+                  <span className={`ta-ed-char-cnt${seoAudit.ogTitleOk ? " ok" : ""}`}>
+                    {form.og_title.trim().length}/90
+                  </span>
+                  <button
+                    type="button"
+                    disabled={generatingOgDraft}
+                    onClick={() => void handleAutoDraftOg("og_title")}
+                    className="ta-ed-ai-mini-btn"
+                  >
+                    <AdminIcon name="sparkles" size={11} />
+                    <span>{generatingOgDraft ? "กำลังร่าง..." : "AI Auto-Draft"}</span>
+                  </button>
+                </div>
+              </div>
+              <textarea
+                ref={ogTitleRef}
+                rows={2}
+                value={form.og_title}
+                onChange={(e) => setForm((p) => ({ ...p, og_title: e.target.value }))}
+                placeholder="พาดหัวสำหรับแชร์ Facebook / X (แนะนำ 60–90 ตัวอักษร แยกจาก Meta Title)"
+                className="ta-ed-textarea"
+              />
+            </div>
+
+            <div className="ta-ed-field">
+              <div className="ta-ed-field-row">
+                <span className="ta-ed-field-label">OG Description (Social)</span>
+                <div className="ta-ed-og-head-right">
+                  <span className={`ta-ed-char-cnt${seoAudit.ogDescriptionOk ? " ok" : ""}`}>
+                    {form.og_description.trim().length}/200
+                  </span>
+                  <button
+                    type="button"
+                    disabled={generatingOgDraft}
+                    onClick={() => void handleAutoDraftOg("og_description")}
+                    className="ta-ed-ai-mini-btn"
+                  >
+                    <AdminIcon name="sparkles" size={11} />
+                    <span>{generatingOgDraft ? "กำลังร่าง..." : "AI Auto-Draft"}</span>
+                  </button>
+                </div>
+              </div>
+              <textarea
+                ref={ogDescRef}
+                rows={3}
+                value={form.og_description}
+                onChange={(e) => setForm((p) => ({ ...p, og_description: e.target.value }))}
+                placeholder="ข้อความเล่าเรื่อง 2 ประโยคสำหรับพรีวิวเวลาแชร์ (100–200 ตัวอักษร)"
+                className="ta-ed-textarea"
+              />
+            </div>
 
             <label className="ta-ed-field">
               <span className="ta-ed-field-label">หมวดหมู่</span>

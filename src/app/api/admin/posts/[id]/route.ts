@@ -52,9 +52,18 @@ export async function PATCH(
       slug: body.slug ?? existing.slug,
       status: body.status ?? existing.status,
       lang: body.lang ?? existing.lang,
+      translation_group_id:
+        body.translation_group_id !== undefined
+          ? body.translation_group_id
+          : existing.translation_group_id,
       h1: body.h1 ?? existing.h1,
       meta_title: body.meta_title ?? existing.meta_title,
       meta_description: body.meta_description ?? existing.meta_description,
+      og_title: body.og_title !== undefined ? body.og_title : existing.og_title ?? "",
+      og_description:
+        body.og_description !== undefined
+          ? body.og_description
+          : existing.og_description ?? "",
       excerpt: body.excerpt ?? existing.excerpt,
       cover_image_url: body.cover_image_url ?? existing.cover_image_url,
       cover_image_alt: body.cover_image_alt ?? existing.cover_image_alt,

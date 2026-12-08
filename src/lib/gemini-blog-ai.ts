@@ -29,6 +29,8 @@ export interface GeneratedDraftResult {
   h1: string;
   meta_title: string;
   meta_description: string;
+  og_title: string;
+  og_description: string;
   excerpt: string;
   category: string;
   tags: string[];
@@ -459,6 +461,16 @@ ${guideTipsSection}
     158
   );
 
+  const ogTitleRaw = `${h1} — เทียบราคาและเช็กลิสต์ก่อนจอง ${origName} ไป ${destName}`;
+  const ogTitle =
+    ogTitleRaw.length >= 60
+      ? ogTitleRaw.slice(0, 88).trim()
+      : `${ogTitleRaw} | คู่มือสแกนตั๋ว FareTarget`.slice(0, 88).trim();
+  const ogDescription = `${metaDescription} เจาะลึกจังหวะจอง ขั้นตอนเช็กค่าสัมภาระ และลิงก์สแกนราคาจริง ±3 วันบน FareTarget เพื่อลดต้นทุนการเดินทาง`.slice(
+    0,
+    195
+  );
+
   const infographic_spec = buildFallbackInfographic({
     topic: h1,
     category,
@@ -489,6 +501,8 @@ ${guideTipsSection}
     h1,
     meta_title: `${h1.slice(0, 44)} | FareTarget`,
     meta_description: metaDescription,
+    og_title: ogTitle,
+    og_description: ogDescription,
     excerpt: metaDescription,
     category,
     tags: [destCode, "เทคนิคจองตั๋ว", "เปรียบเทียบราคา", "FareTarget"],
@@ -581,15 +595,29 @@ Strictly follow EVERY rule below:
    - Open directly with **\`## ${lang === "en" ? "Executive Summary & Key Takeaways" : "สรุปผู้บริหาร (Executive Summary & Key Takeaways)"}\`**: concise bullet summary with verified data suitable for media/public citation.
    - Include 2–3 deep-dive analytical \`## H2\` sections featuring concrete cost anatomy (**Base Fare vs. Fuel Surcharge YQ/YR vs. Airport Tax / PSC**), structured Markdown comparison tables comparing outbound/return/round-trip fares & airlines/airports, and actionable traveler decision scenarios.
    - Conclude with **\`## ${lang === "en" ? "Methodology & Data Scope" : "ระเบียบวิธีเก็บข้อมูลและขอบเขตข้อมูล (Methodology & Data Scope)"}\`** explaining data sources, survey dates, baggage/tax baseline, and dynamic pricing caveats.
+   - **REI / Runners Need Editorial Framework (MANDATORY):**
+     - Target **>= 800 words** (use natural phrasing + Intl.Segmenter readable Thai/English prose).
+     - Open the Executive Summary with a **Problem-Outcome Executive Roadmap** clarifying who this guide is for and what decision it unlocks.
+     - Use **3–8 clear user-intent \`## H2\` headings** and supporting **\`### H3\` benchmark buckets** (never skip straight from content to H3 before an H2).
+     - Include **1–2 Myth-Busting callouts** formatted as Markdown blockquotes (e.g. \`> **เข้าใจผิดกันบ่อย (Myth Busting):** ...\`) challenging a common booking myth with factual fare logic.
+     - Include an **Actionable Pre-Booking Checklist** section with concise bullet points.
+     - Include **>= 2 contextual internal links** in Markdown linking to relevant FareTarget pages (e.g. \`/flights/bkk-tyo\`, \`/blog\`, \`/en/blog\`, or \`/#search\`).
+     - Provide **>= 2 high-value FAQs** in the \`faqs\` JSON field (and optionally an \`## FAQ\` section).
    - Place \`[ad]\` once on its own line in the middle, and place exactly one \`[scan origin="..." dest="..." label="..."]\` CTA shortcode on its OWN standalone line with blank lines above and below (NEVER inline inside a sentence; use localized human-readable city/country names in \`label="..."\`, never raw codes like \`BKK,DMK\` or \`COUNTRY_JP\`).
    - If a public YouTube video is attached, summarize actionable facts accurately and include \`[youtube id="VIDEO_ID" title="..."]\` if relevant.
-3. **Anti-Hallucination & Grounded Verification:**
+   - **Zero Raw Emojis Rule (STRICT):** NEVER emit Unicode emojis or pictographs anywhere in titles, headings, prose, FAQs, tags, or infographic fields.
+3. **SEO & Separate Open Graph Metadata Rules:**
+   - \`meta_title\`: ${lang === "en" ? "50-60 chars" : "50-65 chars"} ending cleanly with \`| FareTarget\`.
+   - \`meta_description\`: 140–160 chars concise value proposition with primary search keyword.
+   - \`og_title\`: **60–90 chars**, distinct from \`meta_title\` — write a curiosity/outcome-driven social headline tailored for Facebook/X feeds.
+   - \`og_description\`: **100–200 chars**, distinct from \`meta_description\` — write an engaging 2-sentence social narrative teasing key fare/strategy insights.
+4. **Anti-Hallucination & Grounded Verification:**
    - Ground facts strictly in Reference Extracts, attached YouTube video(s), \`pastedSourceText\`, FareTarget Benchmarks, and verified Google Search results.
    - If official figures for a future period (e.g., 2027 fuel surcharge / airport tax schedules) are not yet officially announced, explicitly write **"${lang === "en" ? "Pending official announcement" : "รอประกาศทางการ"}"** in tables/prose—NEVER fabricate or guess unannounced figures.
    - Populate authoritative E-E-A-T sources (e.g., IATA, CAAT / กพท., AOT / ทอท., official airline fee schedules) in \`references\`.
-4. **Output Format:** Output strictly a single JSON object matching \`requiredJsonShape\` — NO conversational commentary outside JSON.
-5. \`cover_image_prompt\` MUST be in English, describing clean travel/aviation visual photography with NO text, NO words, NO letters.
-6. \`infographic_spec\` MUST use natural localized ${lang === "en" ? "English" : "Thai"} city/country names (NEVER output raw codes like \`BKK,DMK\`, \`COUNTRY_JP\`, \`METRO_TYO\`, or Travelpayouts), set \`eyebrow\` to \`"PRICE RADAR"\` (or \`"ROUTE COMPARISON"\`/\`"SMART CHECKLIST"\`), and set \`footerNote\` to \`"faretarget.com"\`.`;
+5. **Output Format:** Output strictly a single JSON object matching \`requiredJsonShape\` — NO conversational commentary outside JSON.
+6. \`cover_image_prompt\` MUST be in English, describing clean travel/aviation visual photography with NO text, NO words, NO letters.
+7. \`infographic_spec\` & 3 Visual Concept Briefs: \`infographic_spec\` MUST use natural localized ${lang === "en" ? "English" : "Thai"} city/country names (NEVER raw codes like \`BKK,DMK\`, \`COUNTRY_JP\`, \`METRO_TYO\`), set \`eyebrow\` cleanly, set \`footerNote\` to \`"faretarget.com"\`, and in \`infographic_briefs\` provide 3 short 1200x630 visual concept specs using the FareTarget palette (#0a192f Deep Navy, #36ce66 Bright Emerald, #e6f7ed Soft Tint, zero emojis): Comparison Grid, Decision Flowchart, and Checklist Card.`;
 
   const userPrompt = JSON.stringify({
     task: `Research and draft 1 citation-worthy ${lang === "en" ? "English" : "Thai"} Industry Research Brief + InfographicSpec for Admin Review Queue`,
@@ -605,9 +633,16 @@ Strictly follow EVERY rule below:
     requiredJsonShape: {
       slug: "english-kebab-case-slug",
       h1: "Research-grade headline (20-85 chars)",
-      meta_title: "SEO title <= 60 chars | FareTarget",
-      meta_description: "Compelling meta description 125-155 chars",
+      meta_title: "SEO title 50-65 chars | FareTarget",
+      meta_description: "Action-oriented SEO meta description 140-160 chars",
+      og_title: "Distinct social feed curiosity hook 60-90 chars (separate from meta_title)",
+      og_description: "Distinct 2-sentence social share teaser 100-200 chars (separate from meta_description)",
       excerpt: "2-sentence Executive Summary preview",
+      infographic_briefs: [
+        "1. Comparison Grid (1200x630, #0a192f/#36ce66/#e6f7ed): ...",
+        "2. Decision Flowchart (1200x630, #0a192f/#36ce66/#e6f7ed): ...",
+        "3. Checklist Card (1200x630, #0a192f/#36ce66/#e6f7ed): ...",
+      ],
       tags: ["3 to 5 concise tags"],
       content_markdown:
         "Full Industry Research Markdown starting with ## สรุปผู้บริหาร (Executive Summary & Key Takeaways), deep-dive cost tables with explicit one-way/round-trip labels, [ad], standalone [scan ...], and ## ระเบียบวิธีเก็บข้อมูลและขอบเขตข้อมูล (Methodology & Data Scope)",
@@ -784,11 +819,24 @@ Strictly follow EVERY rule below:
   const coverAlt =
     String(parsed.cover_image_alt || "").trim() || fallback.cover_image_alt;
 
+  const rawOgTitle = String(parsed.og_title || fallback.og_title).trim().slice(0, 95);
+  const rawOgDescription = String(parsed.og_description || fallback.og_description)
+    .trim()
+    .slice(0, 210);
+  const infographicBriefs = Array.isArray(parsed.infographic_briefs)
+    ? (parsed.infographic_briefs as unknown[])
+        .map((item) => String(item || "").trim())
+        .filter(Boolean)
+        .slice(0, 3)
+    : [];
+
   return {
     slug: sanitizeSlug(String(parsed.slug || "")) || fallback.slug,
     h1: String(parsed.h1 || fallback.h1).trim(),
     meta_title: String(parsed.meta_title || fallback.meta_title).trim().slice(0, 80),
     meta_description: String(parsed.meta_description || fallback.meta_description).trim().slice(0, 165),
+    og_title: rawOgTitle,
+    og_description: rawOgDescription,
     excerpt: String(parsed.excerpt || fallback.excerpt).trim(),
     category: params.category || fallback.category,
     tags: tagsClean.length > 0 ? tagsClean : fallback.tags,
@@ -804,7 +852,7 @@ Strictly follow EVERY rule below:
     aiProviderMode: "gemini",
     modelUsed: usedModelName,
     mediaAnalyzedUrls,
-    admin_notes: `สร้างดราฟต์วิจัยโดย Google Gemini (${usedModelName}${groundingUsed ? " + Search Grounding" : ""}) + Reference URL (${params.extracts.filter((e) => e.fetched).length}/${params.extracts.length} แหล่ง${mediaAnalyzedUrls.length > 0 ? `, ดูคลิป YouTube ${mediaAnalyzedUrls.length} คลิป` : ""}) + ราคาอ้างอิง ${params.benchmarks.provider}${videoFallbackNote}${stockInspired.referenceUrls.length > 0 ? ` + Stock Photo Ref (${stockInspired.referenceUrls.join(", ")})` : ""} — กรุณาตรวจความถูกต้องก่อน Approve & Publish`,
+    admin_notes: `สร้างดราฟต์วิจัยโดย Google Gemini (${usedModelName}${groundingUsed ? " + Search Grounding" : ""}) + Reference URL (${params.extracts.filter((e) => e.fetched).length}/${params.extracts.length} แหล่ง${mediaAnalyzedUrls.length > 0 ? `, ดูคลิป YouTube ${mediaAnalyzedUrls.length} คลิป` : ""}) + ราคาอ้างอิง ${params.benchmarks.provider}${videoFallbackNote}${stockInspired.referenceUrls.length > 0 ? ` + Stock Photo Ref (${stockInspired.referenceUrls.join(", ")})` : ""}${infographicBriefs.length > 0 ? ` | Infographic Specs: ${infographicBriefs.join(" / ")}` : ""} — กรุณาตรวจความถูกต้องก่อน Approve & Publish`,
   };
 }
 

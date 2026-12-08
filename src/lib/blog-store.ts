@@ -1,12 +1,17 @@
+import {
+  auditBlogPostSeo,
+  extractInlineImageStats,
+} from "./blog-seo-audit";
 import type {
   BlogFaqItem,
   BlogPost,
   BlogReferenceItem,
-  BlogSeoAudit,
   BlogStatus,
   InfographicSpec,
   UpsertBlogPostInput,
 } from "./blog-types";
+
+export { auditBlogPostSeo, extractInlineImageStats };
 
 const g = globalThis as unknown as {
   __ftBlogPosts?: BlogPost[];
@@ -260,93 +265,6 @@ export function estimateReadingMinutes(markdown: string): number {
   return Math.max(1, Math.min(30, Math.round(approxUnits / 200) || 1));
 }
 
-export function extractInlineImageStats(markdown: string): {
-  inlineImageCount: number;
-  missingInlineAltCount: number;
-} {
-  const imgRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
-  let inlineImageCount = 0;
-  let missingInlineAltCount = 0;
-  let match: RegExpExecArray | null;
-  while ((match = imgRegex.exec(markdown || "")) !== null) {
-    inlineImageCount += 1;
-    if (!match[1] || !match[1].trim()) {
-      missingInlineAltCount += 1;
-    }
-  }
-  return { inlineImageCount, missingInlineAltCount };
-}
-
-export function auditBlogPostSeo(post: Partial<BlogPost>): BlogSeoAudit {
-  const h1 = (post.h1 || "").trim();
-  const slug = sanitizeSlug(post.slug || "");
-  const metaTitle = (post.meta_title || "").trim();
-  const metaDesc = (post.meta_description || "").trim();
-  const markdown = post.content_markdown || "";
-  const coverUrl = (post.cover_image_url || "").trim();
-  const coverAlt = (post.cover_image_alt || "").trim();
-  const tags = Array.isArray(post.tags) ? post.tags.filter((t) => String(t).trim()) : [];
-  const refs = Array.isArray(post.references_json)
-    ? post.references_json.filter((r) => r && String(r.url || "").trim())
-    : [];
-
-  const h2Matches = markdown.match(/^##\s+.+$/gm) || [];
-  const h2Count = h2Matches.length;
-  const { inlineImageCount, missingInlineAltCount } = extractInlineImageStats(markdown);
-
-  const hasH1 = h1.length >= 8;
-  const hasSlug = slug.length >= 3;
-  const hasMetaTitle = metaTitle.length >= 10;
-  const metaDescriptionLength = metaDesc.length;
-  const metaDescriptionOk = metaDescriptionLength >= 80 && metaDescriptionLength <= 165;
-  const hasMinH2 = h2Count >= 2;
-  const hasCoverImage = coverUrl.length > 0;
-  const hasCoverAlt = !hasCoverImage || coverAlt.length >= 5;
-  const hasTags = tags.length >= 1;
-  const hasReferences = refs.length >= 1;
-
-  const errors: string[] = [];
-  const warnings: string[] = [];
-
-  if (!hasSlug) errors.push("ต้องระบุ URL Slug ภาษาอังกฤษอย่างน้อย 3 ตัวอักษร (a-z, 0-9, -)");
-  if (!hasH1) errors.push("ต้องระบุหัวข้อหลัก (H1) อย่างน้อย 8 ตัวอักษร");
-  if (markdown.trim().length < 80) errors.push("เนื้อหาบทความสั้นเกินไป (ควรอย่างน้อย 80 ตัวอักษร)");
-  if (hasCoverImage && coverAlt.length < 3) {
-    errors.push("รูปภาพปกต้องระบุ Alt Text สำหรับ SEO");
-  }
-  if (missingInlineAltCount > 0) {
-    errors.push(`พบรูปภาพในเนื้อหา ${missingInlineAltCount} รูปที่ยังไม่มี Alt Text (![alt](url))`);
-  }
-
-  if (!hasMetaTitle) warnings.push("ควรตั้ง Meta Title ให้ชัดเจน (25–60 ตัวอักษร)");
-  if (!metaDescriptionOk) {
-    warnings.push(`Meta Description ตอนนี้ยาว ${metaDescriptionLength} ตัวอักษร (แนะนำ 120–160 ตัวอักษร)`);
-  }
-  if (!hasMinH2) warnings.push(`ควรมีหัวข้อย่อย H2 อย่างน้อย 2 หัวข้อ (ปัจจุบันมี ${h2Count})`);
-  if (!hasCoverImage) warnings.push("แนะนำเพิ่มรูปภาพปก (1200×630) เพื่อใช้เวลาแชร์เข้า LINE / Facebook");
-  if (!hasTags) warnings.push("ควรใส่ Tags อย่างน้อย 1 รายการเพื่อช่วย Internal Linking");
-  if (!hasReferences) warnings.push("ควรระบุแหล่งอ้างอิง (References) เพื่อเสริมความน่าเชื่อถือ E-E-A-T");
-
-  return {
-    hasH1,
-    hasSlug,
-    hasMetaTitle,
-    metaDescriptionLength,
-    metaDescriptionOk,
-    h2Count,
-    hasMinH2,
-    hasCoverImage,
-    hasCoverAlt,
-    inlineImageCount,
-    missingInlineAltCount,
-    hasTags,
-    hasReferences,
-    canPublish: errors.length === 0,
-    errors,
-    warnings,
-  };
-}
-
 async function loadLocalStore(): Promise<BlogPost[]> {
   if (g.__ftBlogPosts && g.__ftBlogLoadedDisk) {
     return g.__ftBlogPosts;
@@ -402,6 +320,8 @@ function normalizeRowFromDb(r: Record<string, unknown>): BlogPost {
     h1: String(r.h1 || ""),
     meta_title: String(r.meta_title || r.h1 || ""),
     meta_description: String(r.meta_description || ""),
+    og_title: String(r.og_title || ""),
+    og_description: String(r.og_description || ""),
     excerpt: String(r.excerpt || ""),
     cover_image_url: String(r.cover_image_url || ""),
     cover_image_alt: String(r.cover_image_alt || ""),
@@ -628,6 +548,8 @@ export async function upsertBlogPost(input: UpsertBlogPostInput): Promise<BlogPo
     h1: (input.h1 || "").trim(),
     meta_title: (input.meta_title || input.h1 || "").trim(),
     meta_description: (input.meta_description || input.excerpt || "").trim(),
+    og_title: (input.og_title || "").trim(),
+    og_description: (input.og_description || "").trim(),
     excerpt: (input.excerpt || "").trim(),
     cover_image_url: (input.cover_image_url || "").trim(),
     cover_image_alt: (input.cover_image_alt || "").trim(),
@@ -715,11 +637,13 @@ export async function upsertBlogPost(input: UpsertBlogPostInput): Promise<BlogPo
     });
     if (!resp.ok) {
       const errTxt = await resp.text();
-      // Graceful fallback if 003_blog_automation.sql / 006_bilingual_blog.sql hasn't been executed or NOT NULL constraint hits
+      // Graceful fallback if 003/006/012 migrations haven't been executed or NOT NULL constraint hits
       if (
         errTxt.includes("infographic_json") ||
         errTxt.includes("ai_provider") ||
-        errTxt.includes("translation_group_id")
+        errTxt.includes("translation_group_id") ||
+        errTxt.includes("og_title") ||
+        errTxt.includes("og_description")
       ) {
         const legacyPayload = { ...payload };
         if (errTxt.includes("infographic_json")) {
@@ -731,6 +655,8 @@ export async function upsertBlogPost(input: UpsertBlogPostInput): Promise<BlogPo
         }
         if (errTxt.includes("ai_provider")) delete legacyPayload.ai_provider;
         if (errTxt.includes("translation_group_id")) delete legacyPayload.translation_group_id;
+        if (errTxt.includes("og_title")) delete legacyPayload.og_title;
+        if (errTxt.includes("og_description")) delete legacyPayload.og_description;
         resp = await fetch(endpoint, {
           method: isUpdate ? "PATCH" : "POST",
           headers: {
@@ -777,6 +703,8 @@ export async function upsertBlogPost(input: UpsertBlogPostInput): Promise<BlogPo
     h1: candidate.h1 || "",
     meta_title: candidate.meta_title || candidate.h1 || "",
     meta_description: candidate.meta_description || "",
+    og_title: candidate.og_title || prev?.og_title || "",
+    og_description: candidate.og_description || prev?.og_description || "",
     excerpt: candidate.excerpt || "",
     cover_image_url: candidate.cover_image_url || "",
     cover_image_alt: candidate.cover_image_alt || "",

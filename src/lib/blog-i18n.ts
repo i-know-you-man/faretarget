@@ -154,27 +154,39 @@ export function buildBlogPostMetadata(
 ): Metadata {
   const lang: BlogLang = post.lang === "en" ? "en" : "th";
   const canonical = getBlogPostPath(lang, post.slug);
-  const languages: Record<string, string> = {};
+  const seoTitle = (post.meta_title || "").trim() || post.h1;
+  const seoDescription = (post.meta_description || "").trim() || post.excerpt;
+  const ogTitle = (post.og_title || "").trim() || seoTitle;
+  const ogDescription = (post.og_description || "").trim() || seoDescription;
 
-  if (alternatePost) {
-    const thPath =
-      lang === "th" ? canonical : getBlogPostPath("th", alternatePost.slug);
-    const enPath =
-      lang === "en" ? canonical : getBlogPostPath("en", alternatePost.slug);
-    languages.th = thPath;
-    languages.en = enPath;
-    languages["x-default"] = thPath;
-  }
+  const languages: Record<string, string> = alternatePost
+    ? (() => {
+        const thPath =
+          lang === "th" ? canonical : getBlogPostPath("th", alternatePost.slug);
+        const enPath =
+          lang === "en" ? canonical : getBlogPostPath("en", alternatePost.slug);
+        return {
+          th: thPath,
+          en: enPath,
+          "x-default": thPath,
+        };
+      })()
+    : {
+        [lang]: canonical,
+        "x-default": canonical,
+      };
 
   return {
-    title: post.meta_title || post.h1,
-    description: post.meta_description || post.excerpt,
-    alternates: alternatePost
-      ? { canonical, languages }
-      : { canonical },
+    title: seoTitle,
+    description: seoDescription,
+    alternates: {
+      canonical,
+      languages,
+    },
     openGraph: {
-      title: post.meta_title || post.h1,
-      description: post.meta_description || post.excerpt,
+      title: ogTitle,
+      description: ogDescription,
+      siteName: "FareTarget",
       type: "article",
       locale: lang === "en" ? "en_US" : "th_TH",
       url: canonical,
@@ -193,8 +205,8 @@ export function buildBlogPostMetadata(
     },
     twitter: {
       card: "summary_large_image",
-      title: post.meta_title || post.h1,
-      description: post.meta_description || post.excerpt,
+      title: ogTitle,
+      description: ogDescription,
       images: post.cover_image_url ? [post.cover_image_url] : undefined,
     },
   };

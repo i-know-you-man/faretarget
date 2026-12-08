@@ -1,20 +1,14 @@
 # Current Task Spec
 
-- **Task ID / Name:** fix-gemini-404-fb-parser-and-ai-rewrite-silent-failure
-- **Domain / Context:** coding-logic
-- **Context File to Read:** `.agent-tasks/context/coding-logic.md`
+- **Task ID / Name:** upgrade-blog-seo-ruleset-editorial-template-and-og-metadata
+- **Domain / Context:** marketing-aff
+- **Context File to Read:** `.agent-tasks/context/marketing-aff.md`
 
 ## 1. Goal
-Fix the `Gemini HTTP 404` error on the `ให้ AI แกะโจทย์` button in `/admin/blog` (`Facebook & ตารางโพสต์ → 1. สแกนตอบคำถาม`), add Thai holiday date rules (specifically `"หลังสงกรานต์"` → `16–20 เม.ย.`), and fix the silent failure in `AI Research & Grounded Rewrite` so both AI features use a valid, unified Gemini model/endpoint and surface clear error messages when an API call fails.
-
-## 2. Target Files
-- `src/lib/gemini-text.ts` *(new)*
-- `src/lib/facebook-social.ts`
-- `src/lib/group-question-parser.ts`
-- `src/components/AdminFacebookPanel.tsx`
-- `src/app/api/admin/posts/ai-assist/route.ts`
-- `src/lib/gemini-blog-ai.ts`
-- `src/lib/blog-fact-check.ts`
-- `src/components/AdminBlogStudio.tsx`
-- `src/app/globals.css`
-- `.agent-tasks/CURRENT_TASK.md`, `.agent-tasks/context/coding-logic.md`, `.agent-tasks/HANDOFF.md`
+Implement the **Blog Article SEO Ruleset (2026)** and the **REI / Runners Need Editorial Template** across the FareTarget blog system:
+1. Document the universal standard in `.agent-tasks/context/marketing-aff.md`.
+2. Add separate **OG Title** (60–90 chars) and **OG Description** (100–200 chars) inputs in `/admin/blog` with AI Auto-Draft & DB migration/safe fallback.
+3. Freeze the **URL Slug** once an article is `published` (with lock SVG + warning + emergency override).
+4. Upgrade the **Pre-Publish SEO Checklist** to 14 rules (Thai word count via `Intl.Segmenter`, H1/H2/H3 structure, alt texts, internal links >= 2, OG metadata, FAQs >= 2) + 1-click Google Rich Results & Facebook Debugger links.
+5. Inject the **REI / Runners Need Editorial Template** & 3 infographic specifications into AI Draft & AI Rewrite prompts (zero raw emojis).
+6. Ensure `/blog/[slug]` and `/en/blog/[slug]` emit Article & FAQ JSON-LD schema, canonical, `hreflang`, and separate OG/Twitter tags.

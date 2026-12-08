@@ -61,6 +61,8 @@ export interface BlogPost {
   h1: string;
   meta_title: string;
   meta_description: string;
+  og_title?: string;
+  og_description?: string;
   excerpt: string;
   cover_image_url: string;
   cover_image_alt: string;
@@ -85,18 +87,34 @@ export interface BlogPost {
 
 export interface BlogSeoAudit {
   hasH1: boolean;
+  h1CountValid: boolean;
   hasSlug: boolean;
   hasMetaTitle: boolean;
+  metaTitleLength: number;
+  metaTitleOk: boolean;
   metaDescriptionLength: number;
   metaDescriptionOk: boolean;
+  ogTitleLength: number;
+  ogTitleOk: boolean;
+  ogDescriptionLength: number;
+  ogDescriptionOk: boolean;
+  wordCount: number;
+  wordCountOk: boolean;
   h2Count: number;
   hasMinH2: boolean;
+  h2RangeOk: boolean;
+  h3HierarchyOk: boolean;
   hasCoverImage: boolean;
   hasCoverAlt: boolean;
   inlineImageCount: number;
   missingInlineAltCount: number;
+  internalLinkCount: number;
+  internalLinksOk: boolean;
+  faqCount: number;
+  faqsOk: boolean;
   hasTags: boolean;
   hasReferences: boolean;
+  canonicalSchemaOk: boolean;
   canPublish: boolean;
   errors: string[];
   warnings: string[];
@@ -111,6 +129,8 @@ export interface UpsertBlogPostInput {
   h1: string;
   meta_title?: string;
   meta_description?: string;
+  og_title?: string;
+  og_description?: string;
   excerpt?: string;
   cover_image_url?: string;
   cover_image_alt?: string;

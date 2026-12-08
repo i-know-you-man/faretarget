@@ -32,10 +32,16 @@ function extractJsonObject(raw: string): Record<string, unknown> {
 function parseGroundedRewriteOutput(
   raw: string,
   fallbackH1: string,
-  fallbackMeta: string
+  fallbackMetaTitle: string,
+  fallbackMeta: string,
+  fallbackOgTitle: string,
+  fallbackOgDescription: string
 ): {
   h1: string;
+  meta_title: string;
   meta_description: string;
+  og_title: string;
+  og_description: string;
   content_markdown: string;
   assistantNote: string;
 } {
@@ -45,7 +51,10 @@ function parseGroundedRewriteOutput(
     if (md) {
       return {
         h1: String(parsed.h1 || fallbackH1).trim(),
+        meta_title: String(parsed.meta_title || fallbackMetaTitle).trim(),
         meta_description: String(parsed.meta_description || fallbackMeta).trim(),
+        og_title: String(parsed.og_title || fallbackOgTitle).trim(),
+        og_description: String(parsed.og_description || fallbackOgDescription).trim(),
         content_markdown: md,
         assistantNote: String(
           parsed.assistantNote || parsed.summary || "ปรับปรุงเนื้อหาตามคำสั่งเรียบร้อยแล้ว"
@@ -64,7 +73,10 @@ function parseGroundedRewriteOutput(
 
   return {
     h1: fallbackH1,
+    meta_title: fallbackMetaTitle,
     meta_description: fallbackMeta,
+    og_title: fallbackOgTitle,
+    og_description: fallbackOgDescription,
     content_markdown: stripped,
     assistantNote: "เรียบเรียงเนื้อหาจากผลลัพธ์ Grounded Search เรียบร้อยแล้ว",
   };
@@ -94,9 +106,12 @@ export async function POST(req: NextRequest) {
   }
 
   let body: {
-    action?: "rewrite" | "image_prompt" | "generate_cover";
+    action?: "rewrite" | "image_prompt" | "generate_cover" | "og_draft";
     h1?: string;
+    meta_title?: string;
     meta_description?: string;
+    og_title?: string;
+    og_description?: string;
     content_markdown?: string;
     instruction?: string;
     prompt?: string;
@@ -149,6 +164,77 @@ export async function POST(req: NextRequest) {
   const defaultModel = resolveGeminiTextModels()[0];
   const lang = body.lang === "en" ? "en" : "th";
   const todayIso = new Date().toISOString().slice(0, 10);
+
+  if (action === "og_draft") {
+    const h1Text = (body.h1 || "").trim();
+    const metaTitleText = (body.meta_title || "").trim();
+    const metaDescText = (body.meta_description || "").trim();
+    const mdExcerpt = (body.content_markdown || "").slice(0, 2000).trim();
+    if (!h1Text && !mdExcerpt) {
+      return NextResponse.json(
+        { error: "กรุณากรอก H1 หรือเนื้อหาบทความก่อนให้ AI ร่าง OG Title / Description" },
+        { status: 400 }
+      );
+    }
+
+    const ogPrompt = `You are a Senior Social Media & Growth Copywriter for FareTarget (faretarget.com).
+Language: ${lang === "en" ? "English" : "Thai"}
+
+Generate distinct Open Graph social sharing metadata for this travel/flight research article:
+- H1: ${h1Text || "-"}
+- SEO Meta Title (do NOT copy verbatim): ${metaTitleText || "-"}
+- SEO Meta Description (do NOT copy verbatim): ${metaDescText || "-"}
+- Route: ${body.origin || "BKK,DMK"} -> ${body.dest || "-"}
+- Content Excerpt: ${mdExcerpt || "-"}
+
+STRICT RULES:
+1. "og_title" MUST be 60 to 90 characters (measured by string length). Make it a curiosity-driven or clear-benefit social headline tailored for Facebook/X feeds (different angle from SEO meta_title).
+2. "og_description" MUST be 100 to 200 characters (measured by string length). Write a compelling 2-sentence social narrative teasing key fare takeaways and practical savings.
+3. ZERO raw emojis or pictographs anywhere in the output.
+4. Return strictly ONE JSON object: {"og_title":"...","og_description":"..."}`;
+
+    const aiResp = await callGeminiGenerateContent({
+      apiKey,
+      timeoutMs: 25_000,
+      payload: {
+        contents: [{ role: "user", parts: [{ text: ogPrompt }] }],
+        generationConfig: { temperature: 0.45, responseMimeType: "application/json" },
+      },
+    });
+
+    if (!aiResp.ok || !aiResp.data) {
+      return NextResponse.json(
+        {
+          error: aiResp.error || `Gemini error (${aiResp.status})`,
+          model: aiResp.model,
+        },
+        { status: 502 }
+      );
+    }
+
+    const raw = extractGeminiResponseText(aiResp.data);
+    try {
+      const parsed = extractJsonObject(raw);
+      const ogTitle = String(parsed.og_title || "").trim().slice(0, 95);
+      const ogDesc = String(parsed.og_description || "").trim().slice(0, 210);
+      if (!ogTitle || !ogDesc) {
+        return NextResponse.json(
+          { error: "AI ไม่ได้ส่งข้อความ og_title หรือ og_description กลับมา กรุณาลองใหม่" },
+          { status: 502 }
+        );
+      }
+      return NextResponse.json({
+        og_title: ogTitle,
+        og_description: ogDesc,
+        model: aiResp.model || defaultModel,
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "AI ส่งรูปแบบข้อมูล JSON สำหรับ OG Metadata ไม่ถูกต้อง กรุณาลองใหม่" },
+        { status: 502 }
+      );
+    }
+  }
 
   if (action === "image_prompt") {
     const prompt = `คุณคือ Creative Director ของเว็บ FareTarget (faretarget.com)
@@ -225,17 +311,25 @@ export async function POST(req: NextRequest) {
   const systemInstruction = `You are a Principal Aviation Market Research Editor for FareTarget (faretarget.com). Today's date is ${todayIso}.
 Mandatory Rules for EVERY rewrite:
 1. **Price Context Precision:** Every ticket price mentioned in prose or tables MUST explicitly specify whether it is **ราคาเที่ยวเดียว (ขาไป)**, **ราคาเที่ยวเดียว (ขากลับ)**, or **ราคาไป-กลับ (ทั้งสองขา)** (or EN equivalent: one-way outbound, one-way return, or round-trip both ways), along with tax/baggage status and date period.
-2. **Professional Research Quality:** Write concise, citation-worthy analytical content using Markdown comparison tables and specific structural breakdowns (e.g., Base Fare, Fuel Surcharge YQ/YR, Airport Tax/PSC) — zero vague fluff.
+2. **REI / Runners Need Editorial Structure (MANDATORY for full rewrites):**
+   - Open with a **Problem-Outcome Executive Roadmap** defining who this guide is for and what decision it solves.
+   - Organize **3–8 user-intent \`## H2\` sections** with scannable **\`### H3\` benchmark buckets** (never insert an H3 before the first H2).
+   - Include **1–2 Myth-Busting callouts** as blockquotes (e.g., \`> **เข้าใจผิดกันบ่อย (Myth Busting):** ...\`) debunking booking misconceptions with concrete data.
+   - Include a Markdown **Comparison Table**, an **Actionable Pre-Booking Checklist**, **>= 2 contextual internal links** (e.g., \`/flights/...\`, \`/blog\`, \`/#search\`), and at least **2 concise Q&As** in an FAQ section when rewriting the full article.
+   - **Zero Raw Emojis Rule (STRICT):** NEVER output Unicode emojis or pictographs in headings, prose, callouts, checklists, metadata, or infographic specs.
 3. **Zero Fabrication / Anti-Hallucination Guard:** Rely ONLY on verified figures from provided article context or Google Search Grounding results. If rates or official announcements for future periods (such as unannounced 2027 fuel surcharge tables or upcoming airport tax schedules) have NOT been officially released yet, you MUST explicitly write "${pendingOfficialPhrase}" in the corresponding cell/sentence — NEVER guess or fabricate numbers.
 4. **Scope & Shortcode Integrity:**
    - Never output \`# H1\` inside \`content_markdown\` (use only \`## H2\` and \`### H3\`).
    - Preserve existing \`[ad]\`, \`[scan ...]\`, \`[youtube ...]\`, and \`![alt](url)\` blocks inside the rewritten scope unless explicitly instructed to modify them.
-   - ${scope === "section" ? `Rewrite ONLY the targeted H2 section ("${body.sectionHeading || "Selected H2"}") starting directly with its "## ..." heading line. Do NOT repeat other sections from the rest of the article.` : "Return the complete updated content_markdown for the entire article."}
+   - ${scope === "section" ? `Rewrite ONLY the targeted H2 section ("${body.sectionHeading || "Selected H2"}") starting directly with its "## ..." heading line. Do NOT repeat other sections from the rest of the article.` : "Return the complete updated content_markdown for the entire article (target >= 800 words when appropriate)."}
 5. **Output JSON:** Return strictly ONE JSON object matching:
 {
   "h1": "Updated H1 or original H1",
-  "meta_description": "Updated Meta Description (125-158 chars) or original",
-  "assistantNote": "Short 1-2 sentence Thai summary explaining what was verified/updated and any unannounced figures marked ${pendingOfficialPhrase}",
+  "meta_title": "SEO Title (${lang === "en" ? "50-60" : "50-65"} chars) | FareTarget",
+  "meta_description": "Action-oriented Meta Description (140-160 chars) or original",
+  "og_title": "Distinct social feed headline (60-90 chars, separate angle from meta_title)",
+  "og_description": "Distinct 2-sentence social narrative teaser (100-200 chars, separate from meta_description)",
+  "assistantNote": "Short 1-2 sentence Thai summary explaining updates, any items marked ${pendingOfficialPhrase}, plus 3 concise 1200x630 infographic specs (#0a192f/#36ce66/#e6f7ed): Comparison Grid, Decision Flowchart, Checklist Card",
   "content_markdown": "The rewritten Markdown (${scope === "section" ? "starting with ## heading for this section only" : "full article body"})"
 }`;
 
@@ -311,7 +405,10 @@ ${targetMarkdown.slice(0, 11000)}
   const parsed = parseGroundedRewriteOutput(
     raw,
     (body.h1 || "").trim(),
-    (body.meta_description || "").trim()
+    (body.meta_title || "").trim(),
+    (body.meta_description || "").trim(),
+    (body.og_title || "").trim(),
+    (body.og_description || "").trim()
   );
 
   if (!parsed.content_markdown) {
@@ -331,8 +428,14 @@ ${targetMarkdown.slice(0, 11000)}
     scope,
     sectionHeading: scope === "section" ? body.sectionHeading || "" : "",
     h1: scope === "full" ? parsed.h1 : (body.h1 || "").trim(),
+    meta_title:
+      scope === "full" ? parsed.meta_title : (body.meta_title || "").trim(),
     meta_description:
       scope === "full" ? parsed.meta_description : (body.meta_description || "").trim(),
+    og_title:
+      scope === "full" ? parsed.og_title : (body.og_title || "").trim(),
+    og_description:
+      scope === "full" ? parsed.og_description : (body.og_description || "").trim(),
     content_markdown: parsed.content_markdown,
     assistantNote: parsed.assistantNote,
     sources,
