@@ -9,7 +9,11 @@ import { buildCleanSeoImageSlug, sanitizeVisualCopy } from "@/lib/blog-visual-la
 import { AdminIcon, type AdminIconName } from "@/components/AdminEditorialIcons";
 import { BlogArticleRenderer } from "@/components/BlogArticleRenderer";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
-import { extractYouTubeId } from "@/lib/blog-markdown";
+import {
+  extractMarkdownH2Sections,
+  extractYouTubeId,
+  replaceMarkdownH2Section,
+} from "@/lib/blog-markdown";
 
 const AdminAutomationPanel = dynamic(
   () => import("@/components/AdminAutomationPanel").then((m) => m.AdminAutomationPanel),
@@ -296,6 +300,10 @@ export function AdminBlogStudio() {
 
   useEffect(() => {
     setFactCheckReport(null);
+    setAiPendingProposal(null);
+    setAiChatMessages([]);
+    setAiMissingKeyError(null);
+    setAiSelectedH2Idx(0);
   }, [form.id]);
 
   const handleRunFactCheck = async () => {
@@ -338,17 +346,81 @@ export function AdminBlogStudio() {
   };
 
   const [showAiAssist, setShowAiAssist] = useState(false);
+  const [aiDrawerTab, setAiDrawerTab] = useState<"rewrite" | "visual">("rewrite");
   const [aiInstruction, setAiInstruction] = useState("");
+  const [aiScope, setAiScope] = useState<"full" | "section">("full");
+  const [aiSelectedH2Idx, setAiSelectedH2Idx] = useState(0);
+  const [aiUseGrounding, setAiUseGrounding] = useState(true);
+  const [aiMissingKeyError, setAiMissingKeyError] = useState<string | null>(null);
+  const [aiChatMessages, setAiChatMessages] = useState<
+    Array<{
+      id: string;
+      role: "user" | "assistant";
+      text: string;
+      groundingUsed?: boolean;
+      sourceCount?: number;
+    }>
+  >([]);
+  const [aiPendingProposal, setAiPendingProposal] = useState<{
+    scope: "full" | "section";
+    sectionIndex: number;
+    sectionHeading: string;
+    proposedH1: string;
+    proposedMetaDesc: string;
+    proposedMarkdown: string;
+    assistantNote: string;
+    groundingUsed: boolean;
+    model: string;
+    sources: Array<{ title: string; url: string }>;
+  } | null>(null);
   const [aiRunning, setAiRunning] = useState<"rewrite" | "image_prompt" | "generate_cover" | null>(null);
   const [generatedImgPrompt, setGeneratedImgPrompt] = useState<{ imagePrompt: string; altText: string } | null>(null);
 
-  const handleAiRewrite = async () => {
+  const aiH2Sections = useMemo(
+    () => extractMarkdownH2Sections(form.content_markdown),
+    [form.content_markdown]
+  );
+
+  useEffect(() => {
+    if (aiSelectedH2Idx >= aiH2Sections.length && aiH2Sections.length > 0) {
+      setAiSelectedH2Idx(0);
+    }
+  }, [aiH2Sections.length, aiSelectedH2Idx]);
+
+  useEffect(() => {
+    if (!showAiAssist) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        setShowAiAssist(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAiAssist]);
+
+  const handleAiRewrite = async (overrideInstruction?: string) => {
+    const promptToSend = (overrideInstruction ?? aiInstruction).trim();
     if (!form.content_markdown.trim()) {
       setBannerMsg({ type: "err", text: "กรุณามีเนื้อหาบทความก่อนสั่ง AI รีไรท์" });
       return;
     }
+    if (!promptToSend) {
+      setBannerMsg({ type: "err", text: "กรุณาพิมพ์คำสั่งหรือกดเลือกคำสั่งด่วนก่อนส่งให้ AI" });
+      return;
+    }
+
+    const activeScope: "full" | "section" =
+      aiScope === "section" && aiH2Sections.length > 0 ? "section" : "full";
+    const targetSec = activeScope === "section" ? aiH2Sections[aiSelectedH2Idx] || aiH2Sections[0] : null;
+    const sectionIdx = targetSec ? targetSec.index : 0;
+
     setAiRunning("rewrite");
+    setAiMissingKeyError(null);
     setBannerMsg(null);
+    const turnId = `u-${Date.now()}`;
+    const historySnapshot = aiChatMessages.map((m) => ({ role: m.role, text: m.text }));
+    setAiChatMessages((prev) => [...prev, { id: turnId, role: "user", text: promptToSend }]);
+
     try {
       const resp = await fetch("/api/admin/posts/ai-assist", {
         method: "POST",
@@ -358,34 +430,126 @@ export function AdminBlogStudio() {
           h1: form.h1,
           meta_description: form.meta_description,
           content_markdown: form.content_markdown,
-          instruction: aiInstruction.trim(),
+          instruction: promptToSend,
+          scope: activeScope,
+          sectionHeading: targetSec?.headingLine || "",
+          sectionMarkdown: targetSec?.fullSection || "",
+          history: historySnapshot,
+          useGrounding: aiUseGrounding,
+          lang: form.lang,
+          origin: form.cta_origin,
+          dest: form.cta_dest,
         }),
       });
       const json = (await resp.json()) as {
+        scope?: "full" | "section";
+        sectionHeading?: string;
         h1?: string;
         meta_description?: string;
         content_markdown?: string;
+        assistantNote?: string;
+        sources?: Array<{ title: string; url: string }>;
+        groundingUsed?: boolean;
+        model?: string;
+        missingApiKey?: boolean;
         error?: string;
       };
+      if (json.missingApiKey || resp.status === 422) {
+        setAiMissingKeyError(
+          json.error ||
+            "ยังไม่ได้ตั้งค่า GEMINI_API_KEY บน Cloudflare Workers หรือ .env.local กรุณาตั้งค่า Secret ก่อนใช้งาน"
+        );
+        return;
+      }
       if (!resp.ok || !json.content_markdown) {
         setBannerMsg({ type: "err", text: json.error || "AI รีไรท์ไม่สำเร็จ" });
         return;
       }
-      setForm((prev) => ({
+
+      const sources = Array.isArray(json.sources) ? json.sources : [];
+      const assistantNote =
+        json.assistantNote ||
+        (activeScope === "section"
+          ? `ปรับแก้เฉพาะหัวข้อ "${targetSec?.title || ""}" เรียบร้อย — ตรวจสอบตัวอย่างแล้วกดนำไปใช้ได้เลย`
+          : "ปรับแก้บทความทั้งฉบับเรียบร้อย — ตรวจสอบตัวอย่างแล้วกดนำไปใช้ได้เลย");
+
+      setAiChatMessages((prev) => [
         ...prev,
-        h1: json.h1 || prev.h1,
-        meta_description: json.meta_description || prev.meta_description,
-        content_markdown: json.content_markdown!,
-      }));
-      setBannerMsg({
-        type: "ok",
-        text: "AI ปรับแก้บทความลงในช่อง Editor แล้ว ตรวจความเรียบร้อยแล้วกดบันทึก/Publish ได้เลย",
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          text: assistantNote,
+          groundingUsed: Boolean(json.groundingUsed),
+          sourceCount: sources.length,
+        },
+      ]);
+      setAiPendingProposal({
+        scope: activeScope,
+        sectionIndex: sectionIdx,
+        sectionHeading: targetSec?.headingLine || "",
+        proposedH1: json.h1 || form.h1,
+        proposedMetaDesc: json.meta_description || form.meta_description,
+        proposedMarkdown: json.content_markdown,
+        assistantNote,
+        groundingUsed: Boolean(json.groundingUsed),
+        model: json.model || "gemini",
+        sources,
       });
+      if (!overrideInstruction) {
+        setAiInstruction("");
+      }
     } catch (err) {
       setBannerMsg({ type: "err", text: err instanceof Error ? err.message : "AI รีไรท์ไม่สำเร็จ" });
     } finally {
       setAiRunning(null);
     }
+  };
+
+  const handleApplyAiProposal = () => {
+    if (!aiPendingProposal) return;
+    const nextMarkdown =
+      aiPendingProposal.scope === "section"
+        ? replaceMarkdownH2Section(
+            form.content_markdown,
+            aiPendingProposal.sectionIndex,
+            aiPendingProposal.proposedMarkdown
+          )
+        : aiPendingProposal.proposedMarkdown;
+
+    const existingNorms = new Set(
+      form.references_json
+        .map((r) => (r.url || "").trim().replace(/\/+$/, "").toLowerCase())
+        .filter(Boolean)
+    );
+    const addedRefs: BlogReferenceItem[] = [];
+    for (const src of aiPendingProposal.sources) {
+      const cleanUrl = (src.url || "").trim();
+      const norm = cleanUrl.replace(/\/+$/, "").toLowerCase();
+      if (!cleanUrl || existingNorms.has(norm)) continue;
+      existingNorms.add(norm);
+      addedRefs.push({ title: src.title || cleanUrl, url: cleanUrl });
+    }
+
+    setForm((prev) => ({
+      ...prev,
+      h1: aiPendingProposal.scope === "full" ? aiPendingProposal.proposedH1 || prev.h1 : prev.h1,
+      meta_description:
+        aiPendingProposal.scope === "full"
+          ? aiPendingProposal.proposedMetaDesc || prev.meta_description
+          : prev.meta_description,
+      content_markdown: nextMarkdown,
+      references_json:
+        addedRefs.length > 0 ? [...prev.references_json, ...addedRefs] : prev.references_json,
+    }));
+
+    setAiPendingProposal(null);
+    setBannerMsg({
+      type: "ok",
+      text:
+        addedRefs.length > 0
+          ? `นำเนื้อหาฉบับปรับปรุงลงใน Editor และเพิ่มแหล่งอ้างอิงใหม่ ${addedRefs.length} รายการเข้า References แล้ว`
+          : "นำเนื้อหาฉบับปรับปรุงลงใน Editor เรียบร้อยแล้ว ตรวจทานและกดบันทึก/Publish ได้เลย",
+    });
   };
 
   const handleGenerateImagePrompt = async () => {
@@ -2051,109 +2215,6 @@ export function AdminBlogStudio() {
                 </div>
               )}
 
-              {/* AI Rewrite & Image Prompt Panel */}
-              {showAiAssist && (
-                <div className="ta-ed-panel-card">
-                  <div className="ta-ed-panel-head">
-                    <div className="ta-ed-panel-title-group">
-                      <AdminIcon name="sparkles" size={16} />
-                      <strong>สั่ง AI ปรับแก้บทความนี้ / สร้าง Prompt รูป 16:9</strong>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowAiAssist(false)}
-                      className="ta-ed-icon-btn"
-                      aria-label="ปิดหน้าต่าง AI"
-                    >
-                      <AdminIcon name="x" size={15} />
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    value={aiInstruction}
-                    onChange={(e) => setAiInstruction(e.target.value)}
-                    placeholder="พิมพ์คำสั่งให้ AI เช่น: แปลและเรียบเรียงหัวข้อที่ 1 เป็นภาษาไทยทั้งหมด หรือ ขอ Prompt รูปปราสาทโอซาก้ายามเย็น..."
-                    className="ta-ed-input"
-                  />
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      disabled={aiRunning !== null}
-                      onClick={() => void handleAiRewrite()}
-                      className="ta-ed-btn ta-ed-btn-navy"
-                    >
-                      <AdminIcon name="edit" size={14} />
-                      <span>{aiRunning === "rewrite" ? "AI กำลังรีไรท์..." : "สั่ง AI รีไรท์ / อัปเดตบทความ"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={aiRunning !== null}
-                      onClick={() => void handleGenerateImagePrompt()}
-                      className="ta-ed-btn ta-ed-btn-outline"
-                    >
-                      <AdminIcon name="sparkles" size={14} />
-                      <span>{aiRunning === "image_prompt" ? "กำลังคิด Prompt..." : "เจน Prompt รูป 16:9"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={aiRunning !== null}
-                      onClick={() => void handleRegenerateCoverApi()}
-                      className="ta-ed-btn ta-ed-btn-outline"
-                    >
-                      <AdminIcon name="image" size={14} />
-                      <span>{aiRunning === "generate_cover" ? "กำลังเจนรูป..." : "เจนรูปปกอัตโนมัติ (Workers AI)"}</span>
-                    </button>
-                  </div>
-
-                  {generatedImgPrompt && (
-                    <div className="ta-ed-prompt-result">
-                      <div style={{ fontWeight: 700, color: "#0A192F", fontSize: "0.78rem" }}>
-                        Prompt สำหรับวางใน Gemini (16:9 • No Text):
-                      </div>
-                      <div className="ta-ed-prompt-box">{generatedImgPrompt.imagePrompt}</div>
-                      <div style={{ fontSize: "0.75rem", color: "#475569" }}>
-                        <strong>Alt Text แนะนำ:</strong> {generatedImgPrompt.altText}
-                      </div>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void navigator.clipboard.writeText(generatedImgPrompt.imagePrompt);
-                            setBannerMsg({ type: "ok", text: "คัดลอก Prompt รูป 16:9 แล้ว นำไปวางใน Gemini ได้เลย" });
-                          }}
-                          className="ta-ed-btn ta-ed-btn-navy"
-                        >
-                          <AdminIcon name="copy" size={13} />
-                          <span>คัดลอก Prompt</span>
-                        </button>
-                        <a
-                          href="https://gemini.google.com/app"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="ta-ed-btn ta-ed-btn-outline"
-                        >
-                          <AdminIcon name="external_link" size={13} />
-                          <span>เปิด Gemini</span>
-                        </a>
-                        {generatedImgPrompt.altText && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setForm((prev) => ({ ...prev, cover_image_alt: generatedImgPrompt.altText }));
-                              setBannerMsg({ type: "ok", text: "นำ Alt Text ภาษาไทยไปใส่ในช่อง Alt Text รูปปกแล้ว" });
-                            }}
-                            className="ta-ed-btn ta-ed-btn-outline"
-                          >
-                            <AdminIcon name="check" size={13} />
-                            <span>ใช้ Alt Text นี้กับรูปปก</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
               {/* Editor & Preview Grid */}
               <div className={`ta-ed-editor-grid${viewMode === "split" ? " is-split" : ""}`}>
                 {viewMode !== "preview" && (
@@ -2462,6 +2523,386 @@ export function AdminBlogStudio() {
             {renderInspectorBody()}
           </div>
         </div>
+      )}
+      {/* INTERACTIVE GROUNDED AI REWRITE RIGHT SLIDE-OVER DRAWER */}
+      {showAiAssist && (
+        <aside className="ta-ed-ai-drawer" aria-label="AI Grounded Rewrite Drawer">
+          <div className="ta-ed-ai-drawer-head">
+            <div className="ta-ed-panel-title-group">
+              <AdminIcon name="sparkles" size={16} />
+              <strong>AI Research &amp; Grounded Rewrite</strong>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <button
+                type="button"
+                onClick={() => setAiUseGrounding((v) => !v)}
+                className={`ta-ed-ai-ground-pill${aiUseGrounding ? " active" : ""}`}
+                title="เปิด/ปิด การค้นหาข้อมูลจริงล่าสุดผ่าน Google Search Grounding"
+              >
+                <AdminIcon name="globe" size={13} />
+                <span>{aiUseGrounding ? "Grounding ON" : "Grounding OFF"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAiAssist(false)}
+                className="ta-ed-icon-btn"
+                aria-label="ปิดหน้าต่าง AI"
+              >
+                <AdminIcon name="x" size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* Drawer Mode Sub-Tabs */}
+          <div className="ta-ed-subtabs-bar" style={{ padding: "0 14px", background: "#FFFFFF" }}>
+            <button
+              type="button"
+              onClick={() => setAiDrawerTab("rewrite")}
+              className={`ta-ed-subtab${aiDrawerTab === "rewrite" ? " active" : ""}`}
+            >
+              <AdminIcon name="edit" size={14} />
+              <span>ปรับแก้เนื้อหา (Research &amp; Rewrite)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAiDrawerTab("visual")}
+              className={`ta-ed-subtab${aiDrawerTab === "visual" ? " active" : ""}`}
+            >
+              <AdminIcon name="image" size={14} />
+              <span>Prompt รูป &amp; ปก 16:9</span>
+            </button>
+          </div>
+
+          <div className="ta-ed-ai-drawer-body">
+            {aiMissingKeyError && (
+              <div className="ta-ed-ai-missing-key" role="alert">
+                <div style={{ display: "flex", alignItems: "center", gap: 7, fontWeight: 700 }}>
+                  <AdminIcon name="key" size={15} />
+                  <span>ต้องตั้งค่า GEMINI_API_KEY ก่อนใช้งาน</span>
+                </div>
+                <div style={{ fontSize: "0.78rem", lineHeight: 1.5 }}>{aiMissingKeyError}</div>
+              </div>
+            )}
+
+            {aiDrawerTab === "rewrite" ? (
+              <>
+                {/* Scope Selector */}
+                <div className="ta-ed-ai-scope-box">
+                  <div className="ta-ed-ai-section-lbl">
+                    <AdminIcon name="layers" size={13} />
+                    <span>ขอบเขตการแก้ไข (Scope)</span>
+                  </div>
+                  <div className="ta-ed-seg">
+                    <button
+                      type="button"
+                      className={`ta-ed-seg-btn${aiScope === "full" ? " active" : ""}`}
+                      onClick={() => setAiScope("full")}
+                    >
+                      ทั้งบทความ (Full Article)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={aiH2Sections.length === 0}
+                      className={`ta-ed-seg-btn${aiScope === "section" ? " active" : ""}`}
+                      onClick={() => setAiScope("section")}
+                      title={
+                        aiH2Sections.length === 0
+                          ? "บทความนี้ยังไม่มีหัวข้อ ## H2"
+                          : "เลือกแก้เฉพาะ 1 หัวข้อ H2"
+                      }
+                    >
+                      เฉพาะหัวข้อ H2 ({aiH2Sections.length})
+                    </button>
+                  </div>
+
+                  {aiScope === "section" && aiH2Sections.length > 0 && (
+                    <select
+                      aria-label="เลือกหัวข้อ H2 ที่ต้องการให้ AI ปรับแก้"
+                      value={aiSelectedH2Idx}
+                      onChange={(e) => setAiSelectedH2Idx(Number(e.target.value))}
+                      className="ta-ed-select"
+                    >
+                      {aiH2Sections.map((sec) => (
+                        <option key={sec.index} value={sec.index}>
+                          {sec.headingLine}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {/* Quick Action Chips */}
+                <div>
+                  <div className="ta-ed-ai-section-lbl" style={{ marginBottom: 6 }}>
+                    <AdminIcon name="zap" size={13} />
+                    <span>คำสั่งด่วนระดับงานวิจัย (Quick Actions)</span>
+                  </div>
+                  <div className="ta-ed-ai-chips">
+                    {[
+                      {
+                        label: "เจาะลึกข้อมูลเพิ่ม",
+                        prompt:
+                          "เจาะลึกข้อมูลเชิงวิเคราะห์ เพิ่มรายละเอียดโครงสร้างต้นทุน (Base Fare, Fuel Surcharge YQ/YR, ภาษีสนามบิน PSC) และกรณีเปรียบเทียบจริงให้ครบถ้วนโดยคงความถูกต้อง",
+                      },
+                      {
+                        label: "ตรวจและเติมขาไป/ขากลับให้ครบ",
+                        prompt:
+                          "ตรวจสอบตัวเลขราคาตั๋วทุกจุดในเนื้อหานี้ แล้วระบุให้ชัดเจนทุกแห่งว่าเป็น ราคาเที่ยวเดียว (ขาไป), ราคาเที่ยวเดียว (ขากลับ), หรือ ราคาไป-กลับ (ทั้งสองขา) พร้อมเงื่อนไขภาษีและสัมภาระ",
+                      },
+                      {
+                        label: "เพิ่มตารางเปรียบเทียบ",
+                        prompt:
+                          "เพิ่มหรืออัปเกรดตารางเปรียบเทียบ Markdown ให้เป็นระเบียบอ่านง่าย หากเป็นตัวเลขในอนาคตที่ยังไม่มีประกาศทางการให้ระบุ 'รอประกาศทางการ' ห้ามแต่งตัวเลข",
+                      },
+                      {
+                        label: "ปรับโทนเป็นงานวิจัยอ้างอิงได้",
+                        prompt:
+                          "ปรับโทนภาษาและโครงสร้างให้เป็นรายงานวิจัยสายการบินระดับมืออาชีพ (มีประเด็นสำคัญอ้างอิงได้ ตัวเลขพร้อมขอบเขตข้อมูล และภาษาทางการชัดเจน)",
+                      },
+                    ].map((chip) => (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        disabled={aiRunning !== null}
+                        onClick={() => void handleAiRewrite(chip.prompt)}
+                        className="ta-ed-ai-chip"
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Multi-Turn Conversation History */}
+                <div className="ta-ed-ai-chat-thread">
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      marginBottom: 6,
+                    }}
+                  >
+                    <span className="ta-ed-ai-section-lbl">
+                      <AdminIcon name="message_square" size={13} />
+                      <span>ประวัติการสนทนา (Multi-Turn)</span>
+                    </span>
+                    {aiChatMessages.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAiChatMessages([]);
+                          setAiPendingProposal(null);
+                        }}
+                        className="ta-ed-mini-btn"
+                      >
+                        <AdminIcon name="refresh" size={12} />
+                        <span>ล้างแชท</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {aiChatMessages.length === 0 ? (
+                    <div className="ta-ed-ai-empty">
+                      เลือกขอบเขตด้านบนแล้วพิมพ์คำสั่ง เช่น &quot;เพิ่มตาราง Fuel Surcharge ปี 2025–2027 พร้อมแหล่งอ้างอิง&quot;
+                      ระบบจะค้นหาข้อมูลจริงผ่าน Google Search Grounding ก่อนให้คุณตรวจและกด Apply
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {aiChatMessages.map((msg) => (
+                        <div
+                          key={msg.id}
+                          className={`ta-ed-ai-msg ${msg.role === "user" ? "is-user" : "is-ai"}`}
+                        >
+                          <div style={{ fontSize: "0.72rem", fontWeight: 700, opacity: 0.78, marginBottom: 2 }}>
+                            {msg.role === "user" ? "คำสั่งแอดมิน" : "FareTarget AI Research"}
+                            {msg.role === "assistant" && msg.groundingUsed
+                              ? ` • Grounded (${msg.sourceCount || 0} แหล่ง)`
+                              : ""}
+                          </div>
+                          <div>{msg.text}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Safe Preview & Auto-Citation Proposal */}
+                {aiPendingProposal && (
+                  <div className="ta-ed-ai-proposal">
+                    <div className="ta-ed-panel-head" style={{ marginBottom: 6 }}>
+                      <div className="ta-ed-panel-title-group">
+                        <AdminIcon name="check_circle" size={15} />
+                        <strong>ตัวอย่างผลลัพธ์ ({aiPendingProposal.scope === "section" ? aiPendingProposal.sectionHeading : "ทั้งบทความ"})</strong>
+                      </div>
+                      <span className="ta-ed-mini-pill">
+                        {aiPendingProposal.groundingUsed ? "Verified Search" : aiPendingProposal.model}
+                      </span>
+                    </div>
+
+                    <div className="ta-ed-ai-preview-pre">
+                      {aiPendingProposal.proposedMarkdown}
+                    </div>
+
+                    {aiPendingProposal.sources.length > 0 && (
+                      <div className="ta-ed-ai-sources">
+                        <div className="ta-ed-ai-section-lbl" style={{ marginBottom: 4 }}>
+                          <AdminIcon name="link" size={12} />
+                          <span>แหล่งอ้างอิงที่จะเพิ่มเข้า References อัตโนมัติ ({aiPendingProposal.sources.length})</span>
+                        </div>
+                        <ul className="ta-ed-ai-source-list">
+                          {aiPendingProposal.sources.map((src, sIdx) => (
+                            <li key={sIdx}>
+                              <a href={src.url} target="_blank" rel="noopener noreferrer">
+                                {src.title || src.url}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                      <button
+                        type="button"
+                        onClick={handleApplyAiProposal}
+                        className="ta-ed-btn ta-ed-btn-primary"
+                      >
+                        <AdminIcon name="check" size={14} />
+                        <span>นำไปใช้ในบทความ (Apply)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAiPendingProposal(null)}
+                        className="ta-ed-btn ta-ed-btn-outline"
+                      >
+                        <AdminIcon name="x" size={14} />
+                        <span>ทิ้งข้อเสนอ</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              /* Tab 2: Cover & 16:9 Image Prompt Tools */
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div className="ta-ed-ai-section-lbl">
+                  <AdminIcon name="image" size={14} />
+                  <span>คำอธิบายภาพที่ต้องการ (ไม่บังคับ)</span>
+                </div>
+                <textarea
+                  rows={3}
+                  value={aiInstruction}
+                  onChange={(e) => setAiInstruction(e.target.value)}
+                  placeholder="เช่น ภาพมุมสูงปีกเครื่องบินบินผ่านภูเขาไฟฟูจิยามเช้า สไตล์นิตยสาร..."
+                  className="ta-ed-textarea"
+                />
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    disabled={aiRunning !== null}
+                    onClick={() => void handleGenerateImagePrompt()}
+                    className="ta-ed-btn ta-ed-btn-navy"
+                  >
+                    <AdminIcon name="sparkles" size={14} />
+                    <span>{aiRunning === "image_prompt" ? "กำลังคิด Prompt..." : "เจน Prompt รูป 16:9"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiRunning !== null}
+                    onClick={() => void handleRegenerateCoverApi()}
+                    className="ta-ed-btn ta-ed-btn-outline"
+                  >
+                    <AdminIcon name="image" size={14} />
+                    <span>{aiRunning === "generate_cover" ? "กำลังเจนรูป..." : "เจนรูปปกอัตโนมัติ (Workers AI)"}</span>
+                  </button>
+                </div>
+
+                {generatedImgPrompt && (
+                  <div className="ta-ed-prompt-result">
+                    <div style={{ fontWeight: 700, color: "#0A192F", fontSize: "0.78rem" }}>
+                      Prompt สำหรับวางใน Gemini (16:9 • No Text):
+                    </div>
+                    <div className="ta-ed-prompt-box">{generatedImgPrompt.imagePrompt}</div>
+                    <div style={{ fontSize: "0.75rem", color: "#475569", marginTop: 6 }}>
+                      <strong>Alt Text แนะนำ:</strong> {generatedImgPrompt.altText}
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(generatedImgPrompt.imagePrompt);
+                          setBannerMsg({ type: "ok", text: "คัดลอก Prompt รูป 16:9 แล้ว นำไปวางใน Gemini ได้เลย" });
+                        }}
+                        className="ta-ed-btn ta-ed-btn-navy"
+                      >
+                        <AdminIcon name="copy" size={13} />
+                        <span>คัดลอก Prompt</span>
+                      </button>
+                      <a
+                        href="https://gemini.google.com/app"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ta-ed-btn ta-ed-btn-outline"
+                      >
+                        <AdminIcon name="external_link" size={13} />
+                        <span>เปิด Gemini</span>
+                      </a>
+                      {generatedImgPrompt.altText && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({ ...prev, cover_image_alt: generatedImgPrompt.altText }));
+                            setBannerMsg({ type: "ok", text: "นำ Alt Text ภาษาไทยไปใส่ในช่อง Alt Text รูปปกแล้ว" });
+                          }}
+                          className="ta-ed-btn ta-ed-btn-outline"
+                        >
+                          <AdminIcon name="check" size={13} />
+                          <span>ใช้ Alt Text นี้กับรูปปก</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Sticky Composer Footer for Rewrite Tab */}
+          {aiDrawerTab === "rewrite" && (
+            <form
+              className="ta-ed-ai-composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleAiRewrite();
+              }}
+            >
+              <textarea
+                rows={2}
+                value={aiInstruction}
+                onChange={(e) => setAiInstruction(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void handleAiRewrite();
+                  }
+                }}
+                placeholder="พิมพ์คำสั่งให้ AI เช่น เพิ่มตาราง Fuel Surcharge ปี 2025–2027 พร้อมแหล่งอ้างอิง..."
+                className="ta-ed-textarea"
+                style={{ minHeight: 54 }}
+              />
+              <button
+                type="submit"
+                disabled={aiRunning !== null || !aiInstruction.trim()}
+                className="ta-ed-btn ta-ed-btn-navy"
+                style={{ alignSelf: "flex-end", height: 38 }}
+              >
+                <AdminIcon name="send" size={14} />
+                <span>{aiRunning === "rewrite" ? "กำลังวิจัย & เขียน..." : "ส่งคำสั่งให้ AI"}</span>
+              </button>
+            </form>
+          )}
+        </aside>
       )}
     </div>
   );

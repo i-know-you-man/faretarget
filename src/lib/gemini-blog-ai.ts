@@ -359,21 +359,36 @@ function synthesizeLocalDraft(params: {
     });
   }
 
+  const directionDesc =
+    benchmarks.tripType === "One-way"
+      ? "ราคาเที่ยวเดียว (ขาไป)"
+      : "ราคาไป-กลับ (ทั้งสองขา)";
+
   const lowestLine =
     benchmarks.lowestPriceThb != null
-      ? `จากการสแกนเส้นทาง **${origin} ➔ ${destCode}** (รอบวันที่ ${benchmarks.depDate} ±3 วัน) พบราคาเริ่มต้นประมาณ **${benchmarks.lowestPriceThb.toLocaleString("en-US")} บาท/ท่าน**`
-      : `การวางแผนเปรียบเทียบหลายสนามบินพร้อมกันบนเส้นทาง **${origin} ➔ ${destCode}** ช่วยให้เห็นส่วนต่างราคาที่ชัดเจน`;
+      ? `จากการสำรวจเส้นทาง **${origName} → ${destName}** (${benchmarks.surveyDateRange}) พบ${directionDesc}เริ่มต้นประมาณ **${benchmarks.lowestPriceThb.toLocaleString("en-US")} บาท/ท่าน** (${benchmarks.taxAndBaggageNote})`
+      : `การวางแผนเปรียบเทียบหลายสนามบินพร้อมกันบนเส้นทาง **${origName} → ${destName}** (${benchmarks.surveyDateRange}) ช่วยให้เห็นโครงสร้างราคาเที่ยวเดียว (ขาไป/ขากลับ) และราคาไป-กลับ (ทั้งสองขา) ได้ชัดเจน`;
 
   const offerRows =
     offers.length > 0
       ? offers
           .slice(0, 4)
-          .map(
-            (o) =>
-              `| ${o.origin} ➔ ${o.destIata} (${o.city}) | ${o.airline} | ${o.stops} | ~${Number(o.priceThb || 0).toLocaleString("en-US")} บาท |`
-          )
+          .map((o) => {
+            const outStr = o.outboundPriceThb
+              ? `~${o.outboundPriceThb.toLocaleString("en-US")} บ. (เที่ยวเดียว ขาไป)`
+              : "รออัปเดตสด";
+            const retStr = o.returnPriceThb
+              ? `~${o.returnPriceThb.toLocaleString("en-US")} บ. (เที่ยวเดียว ขากลับ)`
+              : "-";
+            const rtStr = o.bundledRoundTripPriceThb
+              ? `~${o.bundledRoundTripPriceThb.toLocaleString("en-US")} บ. (ไป-กลับ ทั้งสองขา)`
+              : o.priceThb
+                ? `~${Number(o.priceThb).toLocaleString("en-US")} บ. (${o.tripType === "One-way" ? "เที่ยวเดียว ขาไป" : "ไป-กลับ ทั้งสองขา"})`
+                : "เช็กราคาสด";
+            return `| ${o.origin} → ${o.destIata} (${o.city}) | ${o.airline} (${o.stops}) | ${outStr} / ${retStr} | ${rtStr} | ${o.baggageNote} |`;
+          })
           .join("\n")
-      : `| ${origin} ➔ ${destCode} | หลายสายการบินเทียบกัน | บินตรง / ต่อเครื่อง | ${guide?.avgRoundTripThb ? `~${guide.avgRoundTripThb.toLocaleString("en-US")} บาท` : "เช็กราคาสด"} |`;
+      : `| ${origName} → ${destName} | สายการบินหลักเทียบกัน | รอตรวจตารางบินสด | ${guide?.avgRoundTripThb ? `~${guide.avgRoundTripThb.toLocaleString("en-US")} บ. (ไป-กลับ ทั้งสองขา ประมาณการรวมภาษีสนามบิน)` : "เช็กราคาสด"} | โปรดตรวจสิทธิ์โหลดกระเป๋า 20 กก. |`;
 
   const refNotes = extracts
     .filter((e) => e.fetched && e.excerpt)
@@ -397,37 +412,44 @@ function synthesizeLocalDraft(params: {
   const guideTipsSection =
     guide?.tipsTh && guide.tipsTh.length > 0
       ? guide.tipsTh.map((t) => `- ${t}`).join("\n")
-      : "- เทียบราคาจากทั้งสุวรรณภูมิ (BKK) และดอนเมือง (DMK) พร้อมเปิดโหมดสแกน ±3 วัน\n- ตรวจสอบเงื่อนไขสัมภาระโหลด 20 กก. และเวลารถไฟเข้าเมืองปลายทาง";
+      : "- เทียบราคาจากทั้งสุวรรณภูมิ (BKK) และดอนเมือง (DMK) พร้อมเปิดโหมดสแกน ±3 วัน\n- คำนวณเทียบราคาจองแบบไป-กลับทั้งสองขากับการแยกซื้อเที่ยวเดียวขาไป + ขากลับ (Split-Leg Comparison)";
 
-  const contentMarkdown = `${h1} เป็นหนึ่งในคำถามสำคัญของนักเดินทางไทยที่ต้องการทั้งราคาประหยัดและตารางบินคุ้มเวลา ${lowestLine}
+  const contentMarkdown = `## สรุปผู้บริหาร (Executive Summary & Key Takeaways)
 
-## 1. ภาพรวมเส้นทางและข้อมูลอ้างอิงล่าสุด
+- **ขอบเขตเส้นทางที่วิเคราะห์:** ${origName} → ${destName} สำรวจข้อมูลช่วง ${benchmarks.surveyDateRange}
+- **ระดับราคาอ้างอิง:** ${lowestLine}
+- **ข้อสังเกตเชิงโครงสร้างราคา:** การเทียบราคาสุทธิควรแยกระหว่าง **ราคาฐานตั๋ว (Base Fare)**, **ค่าธรรมเนียมน้ำมันและประกันภัย (Fuel Surcharge: YQ/YR)**, และ **ภาษีสนามบิน (Airport Tax / PSC)** เพื่อประเมินความคุ้มค่าระหว่าง Low-Cost กับ Full-Service ได้แม่นยำ
+
+## 1. ภาพรวมเส้นทางและโครงสร้างต้นทุนค่าตั๋ว
 
 ${guide ? `- **ช่วงเดือนที่คุ้มค่าที่สุด:** ${guide.bestMonthsTh}\n- **ระยะเวลาบินโดยประมาณ:** ${guide.flightTimeStr}\n- **สายการบินหลักในเส้นทาง:** ${guide.airlines.join(", ")}` : `การเลือกช่วงเวลาเดินทางและสนามบินต้นทางที่ยืดหยุ่นช่วยให้คุณประหยัดงบค่าตั๋วได้มากโดยไม่ต้องลดคุณภาพทริป`}
+- **โครงสร้างราคา (Cost Anatomy):** ราคาที่แสดงบนระบบสแกนเป็นราคาสุทธิต่อ 1 ผู้ใหญ่ (รวมภาษีสนามบินแล้ว) โดยตั๋ว Full-Service มักรวมค่าธรรมเนียม YQ/YR และน้ำหนักกระเป๋าโหลดใต้เครื่องไว้ในก้อนเดียว ขณะที่สายการบิน Low-Cost แยกค่าสัมภาระโหลดและค่าเลือกที่นั่งออกจากราคาฐาน
 ${refNotes ? `\n${refNotes}` : ""}
 ${pastedBlock}
 ${extraInstructions ? `\n> **หมายเหตุเนื้อหาเฉพาะเรื่อง:** ${extraInstructions.trim()}` : ""}
 ${youtubeEmbed}
-## 2. ตารางเปรียบเทียบตัวเลือกเส้นทางและราคาอ้างอิง
+## 2. ตารางเปรียบเทียบราคาอ้างอิง แยกตามขาเดินทางและเงื่อนไขสัมภาระ
 
-| เส้นทาง (ต้นทาง ➔ ปลายทาง) | สายการบิน | รูปแบบการบิน | ราคาประมาณการ |
-| --- | --- | --- | --- |
+| เส้นทาง (ต้นทาง → ปลายทาง) | สายการบิน & รูปแบบ | เที่ยวเดียว (ขาไป) / เที่ยวเดียว (ขากลับ) | ไป-กลับ (ทั้งสองขา) | เงื่อนไขภาษีและสัมภาระ |
+| --- | --- | --- | --- | --- |
 ${offerRows}
 
 [ad]
 
-## 3. เทคนิคสแกนราคาให้ถูกกว่าเดิมด้วย FareTarget
+## 3. กลยุทธ์สแกนราคาและเช็กลิสต์ก่อนกดจอง
 
 ${guideTipsSection}
+- เปรียบเทียบราคาสุดท้ายบน **Aviasales** และ **Google Flights** พร้อมคำนวณค่าโหลดกระเป๋า 20 กก. เพิ่มเติมสำหรับตั๋ว Low-Cost ทุกครั้ง
 
 [scan origin="${origin}" dest="${destCode}" label="สแกนเทียบราคาสด ${origName} → ${destName} (±3 วัน)"]
 
-## 4. สรุปเช็กลิสต์ก่อนกดจองตั๋ว
+## 4. ระเบียบวิธีเก็บข้อมูลและขอบเขตข้อมูล (Methodology & Data Scope)
 
-- เปรียบเทียบราคาสุดท้ายบน **Aviasales** และ **Google Flights** เพื่อตรวจดูน้ำหนักกระเป๋าและค่าธรรมเนียมบัตร
-- หากจองแบบ Low-Cost อย่าลืมเทียบราคารวมค่าโหลดกระเป๋า 20 กก. กับตั๋ว Full-Service ในวันเดียวกัน`;
+- **แหล่งข้อมูลอ้างอิง:** ระบบประมวลผลราคาตั๋วของ FareTarget (โหมด ${benchmarks.provider === "travelpayouts" ? "Travelpayouts Live Scan" : "Estimated Benchmark"})
+- **ช่วงวันที่สำรวจ:** ${benchmarks.surveyDateRange}
+- **หมายเหตุความผันผวนของราคา:** ${benchmarks.taxAndBaggageNote} ตัวเลขค่าธรรมเนียมที่ยังไม่มีประกาศทางการในอนาคตจะระบุว่า *"รอประกาศทางการ"* และราคาจริงอาจเปลี่ยนแปลงตามอัตราแลกเปลี่ยนและจำนวนที่นั่งว่าง ณ ขณะจอง`;
 
-  const metaDescription = `${h1} สรุปเทียบราคาอ้างอิง ${origin} ไป ${destCode} เงื่อนไขสนามบิน น้ำหนักกระเป๋า และทริคสแกน ±3 วันจาก FareTarget`.slice(
+  const metaDescription = `${h1} สรุปวิจัยราคาตั๋ว ${origName} ไป ${destName} แยกขาไป-ขากลับ โครงสร้างภาษี/สัมภาระ และทริคสแกน ±3 วันจาก FareTarget`.slice(
     0,
     158
   );
@@ -441,15 +463,14 @@ ${guideTipsSection}
 
   const faqs: BlogFaqItem[] = [
     {
-      question: `ควรจองตั๋วเส้นทาง ${origin} ไป ${destCode} ล่วงหน้ากี่วันดีที่สุด?`,
+      question: `ควรจองตั๋วเส้นทาง ${origName} ไป ${destName} ล่วงหน้ากี่วันดีที่สุด?`,
       answer:
         guide?.bestMonthsTh ||
-        "แนะนำเริ่มสแกนราคาและวางแผนล่วงหน้าประมาณ 2–4 เดือน พร้อมใช้โหมด ±3 วันเพื่อหลีกเลี่ยงวันศุกร์–อาทิตย์ที่ราคาดีดตัวสูง",
+        "แนะนำเริ่มสแกนราคาและวางแผนล่วงหน้าประมาณ 2–4 เดือน พร้อมใช้โหมด ±3 วันเพื่อเปรียบเทียบราคาทั้งเที่ยวเดียวขาไป ขากลับ และราคาไป-กลับ",
     },
     {
-      question: "เทียบราคาแล้วกดเช็กที่นั่งจริงต่อได้ที่ไหน?",
-      answer:
-        "สามารถกดปุ่มสแกนบน FareTarget แล้วคลิกต่อไปยัง Aviasales หรือ Google Flights เพื่อตรวจสอบราคาสดและเงื่อนไขสัมภาระก่อนชำระเงิน",
+      question: "ราคาอ้างอิงในบทความรวมภาษีและกระเป๋าโหลดแล้วหรือยัง?",
+      answer: benchmarks.taxAndBaggageNote,
     },
   ];
 
@@ -527,6 +548,10 @@ export async function generateBlogDraftPipeline(params: {
       dest: params.benchmarks.dest,
       depDate: params.benchmarks.depDate,
       retDate: params.benchmarks.retDate,
+      trip_type: params.benchmarks.tripType,
+      direction_label: params.benchmarks.directionLabel,
+      survey_date_range: params.benchmarks.surveyDateRange,
+      tax_and_baggage_note: params.benchmarks.taxAndBaggageNote,
       provider: params.benchmarks.provider,
       lowestPriceThb: params.benchmarks.lowestPriceThb,
       topOffers: params.benchmarks.topOffers,
@@ -536,20 +561,33 @@ export async function generateBlogDraftPipeline(params: {
     2
   );
 
-  const systemPrompt = `You are a Senior Thai Travel SEO Editor writing high-E-E-A-T, factually accurate travel & flight guides for FareTarget (faretarget.com).
-Strictly follow these rules:
-1. Ground facts strictly in the provided Reference Extracts, any attached YouTube video(s), pastedSourceText, and FareTarget Flight Benchmark data. Do not fabricate airport train prices or airline names not backed by the data or verified reality.
-2. Output strictly a JSON object matching the schema below — NO markdown wrapper, NO extra prose outside JSON.
-3. Keep Thai prose natural, concise, helpful for Thai travelers comparing BKK vs DMK, LCC vs Full-Service, and ±3 days smart scanning.
-4. Ensure clean SEO Markdown:
-   - Never repeat H1 inside content_markdown (use only ## H2 and ### H3).
-   - Include 3 to 4 "## " sections, 1 concise Markdown comparison table, bullet points, [ad] once on its own line in the middle, and exactly one [scan origin="..." dest="..." label="..."] CTA shortcode placed on its OWN standalone line with a blank line above and below (NEVER inline at the end of a paragraph sentence; use localized human-readable city/country names in label="...", never raw codes like BKK,DMK or COUNTRY_JP).
-   - If a public YouTube video is attached, summarize actionable tips/routes/schedules mentioned in the video accurately, and you may include [youtube id="VIDEO_ID" title="..."] if relevant.
-5. cover_image_prompt MUST be in English, describing clean travel/aviation visual art/photography with NO text, NO words, NO letters.
-6. infographic_spec MUST use natural localized ${lang === "en" ? "English" : "Thai"} city/country names (NEVER output raw codes like BKK,DMK, COUNTRY_JP, METRO_TYO, or Travelpayouts), set eyebrow to "PRICE RADAR" (or "ROUTE COMPARISON"/"SMART CHECKLIST"), and set footerNote to "faretarget.com".`;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const systemPrompt = `You are a Principal Aviation Market Analyst & Senior ${lang === "en" ? "English" : "Thai"} Travel Research Editor writing authoritative, citation-worthy **Industry Research Briefs** for FareTarget (faretarget.com). Today is ${todayIso}.
+
+Strictly follow EVERY rule below:
+1. **Price Context Precision (MANDATORY):**
+   - Whenever ANY ticket price appears in Executive Summary, prose, Markdown tables, or FAQs, you MUST explicitly label whether it is:
+     - **ราคาเที่ยวเดียว (ขาไป)** / *one-way outbound*
+     - **ราคาเที่ยวเดียว (ขากลับ)** / *one-way return*
+     - **ราคาไป-กลับ (ทั้งสองขา)** / *round-trip (both ways)*
+   - Also explicitly include the tax/baggage scope (e.g., รวมภาษีสนามบินแล้ว / ยังไม่รวมกระเป๋าโหลด 20 กก. สำหรับ Low-Cost) and the survey date scope (${params.benchmarks.surveyDateRange}). NEVER write a bare ambiguous price.
+2. **Professional Research Structure (MANDATORY — No Generic Filler):**
+   - Never repeat H1 inside \`content_markdown\` (use only \`## H2\` and \`### H3\`).
+   - Open directly with **\`## ${lang === "en" ? "Executive Summary & Key Takeaways" : "สรุปผู้บริหาร (Executive Summary & Key Takeaways)"}\`**: concise bullet summary with verified data suitable for media/public citation.
+   - Include 2–3 deep-dive analytical \`## H2\` sections featuring concrete cost anatomy (**Base Fare vs. Fuel Surcharge YQ/YR vs. Airport Tax / PSC**), structured Markdown comparison tables comparing outbound/return/round-trip fares & airlines/airports, and actionable traveler decision scenarios.
+   - Conclude with **\`## ${lang === "en" ? "Methodology & Data Scope" : "ระเบียบวิธีเก็บข้อมูลและขอบเขตข้อมูล (Methodology & Data Scope)"}\`** explaining data sources, survey dates, baggage/tax baseline, and dynamic pricing caveats.
+   - Place \`[ad]\` once on its own line in the middle, and place exactly one \`[scan origin="..." dest="..." label="..."]\` CTA shortcode on its OWN standalone line with blank lines above and below (NEVER inline inside a sentence; use localized human-readable city/country names in \`label="..."\`, never raw codes like \`BKK,DMK\` or \`COUNTRY_JP\`).
+   - If a public YouTube video is attached, summarize actionable facts accurately and include \`[youtube id="VIDEO_ID" title="..."]\` if relevant.
+3. **Anti-Hallucination & Grounded Verification:**
+   - Ground facts strictly in Reference Extracts, attached YouTube video(s), \`pastedSourceText\`, FareTarget Benchmarks, and verified Google Search results.
+   - If official figures for a future period (e.g., 2027 fuel surcharge / airport tax schedules) are not yet officially announced, explicitly write **"${lang === "en" ? "Pending official announcement" : "รอประกาศทางการ"}"** in tables/prose—NEVER fabricate or guess unannounced figures.
+   - Populate authoritative E-E-A-T sources (e.g., IATA, CAAT / กพท., AOT / ทอท., official airline fee schedules) in \`references\`.
+4. **Output Format:** Output strictly a single JSON object matching \`requiredJsonShape\` — NO conversational commentary outside JSON.
+5. \`cover_image_prompt\` MUST be in English, describing clean travel/aviation visual photography with NO text, NO words, NO letters.
+6. \`infographic_spec\` MUST use natural localized ${lang === "en" ? "English" : "Thai"} city/country names (NEVER output raw codes like \`BKK,DMK\`, \`COUNTRY_JP\`, \`METRO_TYO\`, or Travelpayouts), set \`eyebrow\` to \`"PRICE RADAR"\` (or \`"ROUTE COMPARISON"\`/\`"SMART CHECKLIST"\`), and set \`footerNote\` to \`"faretarget.com"\`.`;
 
   const userPrompt = JSON.stringify({
-    task: "Research and draft 1 complete Thai SEO article + InfographicSpec for Admin Review Queue",
+    task: `Research and draft 1 citation-worthy ${lang === "en" ? "English" : "Thai"} Industry Research Brief + InfographicSpec for Admin Review Queue`,
     topic: params.topic,
     preferredSlug: params.targetSlug || fallback.slug,
     category: params.category,
@@ -557,28 +595,35 @@ Strictly follow these rules:
     dest: params.dest || fallback.cta_dest,
     extraInstructions: params.extraInstructions || "",
     pastedSourceText: (params.pastedSourceText || "").slice(0, 4500),
-    references: refContext || "No external URL fetched",
+    references: refContext || "No external URL fetched — use Google Search Grounding for authoritative E-E-A-T citations",
     flightBenchmarks: flightContext,
     requiredJsonShape: {
       slug: "english-kebab-case-slug",
-      h1: "Thai H1 headline (20-75 chars)",
+      h1: "Research-grade headline (20-85 chars)",
       meta_title: "SEO title <= 60 chars | FareTarget",
-      meta_description: "Compelling Thai meta description 125-155 chars",
-      excerpt: "2-sentence Thai summary",
+      meta_description: "Compelling meta description 125-155 chars",
+      excerpt: "2-sentence Executive Summary preview",
       tags: ["3 to 5 concise tags"],
-      content_markdown: "Full SEO Markdown with ## H2, table, [ad], [scan ...]",
-      cover_image_alt: "Descriptive Thai SEO alt text >= 25 chars",
+      content_markdown:
+        "Full Industry Research Markdown starting with ## สรุปผู้บริหาร (Executive Summary & Key Takeaways), deep-dive cost tables with explicit one-way/round-trip labels, [ad], standalone [scan ...], and ## ระเบียบวิธีเก็บข้อมูลและขอบเขตข้อมูล (Methodology & Data Scope)",
+      cover_image_alt: "Descriptive SEO alt text >= 25 chars",
       cover_image_prompt: "English image generation prompt, strictly no text/letters",
       cta_origin: params.origin,
       cta_dest: params.dest || fallback.cta_dest,
-      cta_label: "Thai CTA button label",
+      cta_label: "Localized CTA button label",
       faqs: [{ question: "...", answer: "..." }],
+      references: [
+        {
+          title: "Authoritative source title (e.g., IATA / CAAT / AOT / Official Airline Notice)",
+          url: "https://...",
+        },
+      ],
       infographic_spec: {
         template: "airport_compare | fare_comparison | booking_checklist",
         eyebrow: "SHORT UPPERCASE TAG",
-        title: "Concise Thai infographic title",
-        subtitle: "1 short Thai subtitle",
-        altText: "Descriptive Thai alt text for the infographic PNG",
+        title: "Concise infographic title",
+        subtitle: "1 short subtitle with trip-type context",
+        altText: "Descriptive alt text for the infographic PNG",
         verdictLabel: "Bottom takeaway banner line",
         footerNote: "faretarget.com",
         leftColumn: {
@@ -605,9 +650,21 @@ Strictly follow these rules:
 
   const invokeGeminiText = async (
     parts: Array<Record<string, unknown>>,
-    timeoutMs: number
-  ) =>
-    fetch(
+    timeoutMs: number,
+    withSearchGrounding = true
+  ) => {
+    const reqBody: Record<string, unknown> = {
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: "user", parts }],
+      generationConfig: {
+        temperature: 0.35,
+        ...(!withSearchGrounding ? { responseMimeType: "application/json" } : {}),
+      },
+    };
+    if (withSearchGrounding) {
+      reqBody.tools = [{ google_search: {} }];
+    }
+    return fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent`,
       {
         method: "POST",
@@ -615,34 +672,34 @@ Strictly follow these rules:
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey,
         },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts }],
-          generationConfig: {
-            temperature: 0.45,
-            responseMimeType: "application/json",
-          },
-        }),
+        body: JSON.stringify(reqBody),
         signal: AbortSignal.timeout(timeoutMs),
       }
     );
+  };
 
   let mediaAnalyzedUrls = youtubeExtracts
     .map((y) => y.canonicalVideoUrl || "")
     .filter(Boolean);
   let videoFallbackNote = "";
+  let groundingUsed = false;
 
   let resp = await invokeGeminiText(
     [...youtubeParts, { text: userPrompt }],
-    youtubeParts.length > 0 ? 75_000 : 45_000
+    youtubeParts.length > 0 ? 75_000 : 45_000,
+    youtubeParts.length === 0
   );
 
-  // If a private/restricted YouTube video rejected multimodal attachment, retry seamlessly with text extract
-  if (!resp.ok && youtubeParts.length > 0) {
-    mediaAnalyzedUrls = [];
-    videoFallbackNote =
-      " (หมายเหตุ: วิดีโอ YouTube ที่แนบอาจถูกตั้งค่าจำกัดสิทธิ์จึงสรุปจากคำอธิบายแทน)";
-    resp = await invokeGeminiText([{ text: userPrompt }], 45_000);
+  // If Google Search Grounding + multimodal failed or search failed, retry cleanly without search tool
+  if (!resp.ok) {
+    if (youtubeParts.length > 0) {
+      mediaAnalyzedUrls = [];
+      videoFallbackNote =
+        " (หมายเหตุ: วิดีโอ YouTube ที่แนบอาจถูกตั้งค่าจำกัดสิทธิ์จึงสรุปจากคำอธิบายแทน)";
+    }
+    resp = await invokeGeminiText([{ text: userPrompt }], 45_000, false);
+  } else if (youtubeParts.length === 0) {
+    groundingUsed = true;
   }
 
   if (!resp.ok) {
@@ -650,12 +707,66 @@ Strictly follow these rules:
     throw new Error(`Gemini Text API error (${resp.status}): ${errText.slice(0, 220)}`);
   }
 
-  const data = (await resp.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  let data = (await resp.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+      groundingMetadata?: {
+        groundingChunks?: Array<{ web?: { title?: string; uri?: string } }>;
+      };
+    }>;
   };
-  const rawJsonText =
+  let rawJsonText =
     data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  const parsed = extractJsonObject(rawJsonText);
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = extractJsonObject(rawJsonText);
+  } catch {
+    // Fallback cleanly to strict JSON mode without google_search if grounded call wrapped prose unexpectedly
+    groundingUsed = false;
+    const retryResp = await invokeGeminiText([{ text: userPrompt }], 45_000, false);
+    if (!retryResp.ok) {
+      const errText = await retryResp.text();
+      throw new Error(`Gemini Text API error (${retryResp.status}): ${errText.slice(0, 220)}`);
+    }
+    data = (await retryResp.json()) as typeof data;
+    rawJsonText =
+      data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+    parsed = extractJsonObject(rawJsonText);
+  }
+
+  const groundingSources: BlogReferenceItem[] = (
+    data.candidates?.[0]?.groundingMetadata?.groundingChunks || []
+  )
+    .map((c) => ({
+      title: String(c.web?.title || "").trim(),
+      url: String(c.web?.uri || "").trim(),
+    }))
+    .filter((s) => /^https?:\/\//i.test(s.url))
+    .map((s) => ({
+      title: s.title || s.url,
+      url: s.url,
+    }))
+    .slice(0, 6);
+
+  const parsedRefs: BlogReferenceItem[] = Array.isArray(parsed.references)
+    ? parsed.references
+        .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"))
+        .map((r) => ({
+          title: String(r.title || "").trim(),
+          url: String(r.url || "").trim(),
+        }))
+        .filter((r) => /^https?:\/\//i.test(r.url))
+        .map((r) => ({ title: r.title || r.url, url: r.url }))
+    : [];
+
+  const mergedRefs: BlogReferenceItem[] = [];
+  const seenRefUrls = new Set<string>();
+  for (const item of [...fallback.references_json, ...parsedRefs, ...groundingSources]) {
+    const normUrl = item.url.trim().replace(/\/+$/, "").toLowerCase();
+    if (!normUrl || seenRefUrls.has(normUrl)) continue;
+    seenRefUrls.add(normUrl);
+    mergedRefs.push({ title: item.title || item.url, url: item.url.trim() });
+  }
 
   // Enhance cover_image_prompt using Stock Photo inspiration from Pexels & Getty Images via Gemini Search Grounding
   const rawCoverPrompt = String(parsed.cover_image_prompt || fallback.cover_image_prompt);
@@ -694,7 +805,7 @@ Strictly follow these rules:
     tags: tagsClean.length > 0 ? tagsClean : fallback.tags,
     content_markdown: String(parsed.content_markdown || fallback.content_markdown).trim(),
     faqs_json: faqsClean.length > 0 ? faqsClean : fallback.faqs_json,
-    references_json: fallback.references_json,
+    references_json: mergedRefs.length > 0 ? mergedRefs : fallback.references_json,
     cover_image_alt: coverAlt,
     cover_image_prompt: stockInspired.prompt,
     infographic_spec: normalizeInfographicSpec(parsed.infographic_spec, fallback.infographic_spec, lang),
@@ -704,7 +815,7 @@ Strictly follow these rules:
     aiProviderMode: "gemini",
     modelUsed: textModel,
     mediaAnalyzedUrls,
-    admin_notes: `สร้างดราฟต์โดย Google Gemini (${textModel}) + Reference URL (${params.extracts.filter((e) => e.fetched).length}/${params.extracts.length} แหล่ง${mediaAnalyzedUrls.length > 0 ? `, ดูคลิป YouTube ${mediaAnalyzedUrls.length} คลิป` : ""}) + ราคาอ้างอิง ${params.benchmarks.provider}${videoFallbackNote}${stockInspired.referenceUrls.length > 0 ? ` + Stock Photo Ref (${stockInspired.referenceUrls.join(", ")})` : ""} — กรุณาตรวจความถูกต้องก่อน Approve & Publish`,
+    admin_notes: `สร้างดราฟต์วิจัยโดย Google Gemini (${textModel}${groundingUsed ? " + Search Grounding" : ""}) + Reference URL (${params.extracts.filter((e) => e.fetched).length}/${params.extracts.length} แหล่ง${mediaAnalyzedUrls.length > 0 ? `, ดูคลิป YouTube ${mediaAnalyzedUrls.length} คลิป` : ""}) + ราคาอ้างอิง ${params.benchmarks.provider}${videoFallbackNote}${stockInspired.referenceUrls.length > 0 ? ` + Stock Photo Ref (${stockInspired.referenceUrls.join(", ")})` : ""} — กรุณาตรวจความถูกต้องก่อน Approve & Publish`,
   };
 }
 

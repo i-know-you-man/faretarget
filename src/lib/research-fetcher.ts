@@ -2,7 +2,7 @@ import { extractYouTubeId } from "@/lib/blog-markdown";
 import { runConcurrentFlightSearch } from "@/lib/flight-provider";
 import { SEO_ROUTE_GUIDES, type SeoRouteGuide } from "@/lib/seo-routes";
 import { getServerCatalogBundle } from "@/lib/server-catalog";
-import type { FlightResultItem } from "@/lib/types";
+import type { FlightResultItem, TripType } from "@/lib/types";
 import { addDaysIso, getBangkokTodayIso, validateSearchRows } from "@/lib/validation";
 
 export type ReferenceSourceKind =
@@ -33,6 +33,10 @@ export interface FlightBenchmarkSummary {
   dest: string;
   depDate: string;
   retDate: string;
+  tripType: TripType;
+  directionLabel: string;
+  surveyDateRange: string;
+  taxAndBaggageNote: string;
   provider: "travelpayouts" | "demo";
   lowestPriceThb: number | null;
   topOffers: Array<{
@@ -40,10 +44,18 @@ export interface FlightBenchmarkSummary {
     destIata: string;
     city: string;
     priceThb: number | null;
+    tripType: TripType;
+    direction: "outbound" | "return" | "round_trip";
+    outboundPriceThb: number | null;
+    returnPriceThb: number | null;
+    bundledRoundTripPriceThb: number | null;
+    taxIncludedNote: string;
+    baggageNote: string;
     airline: string;
     stops: string;
     times: string;
     scanDate: string;
+    retDate: string | null;
   }>;
   routeGuide: SeoRouteGuide | null;
 }
@@ -612,19 +624,37 @@ function pickMatchingRouteGuide(originRaw: string, destRaw: string, topic: strin
   return null;
 }
 
+function isLowCostAirlineName(airline: string): boolean {
+  return /airasia|lion|vietjet|scoot|peach|zipair|jeju|t'way|jin air|air busan|spring|hk express|cebu|jetstar|nok/i.test(
+    airline || ""
+  );
+}
+
 export async function fetchRoutePriceBenchmarks(params: {
   origin?: string;
   dest?: string;
   topic?: string;
+  tripType?: TripType;
   includeLiveFares?: boolean;
 }): Promise<FlightBenchmarkSummary> {
   const origin = (params.origin || "BKK,DMK").trim().toUpperCase();
   const routeGuide = pickMatchingRouteGuide(origin, params.dest || "", params.topic || "");
   const dest = (params.dest || routeGuide?.destCode || "METRO_TYO").trim().toUpperCase();
+  const tripType: TripType = params.tripType === "One-way" ? "One-way" : "Round-trip";
 
   const today = getBangkokTodayIso();
   const depDate = addDaysIso(today, 28);
   const retDate = addDaysIso(depDate, 5);
+  const directionLabel =
+    tripType === "One-way"
+      ? "One-way Outbound (ราคาเที่ยวเดียว ขาไปเท่านั้น)"
+      : "Round-trip (ราคาไป-กลับ ทั้งสองขา)";
+  const surveyDateRange =
+    tripType === "One-way"
+      ? `${depDate} (±3 วัน, สำรวจ ณ วันที่ ${today})`
+      : `${depDate} ถึง ${retDate} (±3 วัน, สำรวจ ณ วันที่ ${today})`;
+  const taxAndBaggageNote =
+    "ราคาอ้างอิงรวมภาษีสนามบินและค่าธรรมเนียมพื้นฐานแล้ว สายการบิน Full-Service มักรวมสัมภาระโหลดใต้เครื่อง 20–30 กก. ส่วน Low-Cost รวมเฉพาะกระเป๋าถือขึ้นเครื่อง 7 กก. (โหลดกระเป๋าและเลือกที่นั่งมีค่าใช้จ่ายเพิ่ม)";
 
   if (params.includeLiveFares === false || !dest) {
     return {
@@ -632,6 +662,10 @@ export async function fetchRoutePriceBenchmarks(params: {
       dest,
       depDate,
       retDate,
+      tripType,
+      directionLabel,
+      surveyDateRange,
+      taxAndBaggageNote,
       provider: "demo",
       lowestPriceThb: routeGuide?.avgRoundTripThb ?? null,
       topOffers: [],
@@ -651,7 +685,7 @@ export async function fetchRoutePriceBenchmarks(params: {
           retDate,
         },
       ],
-      "Round-trip",
+      tripType,
       3,
       bundle.macros || {},
       bundle.primaryHubs || {},
@@ -664,6 +698,10 @@ export async function fetchRoutePriceBenchmarks(params: {
         dest,
         depDate,
         retDate,
+        tripType,
+        directionLabel,
+        surveyDateRange,
+        taxAndBaggageNote,
         provider: "demo",
         lowestPriceThb: routeGuide?.avgRoundTripThb ?? null,
         topOffers: [],
@@ -674,7 +712,7 @@ export async function fetchRoutePriceBenchmarks(params: {
     const cappedSpecs = specs.slice(0, 6);
     const { results, provider } = await runConcurrentFlightSearch({
       specs: cappedSpecs,
-      tripType: "Round-trip",
+      tripType,
       stopFilter: "All Flights",
       plusDays: 3,
       adults: 1,
@@ -687,22 +725,39 @@ export async function fetchRoutePriceBenchmarks(params: {
       (item: FlightResultItem) => item.status === "OK" && typeof item.reference_price === "number"
     );
 
-    const topOffers = okItems.slice(0, 6).map((item) => ({
-      origin: item.origin,
-      destIata: item.dest_iata,
-      city: item.city_name,
-      priceThb: item.reference_price,
-      airline: item.airline_summary,
-      stops: item.stops_label,
-      times: item.times_summary,
-      scanDate: item.dep_date,
-    }));
+    const topOffers = okItems.slice(0, 6).map((item) => {
+      const isLcc = isLowCostAirlineName(item.airline_summary);
+      return {
+        origin: item.origin,
+        destIata: item.dest_iata,
+        city: item.city_name,
+        priceThb: item.reference_price,
+        tripType: item.trip_type,
+        direction: item.trip_type === "One-way" ? ("outbound" as const) : ("round_trip" as const),
+        outboundPriceThb: item.outbound_price > 0 ? item.outbound_price : null,
+        returnPriceThb: item.return_price > 0 ? item.return_price : null,
+        bundledRoundTripPriceThb: item.bundled_price > 0 ? item.bundled_price : null,
+        taxIncludedNote: "รวมภาษีสนามบินและค่าธรรมเนียมพื้นฐานแล้ว (ขึ้นกับช่วงเวลาที่จอง)",
+        baggageNote: isLcc
+          ? "Low-Cost: รวมถือขึ้นเครื่อง 7 กก. (โหลดกระเป๋า 20 กก. ซื้อเพิ่ม)"
+          : "Full-Service: โดยทั่วไปรวมสัมภาระโหลดใต้เครื่อง 20–30 กก.",
+        airline: item.airline_summary,
+        stops: item.stops_label,
+        times: item.times_summary,
+        scanDate: item.dep_date,
+        retDate: item.ret_date,
+      };
+    });
 
     return {
       origin,
       dest,
       depDate,
       retDate,
+      tripType,
+      directionLabel,
+      surveyDateRange,
+      taxAndBaggageNote,
       provider,
       lowestPriceThb: topOffers[0]?.priceThb ?? routeGuide?.avgRoundTripThb ?? null,
       topOffers,
@@ -714,6 +769,10 @@ export async function fetchRoutePriceBenchmarks(params: {
       dest,
       depDate,
       retDate,
+      tripType,
+      directionLabel,
+      surveyDateRange,
+      taxAndBaggageNote,
       provider: "demo",
       lowestPriceThb: routeGuide?.avgRoundTripThb ?? null,
       topOffers: [],

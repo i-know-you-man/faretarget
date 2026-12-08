@@ -344,3 +344,83 @@ export function parseInlineTokens(text: string): InlineToken[] {
   }
   return tokens;
 }
+
+export interface MarkdownH2Section {
+  index: number;
+  headingLine: string;
+  title: string;
+  fullSection: string;
+  startOffset: number;
+  endOffset: number;
+}
+
+/**
+ * Splits Markdown into top-level `## ` H2 sections with exact character offsets
+ * so the AI Grounded Rewrite Drawer can safely inspect and replace a single section.
+ */
+export function extractMarkdownH2Sections(markdown: string): MarkdownH2Section[] {
+  const normalized = (markdown || "").replace(/\r\n/g, "\n");
+  const lines = normalized.split("\n");
+  const matches: Array<{ lineIdx: number; headingLine: string; title: string; offset: number }> = [];
+
+  let offset = 0;
+  let inCodeFence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^```/.test(line.trim())) {
+      inCodeFence = !inCodeFence;
+    }
+    if (!inCodeFence) {
+      const m = /^##\s+(.+)$/.exec(line.trim());
+      if (m) {
+        matches.push({
+          lineIdx: i,
+          headingLine: line.trim(),
+          title: m[1].trim(),
+          offset,
+        });
+      }
+    }
+    offset += line.length + 1;
+  }
+
+  return matches.map((cur, idx) => {
+    const nextOffset = idx + 1 < matches.length ? matches[idx + 1].offset : normalized.length;
+    return {
+      index: idx,
+      headingLine: cur.headingLine,
+      title: cur.title,
+      fullSection: normalized.slice(cur.offset, nextOffset).trim(),
+      startOffset: cur.offset,
+      endOffset: nextOffset,
+    };
+  });
+}
+
+/**
+ * Replaces a single H2 section by index while leaving the rest of the article intact.
+ */
+export function replaceMarkdownH2Section(
+  markdown: string,
+  sectionIndex: number,
+  replacementSection: string
+): string {
+  const normalized = (markdown || "").replace(/\r\n/g, "\n");
+  const sections = extractMarkdownH2Sections(normalized);
+  const target = sections[sectionIndex];
+  if (!target) {
+    return normalized;
+  }
+  const cleanReplacement = (replacementSection || "").replace(/\r\n/g, "\n").trim();
+  if (!cleanReplacement) {
+    return normalized;
+  }
+  const ensuredHeading = /^##\s+/m.test(cleanReplacement.split("\n")[0] || "")
+    ? cleanReplacement
+    : `${target.headingLine}\n\n${cleanReplacement}`;
+
+  const before = normalized.slice(0, target.startOffset).trimEnd();
+  const after = normalized.slice(target.endOffset).trimStart();
+  const parts = [before, ensuredHeading, after].filter(Boolean);
+  return parts.join("\n\n");
+}

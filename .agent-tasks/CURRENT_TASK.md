@@ -1,48 +1,39 @@
 # Current Task Spec
 
-- **Task ID / Name:** hero-search-minimal-single-row-and-trust-bar-polish
-- **Domain / Context:** ux-ui
-- **Context File to Read:** `.agent-tasks/context/ux-ui.md`
+- **Task ID / Name:** upgrade-ai-blog-deep-research-and-grounded-rewrite-drawer
+- **Domain / Context:** coding-logic
+- **Context File to Read:** `.agent-tasks/context/coding-logic.md`
 
 ## 1. Goal
-1. ปรับปรุง UI ของ Hero Flight Search Card ให้ดูสะอาดตาและ Minimal มากขึ้น: เพิ่มขนาดฟอนต์ในแถบ Control Bar (`.ta-control-card`) เป็น `14px`, เพิ่มช่องว่างบน-ล่าง (padding/margin), และ **ปิดการเพิ่มแถวเที่ยวบินที่ 2** ให้ค้นหาได้เฉพาะแถวเดียว (Single Row)
-2. อัปเกรด **Partner Trust Bar** ใต้กล่องค้นหาให้มีช่องว่างบน-ล่าง (margin/padding) มากขึ้น ขยายขนาดตัวอักษรหัวข้อ `"พาร์ทเนอร์ของเรา"` และขยายขนาดโลโก้พาร์ทเนอร์ทั้ง 6 แบรนด์ให้ชัดเจนสมดุลตามภาพ Mockup
+Upgrade FareTarget's backend AI blog research and editing pipeline in `/admin/blog` with three capabilities:
+1. Enforce strict **Price Context Precision** (explicitly stating one-way outbound, one-way return, or round-trip + tax/date scope) whenever fares appear.
+2. Elevate AI-generated articles to **Professional Research** quality suitable for public citation.
+3. Upgrade the `AI แก้ไข / Prompt รูป` button into an **Interactive Grounded AI Rewrite Drawer** powered by Gemini Google Search Grounding, allowing multi-turn section/full rewrites with verified real-world data (e.g., 2025–2027 fuel surcharge tables) and automatic citation insertion into `References`.
 
 ## 2. Target Files
-- `src/components/TargetAirApp.tsx` (ปิด/ซ่อนปุ่ม `+ เพิ่มเที่ยวบินอื่น (1/2 แถว)` และล็อกจำนวนแถวเที่ยวบินเหลือ 1 แถว)
-- `src/components/PartnerTrustBar.tsx` (ขยายขนาดหัวข้อและปรับโลโก้ 6 แบรนด์ให้ใหญ่และคมชัดขึ้น)
-- `src/app/globals.css` (ปรับ `font-size: 14px` ใน `.ta-control-card`, เพิ่ม vertical spacing ของ Search Taskbar และ Trust Bar)
+- `src/lib/blog-markdown.ts`
+- `src/lib/research-fetcher.ts`
+- `src/lib/gemini-blog-ai.ts`
+- `src/app/api/admin/posts/ai-assist/route.ts`
+- `src/components/AdminBlogStudio.tsx`
+- `src/app/globals.css`
+- `.agent-tasks/context/coding-logic.md`
+- `.agent-tasks/HANDOFF.md`
 
 ## 3. Exact Changes
-### A. Hero Search Control Bar & Single-Row Form (`TargetAirApp.tsx`, `globals.css`)
-- **คงตำแหน่ง `ตรงเป๊ะ / ±1 / ±2 / ±3` ไว้ที่ `.ta-control-card` ตามเดิม** (ห้ามย้ายเข้าไปในปฏิทิน)
-- **ปรับ Font Size เป็น `14px`:** กำหนดขนาดตัวอักษรของ Control ทั้งหมดใน `.ta-control-card` (`เที่ยวเดียว / ไป-กลับ`, `ตรงเป๊ะ / ±1 / ±2 / ±3`, `ผู้ใหญ่ 1 ท่าน`, `บินตรงเท่านั้น`) เป็น `14px` ให้อ่านง่ายชัดเจนขึ้น
-- **เพิ่มความโปร่งและ Minimal (Vertical Spacing):** เพิ่ม `padding-top` / `padding-bottom` และ `margin` บน-ล่างของ `.ta-control-card` และ `.ta-form-card` ให้มีพื้นที่หายใจมากขึ้น ดูโปร่งและ Minimal (คงความสูง Mobile ที่เหมาะสมและไม่ทำให้ปุ่ม `ไป-กลับ` ล้นกรอบบน Android)
-- **ปิดการทำงานของการเลือกแถวที่ 2 (Single Row Only):**
-  - ลบหรือซ่อนปุ่ม `+ เพิ่มเที่ยวบินอื่น (1/2 แถว)` ออกจาก `.ta-form-card` และจำกัด state/UI ให้แสดงเฉพาะเที่ยวบินแถวเดียว (1 แถว)
-  - จัดกลุ่มปุ่ม Action ด้านล่างขวาของ `.ta-form-card` (`แจ้งเตือน` และ `ค้นหาตั๋วเครื่องบิน`) ให้เรียงชิดขวาอย่างสมดุลโดยไม่มีพื้นที่ปุ่มเพิ่มแถวฝั่งซ้าย
-
-### B. อัปเกรด Partner Trust Bar (`PartnerTrustBar.tsx`, `globals.css`)
-- **เพิ่ม Margin & Padding บน-ล่าง:** เพิ่ม `padding-top` / `padding-bottom` ภายในกล่อง `.ta-trust-bar` (เช่น `24px–28px`) และเพิ่มช่องว่างระหว่างหัวข้อ `"พาร์ทเนอร์ของเรา"` กับแถวโลโก้ (เช่น `16px–20px`) รวมถึง `margin-top` / `margin-bottom` ของกล่องให้ดูโปร่งสบายตา
-- **ขยายขนาดตัวอักษรหัวข้อ:** ขยายฟอนต์ของ `"พาร์ทเนอร์ของเรา"` / `"Our Partners"` ให้ใหญ่และอ่านชัดขึ้น (เช่น `14px`–`15px` สี `var(--ot-muted)` หรือ `var(--ot-charcoal)` ความทึบเหมาะสม)
-- **ขยายขนาดโลโก้พาร์ทเนอร์ (6 แบรนด์):**
-  - ปรับโลโก้ทั้ง 6 แบรนด์ (`Aviasales`, `Trip.com`, `Agoda`, `Expedia`, `Kiwi.com`, `Klook`) ให้มีขนาดใหญ่ขึ้นอย่างเห็นได้ชัด (ความสูงโลโก้ประมาณ `26px–32px` บน Desktop) และใช้สไตล์ Monochrome SVG Wordmark/Logo ที่คมชัด (ไม่ใช้ไอคอนกลมเล็กคู่กับข้อความธรรมดา)
-  - คงสี Monochrome โทน `var(--ot-charcoal)` (`opacity: 0.75` และ `opacity: 1` เมื่อ Hover)
-  - **Responsive:** Desktop เรียงแนวนอน 1 แถว 6 โลโก้ (`justify-content: space-between` หรือ `space-evenly`) / Mobile (`< 640px`) เรียง Grid `3 × 2` ขนาดสมดุล ไม่ล้นจอ
+- **1. Price Context Precision:** Pass explicit fare metadata (`tripType`, `directionLabel`, `surveyDateRange`, `taxAndBaggageNote`, outbound/return/round-trip breakdown) into AI generation and rewrite prompts; enforce labeling every fare as one-way outbound, one-way return, or round-trip with tax/survey-date context.
+- **2. Professional Research Article Structure:** Upgrade draft synthesis and Gemini system prompt to Industry Research Briefs (Executive Summary & Key Takeaways, deep-dive cost breakdown H2s + tables, Methodology & Data Scope section, and authoritative E-E-A-T citations merged into `references_json`).
+- **3. Interactive Grounded AI Rewrite Drawer:** Upgrade `AI แก้ไข / Prompt รูป` into a non-blocking Right Slide-Over Drawer (Notion/WordPress style, `AdminIcon` SVG only, zero raw emojis) supporting Full Article vs Selected H2 Scope Selector, multi-turn chat, 4 quick action chips, Gemini `google_search` grounding tool with anti-hallucination guard (`รอประกาศทางการ` / `Pending official announcement`), safe Markdown/sources preview, Apply button with automatic deduplicated URL insertion into `form.references_json`, and missing-`GEMINI_API_KEY` guard.
 
 ## 4. Do Not Touch
-- **ห้ามเปลี่ยน Theme ปัจจุบัน** (`--ot-navy`, `--ot-emerald`, `#f4f6f8`, `.ta-hero` 4-Corner Aura Mesh Gradient, ฟอนต์หลัก)
-- **ห้ามเปลี่ยน `<TargetAirLogo />` และ Header ด้านบน**
-- **ห้ามแก้ `SubAirportPopover.tsx` และ `SmartAirportPicker.tsx`** (คงตำแหน่ง Split Button สนามบินย่อย `#ecfdf5` และปฏิทินเดิมไว้ทั้งหมด)
-- **ห้ามใส่ raw emoji** ในทุกจุด (ยึด Mandatory Global Zero-Emoji Rule)
-- **ห้ามแตะต้อง** Search API logic, Travelpayouts affiliate links, tracking parameters, SEO headings (`H1`, `H2`), `TravelGearSection.tsx`, `SiteFooter.tsx` และหน้า `/admin/*`
+- Do NOT alter Supabase table schemas, Travelpayouts affiliate links/parameters, Top Bar Breadcrumb Switcher, Split-mode auto-hide behavior, or the Facebook / Travel Gear / Media tabs.
 
 ## 5. Verification
-- [ ] ฟอนต์ในแถบ Control Bar (`.ta-control-card`) มีขนาด `14px` อ่านง่าย และมีช่องว่างบน-ล่างที่โปร่ง Minimal
-- [ ] ปุ่ม `+ เพิ่มเที่ยวบินอื่น (1/2 แถว)` ถูกปิด/นำออกแล้ว ค้นหาได้ 1 แถวอย่างสมบูรณ์ โดยปุ่ม `แจ้งเตือน` และ `ค้นหาตั๋วเครื่องบิน` จัดวางสมดุล
-- [ ] `PartnerTrustBar` มี padding/margin บน-ล่างกว้างขึ้น หัวข้อ `"พาร์ทเนอร์ของเรา"` และโลโก้ 6 แบรนด์ใหญ่คมชัดขึ้นทั้ง Desktop (1 แถว) และ Mobile (3×2)
-- [ ] Mobile Android: ปุ่ม `ไป-กลับ` ไม่ล้นกรอบ (`inline-flex; width: fit-content; flex-shrink: 0`) และไม่มี horizontal overflow
-- [ ] `npm run lint` และ Build ผ่านโดยไม่มี Error
+- [ ] Price Context Precision & Research structure enforced in AI drafts and local fallback.
+- [ ] `AI แก้ไข / Prompt รูป` opens Right Slide-Over Grounded Rewrite Drawer with Scope Selector, Quick Actions, and Multi-Turn Chat.
+- [ ] Google Search Grounding returns verified URLs, guards unannounced future numbers, previews Markdown + sources, and appends new citations to `References` on Apply.
+- [ ] Zero raw emojis appear in the Drawer UI.
+- [ ] `npm run typecheck` and `npm run build` pass with zero errors.
 
 ## 6. Execution Rule
-**Mandatory:** Before editing any file, summarize your understanding, implementation plan, and the list of code and `.md` files to be modified, and wait for user approval. Do not run `git commit`, `git push`, or `npm run deploy` until the user explicitly confirms "Deploy ได้เลย".
+**Mandatory:** Before editing any file, summarize your understanding, implementation plan, and the list of code and `.md` files to be modified, and wait for user approval. If the user replies with "Approve & Deploy" (or "Approve, Backup & Deploy"), proceed to implement, validate (`npm run build` / `npm run lint`), back up to GitHub (if requested, verifying zero `.env` leaks), and deploy directly to Cloudflare.

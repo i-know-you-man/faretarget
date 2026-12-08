@@ -28,3 +28,8 @@
 
 ## Admin Workspace (`/admin/blog`) Component Rules
 - **Rules of Hooks (React 19):** `AdminBlogStudio.tsx` มี early return สำหรับ `if (authLoading)` และ `if (!authenticated)` — React Hook ทุกตัว (`useState`, `useRef`, `useEffect`, `useMemo`, `useCallback`) ต้องประกาศไว้ด้านบนสุดของ Component **ก่อน** early return เสมอ เพื่อป้องกัน `React error #310`
+- **AI Deep Research & Google Search Grounding (`gemini-blog-ai.ts`, `ai-assist/route.ts`, `research-fetcher.ts`, `blog-fact-check.ts`):**
+  - เมื่อเรียก Gemini API พร้อม `tools: [{ google_search: {} }]` **ห้าม** ส่ง `responseMimeType: "application/json"` พร้อมกัน (ป้องกัน HTTP 400 จาก API) ให้ใช้ `extractJsonObject` / `parseGroundedRewriteOutput` พร้อม fallback เป็น `gemini_only` เมื่อจำเป็น
+  - ทุกตัวเลขราคาตั๋วใน `FlightBenchmarkSummary`, `generateBlogDraftPipeline`, และ `ai-assist` ต้องระบุบริบทชัดเจนว่าเป็น **ราคาเที่ยวเดียว (ขาไป)**, **ราคาเที่ยวเดียว (ขากลับ)**, หรือ **ราคาไป-กลับ (ทั้งสองขา)** พร้อมขอบเขตภาษี/สัมภาระและช่วงวันที่สำรวจ
+  - **Anti-Hallucination Guard:** ข้อมูลอนาคตที่ยังไม่มีประกาศทางการ (เช่น Fuel Surcharge ปี 2027) ต้องระบุ `"รอประกาศทางการ"` / `"Pending official announcement"` ห้ามแต่งตัวเลขขึ้นมาเอง
+  - Drawer แก้ไข AI (`AdminBlogStudio.tsx`) รองรับ Scope `full` vs `section` (ผ่าน `extractMarkdownH2Sections` / `replaceMarkdownH2Section` ใน `blog-markdown.ts`), Multi-Turn Chat, Preview ก่อนแก้จริง, และ Auto-Citation ลงใน `references_json` แบบ Deduplicated
