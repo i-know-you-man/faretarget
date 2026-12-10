@@ -59,27 +59,26 @@ export default function GermanDatenschutzPage() {
         </li>
       </ul>
 
-      <h2>3. Freiwillige E-Mail-Preisalerts</h2>
+      <h2>3. E-Mail-Benachrichtigungen (Newsletter &amp; Preisalarme)</h2>
       <p>
-        Sofern du dich freiwillig für kostenlose Deal-Benachrichtigungen per E-Mail anmeldest (
-        <code>/api/subscribe</code>), verarbeiten wir deine E-Mail-Adresse, gewünschte Zielregion
-        und gewählte Seitensprache (<code>de</code>) ausschließlich zum Versand relevanter
-        Flugpreis-Hinweise und zur Missbrauchsprävention (Rechtsgrundlage Art. 6 Abs. 1 lit. a
-        DSGVO). Eine Weitergabe an Dritte zu Werbezwecken erfolgt nicht. Ein Widerruf ist
-        jederzeit per E-Mail an{" "}
+        Wenn Sie unseren Flugpreis-Alarm abonnieren (<code>/api/subscribe</code>), speichern wir Ihre
+        E-Mail-Adresse, Ihre bevorzugte Reiseregion sowie die Herkunftsquelle (UTM) sicher in unserer Datenbank
+        (Supabase), um Ihnen passende Flugangebote zuzusenden (Rechtsgrundlage Art. 6 Abs. 1 lit. a DSGVO). Eine
+        Weitergabe an Dritte erfolgt nicht. Gemäß DSGVO (GDPR) haben Sie jederzeit das Recht auf Auskunft,
+        Berichtigung oder Löschung Ihrer Daten. Zur Abmeldung oder Datenlöschung senden Sie bitte eine E-Mail an{" "}
         <a href="mailto:support@faretarget.com" style={{ color: "#0284C7", fontWeight: 600 }}>
           support@faretarget.com
-        </a>{" "}
-        möglich.
+        </a>
+        .
       </p>
 
-      <h2>4. Webanalyse, Werbung (Google AdSense) & Partner-Weiterleitungen</h2>
+      <h2>4. Cookies &amp; Einstellungen, Werbung (Google AdSense) &amp; Partner-Weiterleitungen</h2>
       <ul>
         <li>
-          <strong>Google AdSense (Publisher-ID ca-pub-3069465509378207) & GTM/GA4:</strong> Soweit
-          aktiviert, verwenden Google und Werbepartner Cookies zur Auslieferung und Messung von
-          Anzeigen sowie aggregierter Nutzungsstatistiken. Du kannst personalisierte Werbung jederzeit
-          unter{" "}
+          <strong>Cookies &amp; Einstellungen:</strong> Wir verwenden Cookies und <code>localStorage</code>, um Ihre
+          Sprach- und Währungseinstellungen zu speichern, sowie Google Analytics 4, Google Tag Manager und Google
+          AdSense (Publisher-ID <code>ca-pub-3069465509378207</code>) zur Analyse und Werbeanzeige. Du kannst
+          personalisierte Werbung jederzeit unter{" "}
           <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">
             Google Ads Settings
           </a>{" "}
@@ -87,8 +86,8 @@ export default function GermanDatenschutzPage() {
         </li>
         <li>
           <strong>Weiterleitung zu Buchungspartnern (Affiliate-Links):</strong> Beim Klick auf einen
-          Flugpreis oder ein Reise-Extra über <code>/go/...</code> (z. B. zu Aviasales / Travelpayouts,
-          Google Flights, Skyscanner oder Klook) gelten ab dem Verlassen unserer Website die
+          Flugpreis oder ein Reise-Extra über <code>/go/...</code> (z. B. zu Aviasales / Travelpayouts, Kiwi.com,
+          Google Flights, Skyscanner, Klook, Airalo, EKTA oder 12Go) gelten ab dem Verlassen unserer Website die
           Datenschutzbestimmungen des jeweiligen Anbieters.
         </li>
       </ul>

@@ -256,6 +256,42 @@ export const HOMEPAGE_FAQ_ITEMS: HomepageFaqItem[] = [
     bodyDe:
       "Du kannst kostenlose Preisalerts per E-Mail abonnieren, unsere Strecken-Guides (/de/flights/...) mit Saisontrends vergleichen und aktuelle Hinweise – etwa zur digitalen Einreisekarte Thailand (TDAC), Gepäckregeln oder eSIM-Optionen – im deutschsprachigen FareTarget Blog (/de/blog) nachlesen.",
   },
+  {
+    id: "currency-switching",
+    questionTh: "11. สามารถเปลี่ยนสกุลเงินที่แสดงบนเว็บไซต์ได้ไหม?",
+    questionEn: "11. Can I switch the displayed currency on FareTarget?",
+    questionDe: "11. Kann ich die angezeigte Währung auf FareTarget ändern?",
+    leadTh:
+      "ได้ครับ คุณสามารถสลับสกุลเงินระหว่าง THB, EUR, CHF และ USD ได้ที่เมนูด้านบน",
+    leadEn:
+      "Yes, you can switch between THB, EUR, CHF, and USD using the currency switcher in the header.",
+    leadDe:
+      "Ja, über den Währungswechsler im oberen Menü können Sie jederzeit zwischen EUR, CHF, USD und THB wechseln.",
+    bodyTh:
+      "ราคาตั๋วและลิงก์ไปยังหน้าจองจะปรับตามสกุลเงินที่คุณเลือกโดยอัตโนมัติ",
+    bodyEn:
+      "Flight prices and partner booking links will automatically match your selected currency.",
+    bodyDe:
+      "Die Flugpreise und Weiterleitungslinks passen sich automatisch an.",
+  },
+  {
+    id: "email-alert-unsubscribe",
+    questionTh: "12. สมัครรับแจ้งเตือนตั๋วโปรแล้ว จะยกเลิกได้อย่างไร?",
+    questionEn: "12. How do I unsubscribe from fare alert emails?",
+    questionDe: "12. Wie kann ich den Flugpreis-Alarm per E-Mail abbestellen?",
+    leadTh:
+      "คุณสามารถขอยกเลิกรับข่าวสารหรือลบอีเมลออกจากระบบได้ทุกเมื่อ",
+    leadEn:
+      "You can unsubscribe or request removal of your email address at any time.",
+    leadDe:
+      "Sie können sich jederzeit abmelden oder die Löschung Ihrer E-Mail-Adresse beantragen.",
+    bodyTh:
+      "โดยส่งอีเมลแจ้งความประสงค์มาที่ support@faretarget.com",
+    bodyEn:
+      "Simply email your request to support@faretarget.com.",
+    bodyDe:
+      "Senden Sie hierzu einfach eine kurze E-Mail an support@faretarget.com.",
+  },
 ];
 
 export function buildHomepageFaqJsonLd(lang: LangCode = "th"): Record<string, unknown> {

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <LegalShell title="นโยบายความเป็นส่วนตัว (Privacy Policy)">
-      <p style={{ color: "#64748B", fontSize: "0.86rem" }}>ปรับปรุงล่าสุด: 30 พฤศจิกายน 2026</p>
+      <p style={{ color: "#64748B", fontSize: "0.86rem" }}>ปรับปรุงล่าสุด: 11 ธันวาคม 2026</p>
 
       <p>
         เว็บไซต์ <strong>FareTarget (https://faretarget.com)</strong> ให้ความสำคัญกับความเป็นส่วนตัวของผู้ใช้งาน
@@ -39,12 +39,15 @@ export default function PrivacyPage() {
           เพื่อจดจำสถานะการปิดหรือสมัครรับดีลไม่ให้หน้าต่างป๊อปอัปแสดงรบกวนซ้ำ
         </li>
         <li>
-          <strong>ข้อมูลอีเมลสำหรับผู้สมัครรับดีลราคาพิเศษ (เฉพาะกรณีกรอกสมัครด้วยความสมัครใจ):</strong>{" "}
-          หากท่านเลือกกรอกอีเมลผ่านหน้าต่างสมัครรับดีลตั๋วเครื่องบิน (<code>/api/subscribe</code>)
-          ระบบจะจัดเก็บที่อยู่อีเมล โดเมนอีเมล ภาษาที่ใช้งาน หน้าเว็บไซต์ที่กดสมัคร
-          และข้อมูลความปลอดภัยป้องกันสแปม (รหัสผู้เยี่ยมชมนิรนาม ค่าแฮช IP พื้นที่ระดับประเทศ/เมืองโดยประมาณ และประเภทอุปกรณ์)
-          เพื่อใช้จัดส่งข่าวสารดีลตั๋วเครื่องบินที่คัดสรร ป้องกันบอท และจำกัดการส่งคำขอซ้ำเท่านั้น{" "}
-          <strong>เราไม่มีนโยบายขายหรือส่งต่ออีเมลของท่านแก่บุคคลภายนอกเพื่อทำสแปม</strong>
+          <strong>การเก็บข้อมูลการสมัครรับข่าวสาร (Email Subscription):</strong>{" "}
+          เมื่อคุณสมัครรับแจ้งเตือนตั๋วโปรโมชัน (<code>/api/subscribe</code>) เราจะจัดเก็บอีเมล
+          โซนจุดหมายปลายทางที่คุณสนใจ (<code>preferred_region</code>) และข้อมูลแหล่งที่มาของการเข้าชม (<code>UTM</code>)
+          ไว้ในฐานข้อมูลอย่างปลอดภัย (รวมถึงข้อมูลป้องกันสแปม เช่น รหัสผู้เยี่ยมชมนิรนามและค่าแฮช IP)
+          เพื่อส่งข่าวสารดีลตั๋วเครื่องบินที่ตรงกับความสนใจของคุณเท่านั้น เราจะไม่ขายหรือส่งต่ออีเมลของคุณให้บุคคลที่สาม
+          หากต้องการยกเลิกรับข่าวสารหรือขอลบข้อมูล กรุณาส่งอีเมลมาที่{" "}
+          <a href="mailto:support@faretarget.com" style={{ color: "#0284C7", fontWeight: 600 }}>
+            support@faretarget.com
+          </a>
         </li>
         <li>
           <strong>ข้อมูลเชิงเทคนิคและความปลอดภัย:</strong>{" "}
@@ -70,10 +73,11 @@ export default function PrivacyPage() {
           .
         </li>
         <li>
-          <strong>การวัดผลและประสิทธิภาพระบบ:</strong>{" "}
-          เว็บไซต์ใช้ Cloudflare Web Analytics และรองรับ Google Tag Manager / Google Analytics 4 (GA4)
-          เพื่อวิเคราะห์ภาพรวมการใช้งาน เช่น การกดค้นหา การกดดูบทความ การเปิด/ส่งแบบฟอร์มสมัครรับดีล และการกดลิงก์ออกไปจองตั๋ว
-          เพื่อปรับปรุงความเร็วและคุณภาพบริการ
+          <strong>คุกกี้และการตั้งค่า (Cookies &amp; Preferences):</strong>{" "}
+          เว็บไซต์ใช้คุกกี้และ <code>localStorage</code> เพื่อจดจำภาษาและสกุลเงินที่คุณเลือก
+          รวมถึงใช้ Google Analytics 4 (GA4), Google Tag Manager, Cloudflare Web Analytics และ Google AdSense
+          เพื่อวิเคราะห์ภาพรวมการใช้งาน (เช่น การกดค้นหา การกดดูบทความ การเปิด/ส่งแบบฟอร์มสมัครรับดีล และการกดลิงก์ออกไปจองตั๋ว)
+          และแสดงโฆษณาที่เหมาะสม
         </li>
         <li>
           <strong>ความปลอดภัยและป้องกันบอท:</strong>{" "}
@@ -99,8 +103,30 @@ export default function PrivacyPage() {
       <p>
         ท่านสามารถลบหรือบล็อกคุกกี้ <code>localStorage</code> และ <code>sessionStorage</code> ได้ทุกเมื่อผ่านการตั้งค่าของเว็บเบราว์เซอร์ที่ใช้งาน
         สำหรับท่านที่สมัครรับดีลทางอีเมลไว้ สามารถแจ้งขอยกเลิกการรับข่าวสาร (Unsubscribe) หรือใช้สิทธิ์ขอเข้าถึง/แก้ไข/ลบข้อมูลส่วนบุคคลตามกฎหมาย PDPA
-        ได้ตลอดเวลาที่อีเมล: <strong>support@faretarget.com</strong>
+        ได้ตลอดเวลาที่อีเมล:{" "}
+        <a href="mailto:support@faretarget.com" style={{ color: "#0284C7", fontWeight: 700 }}>
+          support@faretarget.com
+        </a>
       </p>
+
+      <h2>English Summary (Privacy Policy)</h2>
+      <ul>
+        <li>
+          <strong>Email Subscription Data:</strong> When you subscribe to our fare alerts, we securely store your
+          email address, preferred travel region, and referral source (UTM) to send you relevant flight deals. We
+          never sell or share your email with third parties. To unsubscribe or request data deletion at any time,
+          please email{" "}
+          <a href="mailto:support@faretarget.com" style={{ color: "#0284C7", fontWeight: 600 }}>
+            support@faretarget.com
+          </a>
+          .
+        </li>
+        <li>
+          <strong>Cookies &amp; Preferences:</strong> We use cookies and <code>localStorage</code> to remember your
+          language and currency settings, alongside Google Analytics 4, Google Tag Manager, and Google AdSense for
+          analytics and advertising.
+        </li>
+      </ul>
     </LegalShell>
   );
 }

@@ -52,12 +52,20 @@ export default function GermanImpressumPage() {
         jeweilige ausführende Buchungsportal oder die gebuchte Airline.
       </p>
 
-      <h2>Affiliate-Hinweis & Werbefinanzierung</h2>
+      <h2>Preise &amp; Währungen</h2>
       <p>
-        Die Nutzung der Flugsuche auf FareTarget ist kostenlos. Bei qualifizierten Buchungen über
-        gekennzeichnete Partnerlinks (Affiliate-Links) oder Werbeanzeigen kann FareTarget eine
-        Vermittlungsprovision erhalten, ohne dass sich dadurch der Endpreis für Reisende erhöht.
-        Weitere Details findest du in unserer{" "}
+        FareTarget ist eine Flugpreis-Vergleichsplattform und kein Reiseveranstalter oder Ticketverkäufer. Die in{" "}
+        <code>EUR</code>, <code>CHF</code>, <code>USD</code> oder <code>THB</code> angezeigten Preise stammen von
+        unseren Partnern. Maßgeblich für die Buchung sind stets der Endpreis und der Wechselkurs auf der Website
+        der jeweiligen Airline oder Buchungsplattform.
+      </p>
+
+      <h2>Hinweis zu Affiliate-Links (Werbung)</h2>
+      <p>
+        Die Nutzung der Flugsuche auf FareTarget ist kostenlos. FareTarget nimmt an Partnerprogrammen (u. a.{" "}
+        <strong>Travelpayouts, Aviasales, Kiwi.com, Klook, Airalo, EKTA und 12Go</strong>) teil. Wenn Sie über
+        unsere Links eine Buchung abschließen, erhalten wir ggf. eine kleine Provision – für Sie entstehen dadurch
+        keinerlei Mehrkosten. Weitere Details findest du in unserer{" "}
         <Link href="/affiliate-disclosure" style={{ color: "#0284C7", fontWeight: 600 }}>
           Affiliate-Offenlegung
         </Link>{" "}

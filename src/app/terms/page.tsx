@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <LegalShell title="เงื่อนไขการใช้งาน (Terms of Service)">
-      <p style={{ color: "#64748B", fontSize: "0.86rem" }}>ปรับปรุงล่าสุด: 30 พฤศจิกายน 2026</p>
+      <p style={{ color: "#64748B", fontSize: "0.86rem" }}>ปรับปรุงล่าสุด: 11 ธันวาคม 2026</p>
 
       <h2>1. ขอบเขตบริการของเว็บไซต์</h2>
       <p>
@@ -32,7 +32,13 @@ export default function TermsPage() {
           เป็นราคาประมาณการจากฐานข้อมูลและแคชล่าสุดของผู้ให้บริการข้อมูลเที่ยวบิน ณ เวลาที่สแกน
         </li>
         <li>
-          การแปลงราคาเป็นสกุลเงินอื่น (THB, USD, CNY, JPY, EUR, SGD) ใช้เพื่อการเปรียบเทียบเบื้องต้นเท่านั้น
+          <strong>การแสดงราคาและสกุลเงิน (Multi-Currency):</strong> FareTarget เป็นแพลตฟอร์มเปรียบเทียบราคา
+          ไม่ใช่ตัวแทนจำหน่ายตั๋วโดยตรง ราคาตั๋วที่แสดงในสกุลเงิน <code>THB</code>, <code>EUR</code>,{" "}
+          <code>CHF</code> หรือ <code>USD</code> ดึงข้อมูลมาจากพาร์ทเนอร์แบบเรียลไทม์/แคช
+          ราคาสุทธิและอัตราแลกเปลี่ยนสุดท้ายจะยึดตามหน้าชำระเงินของสายการบินหรือตัวแทนจำหน่าย (OTA) ที่คุณเลือกจอง
+        </li>
+        <li>
+          การแปลงราคาเป็นสกุลเงินอื่นใช้เพื่อการเปรียบเทียบเบื้องต้นเท่านั้น
           ราคาสุทธิอาจเปลี่ยนแปลงได้ตามจำนวนที่นั่งว่าง ค่าโหลดสัมภาระ ค่าเลือกที่นั่ง ภาษีสนามบิน ค่าธรรมเนียมชำระเงิน
           และอัตราแลกเปลี่ยนจริงบนเว็บไซต์ผู้ให้บริการปลายทาง
         </li>
@@ -64,7 +70,22 @@ export default function TermsPage() {
         เนื้อหา บทความ อินโฟกราฟิก และซอร์สโค้ดบนเว็บไซต์เป็นสิทธิ์ของ FareTarget ส่วนชื่อ สายการบิน โลโก้
         และเครื่องหมายการค้าของพันธมิตรเป็นทรัพย์สินของเจ้าของแต่ละราย
         เว็บไซต์อาจปรับปรุงเงื่อนไขการใช้งานได้ตามความเหมาะสม โดยจะแสดงวันที่อัปเดตล่าสุดไว้ด้านบนของหน้านี้
-        ติดต่อสอบถามได้ที่: <strong>support@faretarget.com</strong>
+        ติดต่อสอบถามได้ที่:{" "}
+        <a href="mailto:support@faretarget.com" style={{ color: "#0284C7", fontWeight: 700 }}>
+          support@faretarget.com
+        </a>
+      </p>
+
+      <h2>English Summary — Pricing &amp; Multi-Currency</h2>
+      <p>
+        <strong>Pricing &amp; Multi-Currency:</strong> FareTarget is a flight comparison platform, not a travel
+        agency or ticket seller. Prices displayed in <code>THB</code>, <code>EUR</code>, <code>CHF</code>, or{" "}
+        <code>USD</code> are sourced from our partners; final pricing, availability, and exchange rates are
+        determined at checkout by the airline or booking partner. Questions? Contact{" "}
+        <a href="mailto:support@faretarget.com" style={{ color: "#0284C7", fontWeight: 600 }}>
+          support@faretarget.com
+        </a>
+        .
       </p>
     </LegalShell>
   );

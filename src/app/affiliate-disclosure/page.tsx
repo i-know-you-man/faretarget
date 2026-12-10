@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function AffiliateDisclosurePage() {
   return (
     <LegalShell title="การเปิดเผยข้อมูล Affiliate (Affiliate Disclosure)">
-      <p style={{ color: "#64748B", fontSize: "0.86rem" }}>ปรับปรุงล่าสุด: 4 ธันวาคม 2026</p>
+      <p style={{ color: "#64748B", fontSize: "0.86rem" }}>ปรับปรุงล่าสุด: 11 ธันวาคม 2026</p>
 
       <p>
         เพื่อความโปร่งใสต่อผู้ใช้งานทุกท่านและเพื่อให้สอดคล้องกับแนวทางปฏิบัติสากลด้านการตลาดออนไลน์
@@ -23,9 +23,10 @@ export default function AffiliateDisclosurePage() {
 
       <h2>1. ลิงก์พันธมิตรด้านการท่องเที่ยวและอุปกรณ์เดินทาง (Affiliate Links)</h2>
       <p>
-        FareTarget เข้าร่วมโปรแกรมพันธมิตรด้านการท่องเที่ยวและอีคอมเมิร์ซกับเครือข่ายและผู้ให้บริการหลายราย
-        อาทิ <strong>Travelpayouts และ Aviasales</strong>, กิจกรรมและแพ็กเกจท่องเที่ยวผ่านเครือข่าย Travelpayouts
-        (เช่น <strong>Klook</strong>) รวมถึงแพลตฟอร์มอีคอมเมิร์ซสำหรับอุปกรณ์เดินทาง (เช่น <strong>Shopee, Lazada และ Amazon Associates</strong>)
+        FareTarget เข้าร่วมโปรแกรม Affiliate กับพาร์ทเนอร์ด้านการท่องเที่ยว ได้แก่{" "}
+        <strong>Travelpayouts, Aviasales, Kiwi.com, Klook, Airalo, EKTA และ 12Go</strong>{" "}
+        รวมถึงแพลตฟอร์มอีคอมเมิร์ซสำหรับอุปกรณ์เดินทาง (เช่น <strong>Shopee, Lazada และ Amazon Associates</strong>)
+        เมื่อคุณคลิกลิงก์และทำการจองผ่านพาร์ทเนอร์ของเรา เราอาจได้รับค่าคอมมิชชันเล็กน้อยโดยไม่มีค่าใช้จ่ายเพิ่มเติมสำหรับคุณ
       </p>
       <p>
         เมื่อท่านคลิกปุ่มจองตั๋ว แพ็กเกจท่องเที่ยว ซิมเน็ต ประกันเดินทาง หรือสินค้าแนะนำบนการ์ดผลลัพธ์ หน้าคู่มือเส้นทาง (<code>/flights/...</code>)
@@ -63,7 +64,26 @@ export default function AffiliateDisclosurePage() {
         </Link>{" "}
         หรือคู่มือเส้นทาง (<code>/flights/...</code>) อ้างอิงจากเกณฑ์ราคาและข้อมูลจากแหล่งอ้างอิงจริง
         ไม่ได้รับการสนับสนุนเพื่อปรับแต่งอันดับผลลัพธ์ให้สายการบินใดสายการบินหนึ่งเป็นพิเศษ
-        หากมีข้อสงสัยเพิ่มเติม กรุณาติดต่อ: <strong>support@faretarget.com</strong>
+        หากมีข้อสงสัยเพิ่มเติม กรุณาติดต่อ:{" "}
+        <a href="mailto:support@faretarget.com" style={{ color: "#0284C7", fontWeight: 700 }}>
+          support@faretarget.com
+        </a>
+      </p>
+
+      <h2>English &amp; Deutsch (Affiliate Disclosure / Hinweis)</h2>
+      <p>
+        <strong>English:</strong> FareTarget participates in affiliate programs with travel partners including{" "}
+        <strong>Travelpayouts, Aviasales, Kiwi.com, Klook, Airalo, EKTA, and 12Go</strong>. If you book through our
+        links, we may earn a small commission at no extra cost to you.
+      </p>
+      <p>
+        <strong>Hinweis zu Affiliate-Links (Werbung / DE):</strong> FareTarget nimmt an Partnerprogrammen (u. a.{" "}
+        <strong>Travelpayouts, Aviasales, Kiwi.com, Klook, Airalo, EKTA und 12Go</strong>) teil. Wenn Sie über
+        unsere Links eine Buchung abschließen, erhalten wir ggf. eine kleine Provision – für Sie entstehen dadurch
+        keinerlei Mehrkosten. Kontakt:{" "}
+        <a href="mailto:support@faretarget.com" style={{ color: "#0284C7", fontWeight: 600 }}>
+          support@faretarget.com
+        </a>
       </p>
     </LegalShell>
   );
