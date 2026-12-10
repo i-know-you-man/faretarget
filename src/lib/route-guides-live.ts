@@ -1,18 +1,30 @@
 import { getCachedValue, setCachedValue, withSingleflight } from "./cache";
 import {
+  convertCurrency,
+  getMinSaneFare,
+  normalizeCurrency,
+  roundCleanFare,
+} from "./currency";
+import { getLiveOrFallbackFxRates } from "./fx-rates";
+import {
   SEO_ROUTE_GUIDES,
   toStaticDynamicGuide,
   type DynamicSeoRouteGuide,
   type RoutePriceSource,
   type SeoRouteGuide,
 } from "./seo-routes";
+import type { CurrencyCode } from "./types";
 import { getBangkokTodayIso } from "./validation";
 
-const ROUTE_GUIDES_ALL_CACHE_KEY = "route_guides:all:v1";
-const ROUTE_GUIDE_SLUG_CACHE_PREFIX = "route_guides:slug:v1:";
+const ROUTE_GUIDES_ALL_CACHE_PREFIX = "route_guides:all:v2:";
+const ROUTE_GUIDE_SLUG_CACHE_PREFIX = "route_guides:slug:v2:";
 const ROUTE_GUIDES_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 interface RouteLiveSpec {
+  /** Travelpayouts origin code (e.g. BKK, FRA, MUC, ZRH, VIE) */
+  tpOrigin?: string;
+  /** Valid origin IATAs for filtering recent FareTarget scan history (defaults to ["BKK", "DMK"]) */
+  originIatas?: string[];
   /** Travelpayouts metro/airport destination codes to query (BKK metro covers BKK+DMK) */
   tpDests: string[];
   /** Matching destination airport IATAs for recent FareTarget scan history lookup */
@@ -28,6 +40,11 @@ const ROUTE_LIVE_SPECS: Record<string, RouteLiveSpec> = {
   "bkk-to-hkg": { tpDests: ["HKG"], iatas: ["HKG"] },
   "bkk-to-cdg": { tpDests: ["PAR"], iatas: ["CDG", "ORY"] },
   "bkk-to-dad": { tpDests: ["DAD", "HAN", "SGN", "PQC"], iatas: ["DAD", "HAN", "SGN", "PQC", "CXR"] },
+  "frankfurt-bangkok": { tpOrigin: "FRA", originIatas: ["FRA"], tpDests: ["BKK"], iatas: ["BKK", "DMK"] },
+  "muenchen-phuket": { tpOrigin: "MUC", originIatas: ["MUC"], tpDests: ["HKT"], iatas: ["HKT"] },
+  "zuerich-bangkok": { tpOrigin: "ZRH", originIatas: ["ZRH"], tpDests: ["BKK"], iatas: ["BKK", "DMK"] },
+  "wien-bangkok": { tpOrigin: "VIE", originIatas: ["VIE"], tpDests: ["BKK"], iatas: ["BKK", "DMK"] },
+  "frankfurt-tokyo": { tpOrigin: "FRA", originIatas: ["FRA"], tpDests: ["TYO"], iatas: ["NRT", "HND"] },
 };
 
 interface FareSample {
@@ -61,19 +78,14 @@ interface SupabaseResultRow {
   airline_summary?: string | null;
 }
 
-function roundCleanThb(value: number): number {
-  if (!Number.isFinite(value) || value <= 0) return 0;
-  return Math.round(value / 10) * 10;
-}
-
-function summarizeSamples(samples: FareSample[]): {
-  medianThb: number | null;
+function summarizeSamples(samples: FareSample[], currency: CurrencyCode): {
+  medianFare: number | null;
   minSample: FareSample | null;
   hasTp: boolean;
   hasSb: boolean;
 } {
   if (samples.length === 0) {
-    return { medianThb: null, minSample: null, hasTp: false, hasSb: false };
+    return { medianFare: null, minSample: null, hasTp: false, hasSb: false };
   }
 
   // Deduplicate identical (origin, dest, depDate, retDate) keeping lowest fare
@@ -94,7 +106,7 @@ function summarizeSamples(samples: FareSample[]): {
       : (sorted[midIdx - 1].priceThb + sorted[midIdx].priceThb) / 2;
 
   return {
-    medianThb: roundCleanThb(medianRaw),
+    medianFare: roundCleanFare(medianRaw, currency),
     minSample: sorted[0],
     hasTp: sorted.some((s) => s.source === "travelpayouts"),
     hasSb: sorted.some((s) => s.source === "supabase"),
@@ -103,14 +115,16 @@ function summarizeSamples(samples: FareSample[]): {
 
 async function fetchTravelpayoutsDestinationOffers(params: {
   token: string;
+  origin: string;
   destination: string;
+  currency: CurrencyCode;
   oneWay: boolean;
   todayIso: string;
 }): Promise<FareSample[]> {
   const qs = new URLSearchParams({
-    origin: "BKK",
+    origin: params.origin,
     destination: params.destination,
-    currency: "thb",
+    currency: params.currency.toLowerCase(),
     sorting: "price",
     direct: "false",
     one_way: params.oneWay ? "true" : "false",
@@ -133,17 +147,18 @@ async function fetchTravelpayoutsDestinationOffers(params: {
     };
     if (!json.success || !Array.isArray(json.data)) return [];
 
+    const minFare = getMinSaneFare(params.currency);
     const samples: FareSample[] = [];
     for (const row of json.data) {
       const price = Math.round(Number(row.price || 0));
       const depDate = (row.departure_at || "").slice(0, 10);
       const retDate = row.return_at ? row.return_at.slice(0, 10) : null;
-      if (price < 500 || !depDate || depDate < params.todayIso) continue;
+      if (price < minFare || !depDate || depDate < params.todayIso) continue;
       if (!params.oneWay && !retDate) continue;
 
       samples.push({
         priceThb: price,
-        originIata: (row.origin_airport || row.origin || "BKK").trim().toUpperCase(),
+        originIata: (row.origin_airport || row.origin || params.origin).trim().toUpperCase(),
         destIata: (row.destination_airport || row.destination || params.destination)
           .trim()
           .toUpperCase(),
@@ -161,6 +176,8 @@ async function fetchTravelpayoutsDestinationOffers(params: {
 
 async function fetchRecentSupabaseOffers(
   iatas: string[],
+  origins: string[],
+  currency: CurrencyCode,
   todayIso: string
 ): Promise<Map<string, FareSample[]>> {
   const byIata = new Map<string, FareSample[]>();
@@ -170,7 +187,7 @@ async function fetchRecentSupabaseOffers(
     process.env.SUPABASE_ANON_KEY ||
     ""
   ).trim();
-  if (!sbUrl || !sbKey || iatas.length === 0) return byIata;
+  if (!sbUrl || !sbKey || iatas.length === 0 || origins.length === 0) return byIata;
 
   const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const headers: Record<string, string> = { apikey: sbKey };
@@ -180,13 +197,14 @@ async function fetchRecentSupabaseOffers(
 
   const query = new URLSearchParams({
     status: "eq.Priced",
-    origin_iata: "in.(BKK,DMK)",
+    origin_iata: `in.(${origins.join(",")})`,
     dest_iata: `in.(${iatas.join(",")})`,
     dep_date: `gte.${todayIso}`,
     created_at: `gte.${cutoffIso}`,
     "search_logs.provider": "eq.travelpayouts",
+    "search_logs.currency": `eq.${currency}`,
     select:
-      "origin_iata,dest_iata,dep_date,ret_date,price_per_pax,bundled_price,airline_summary,search_logs!inner(provider)",
+      "origin_iata,dest_iata,dep_date,ret_date,price_per_pax,bundled_price,airline_summary,search_logs!inner(provider,currency)",
     order: "created_at.desc",
     limit: "120",
   });
@@ -200,6 +218,7 @@ async function fetchRecentSupabaseOffers(
     const rows = (await resp.json()) as SupabaseResultRow[];
     if (!Array.isArray(rows)) return byIata;
 
+    const minFare = getMinSaneFare(currency);
     for (const row of rows) {
       const destIata = (row.dest_iata || "").trim().toUpperCase();
       const depDate = (row.dep_date || "").slice(0, 10);
@@ -209,7 +228,7 @@ async function fetchRecentSupabaseOffers(
         ? Number(row.bundled_price || row.price_per_pax || 0)
         : Number(row.price_per_pax || 0);
       const price = Math.round(rawPrice);
-      if (price < 500) continue;
+      if (price < minFare) continue;
 
       const list = byIata.get(destIata) || [];
       list.push({
@@ -236,18 +255,39 @@ function resolvePriceSource(hasTp: boolean, hasSb: boolean): RoutePriceSource {
   return "static";
 }
 
+function convertStaticFallbackGuide(
+  base: SeoRouteGuide,
+  currency: CurrencyCode,
+  rates: Record<CurrencyCode, number>
+): DynamicSeoRouteGuide {
+  const staticGuide = toStaticDynamicGuide(base);
+  if (currency === "THB") return staticGuide;
+  const avgOw = roundCleanFare(convertCurrency(staticGuide.avgOneWayThb, "THB", currency, rates) ?? staticGuide.avgOneWayThb, currency);
+  const avgRt = roundCleanFare(convertCurrency(staticGuide.avgRoundTripThb, "THB", currency, rates) ?? staticGuide.avgRoundTripThb, currency);
+  return {
+    ...staticGuide,
+    currency,
+    avgOneWayThb: avgOw,
+    avgRoundTripThb: avgRt,
+    baselineOneWayThb: avgOw,
+    baselineRoundTripThb: avgRt,
+  };
+}
+
 function buildDynamicGuide(
   base: SeoRouteGuide,
   rtSamples: FareSample[],
   owSamples: FareSample[],
+  currency: CurrencyCode,
+  rates: Record<CurrencyCode, number>,
   updatedAtIso: string
 ): DynamicSeoRouteGuide {
-  const rtStats = summarizeSamples(rtSamples);
-  const owStats = summarizeSamples(owSamples);
-  const fallback = toStaticDynamicGuide(base);
+  const rtStats = summarizeSamples(rtSamples, currency);
+  const owStats = summarizeSamples(owSamples, currency);
+  const fallback = convertStaticFallbackGuide(base, currency, rates);
 
-  const hasRt = rtStats.medianThb !== null;
-  const hasOw = owStats.medianThb !== null;
+  const hasRt = rtStats.medianFare !== null;
+  const hasOw = owStats.medianFare !== null;
   if (!hasRt && !hasOw) {
     return fallback;
   }
@@ -260,10 +300,11 @@ function buildDynamicGuide(
 
   return {
     ...fallback,
-    avgRoundTripThb: rtStats.medianThb ?? fallback.avgRoundTripThb,
-    avgOneWayThb: owStats.medianThb ?? fallback.avgOneWayThb,
-    minRoundTripThb: rtStats.minSample ? roundCleanThb(rtStats.minSample.priceThb) : null,
-    minOneWayThb: owStats.minSample ? roundCleanThb(owStats.minSample.priceThb) : null,
+    currency,
+    avgRoundTripThb: rtStats.medianFare ?? fallback.avgRoundTripThb,
+    avgOneWayThb: owStats.medianFare ?? fallback.avgOneWayThb,
+    minRoundTripThb: rtStats.minSample ? roundCleanFare(rtStats.minSample.priceThb, currency) : null,
+    minOneWayThb: owStats.minSample ? roundCleanFare(owStats.minSample.priceThb, currency) : null,
     sampleOriginIata: minSample?.originIata || null,
     sampleDestIata: minSample?.destIata || null,
     sampleDepDate: minSample?.depDate || null,
@@ -275,51 +316,68 @@ function buildDynamicGuide(
   };
 }
 
-export function getCachedDynamicRouteGuidesSync(): DynamicSeoRouteGuide[] | null {
-  return getCachedValue<DynamicSeoRouteGuide[]>(ROUTE_GUIDES_ALL_CACHE_KEY);
+export function getCachedDynamicRouteGuidesSync(
+  currency: CurrencyCode = "THB"
+): DynamicSeoRouteGuide[] | null {
+  const curr = normalizeCurrency(currency) || "THB";
+  return getCachedValue<DynamicSeoRouteGuide[]>(`${ROUTE_GUIDES_ALL_CACHE_PREFIX}${curr}`);
 }
 
 /**
- * Fetches live round-trip market & recent scan statistics for all popular SEO route guides.
- * Respects Cloudflare Workers' 50-subrequest limit (13 Travelpayouts + 1 Supabase = 14 requests max)
- * and coalesces concurrent requests via 6-hour isolate memory cache + singleflight.
+ * Fetches live round-trip market & recent scan statistics for all popular SEO route guides
+ * keyed by native `currency` (`THB`, `EUR`, `CHF`, `USD`).
  */
-export async function getDynamicRouteGuides(): Promise<{
+export async function getDynamicRouteGuides(currency: CurrencyCode = "THB"): Promise<{
   guides: DynamicSeoRouteGuide[];
   cached: boolean;
 }> {
-  const existing = getCachedValue<DynamicSeoRouteGuide[]>(ROUTE_GUIDES_ALL_CACHE_KEY);
+  const curr = normalizeCurrency(currency) || "THB";
+  const cacheKey = `${ROUTE_GUIDES_ALL_CACHE_PREFIX}${curr}`;
+  const existing = getCachedValue<DynamicSeoRouteGuide[]>(cacheKey);
   if (existing) {
     return { guides: existing, cached: true };
   }
 
-  const { data } = await withSingleflight(ROUTE_GUIDES_ALL_CACHE_KEY, async () => {
+  const { data } = await withSingleflight(cacheKey, async () => {
     const todayIso = getBangkokTodayIso();
     const token = (process.env.TRAVELPAYOUTS_API_TOKEN || "").trim();
+    const fxRates = curr === "THB" ? ({} as Record<CurrencyCode, number>) : (await getLiveOrFallbackFxRates()).rates;
 
-    const uniqueTpDests = Array.from(
-      new Set(
-        SEO_ROUTE_GUIDES.flatMap((g) => ROUTE_LIVE_SPECS[g.slug]?.tpDests || [])
-      )
-    );
+    const uniqueTpPairs = new Map<string, { origin: string; dest: string }>();
+    for (const g of SEO_ROUTE_GUIDES) {
+      const spec = ROUTE_LIVE_SPECS[g.slug];
+      if (!spec) continue;
+      const origin = (spec.tpOrigin || "BKK").toUpperCase();
+      for (const dest of spec.tpDests) {
+        uniqueTpPairs.set(`${origin}|${dest}`, { origin, dest });
+      }
+    }
+
     const allIatas = Array.from(
       new Set(
         SEO_ROUTE_GUIDES.flatMap((g) => ROUTE_LIVE_SPECS[g.slug]?.iatas || [])
       )
     );
+    const allOrigins = Array.from(
+      new Set(
+        SEO_ROUTE_GUIDES.flatMap((g) => ROUTE_LIVE_SPECS[g.slug]?.originIatas || ["BKK", "DMK"])
+      )
+    );
 
-    const tpByDest = new Map<string, FareSample[]>();
+    const tpByPair = new Map<string, FareSample[]>();
     const [sbByIata] = await Promise.all([
-      fetchRecentSupabaseOffers(allIatas, todayIso),
+      fetchRecentSupabaseOffers(allIatas, allOrigins, curr, todayIso),
       ...(token
-        ? uniqueTpDests.map(async (dest) => {
+        ? Array.from(uniqueTpPairs.entries()).map(async ([pairKey, pair]) => {
             const rows = await fetchTravelpayoutsDestinationOffers({
               token,
-              destination: dest,
+              origin: pair.origin,
+              destination: pair.dest,
+              currency: curr,
               oneWay: false,
               todayIso,
             });
-            tpByDest.set(dest, rows);
+            tpByPair.set(pairKey, rows);
           })
         : []),
     ]);
@@ -327,16 +385,19 @@ export async function getDynamicRouteGuides(): Promise<{
     const nowIso = new Date().toISOString();
     const enriched = SEO_ROUTE_GUIDES.map((base) => {
       const spec = ROUTE_LIVE_SPECS[base.slug];
-      if (!spec) return toStaticDynamicGuide(base);
+      if (!spec) return convertStaticFallbackGuide(base, curr, fxRates);
 
+      const tpOrigin = (spec.tpOrigin || "BKK").toUpperCase();
+      const allowedOriginSet = new Set(spec.originIatas || ["BKK", "DMK"]);
       const rtSamples: FareSample[] = [];
       const owSamples: FareSample[] = [];
 
       for (const dest of spec.tpDests) {
-        rtSamples.push(...(tpByDest.get(dest) || []));
+        rtSamples.push(...(tpByPair.get(`${tpOrigin}|${dest}`) || []));
       }
       for (const iata of spec.iatas) {
         for (const s of sbByIata.get(iata) || []) {
+          if (!allowedOriginSet.has(s.originIata)) continue;
           if (s.retDate) {
             rtSamples.push(s);
           } else {
@@ -345,10 +406,10 @@ export async function getDynamicRouteGuides(): Promise<{
         }
       }
 
-      return buildDynamicGuide(base, rtSamples, owSamples, nowIso);
+      return buildDynamicGuide(base, rtSamples, owSamples, curr, fxRates, nowIso);
     });
 
-    setCachedValue(ROUTE_GUIDES_ALL_CACHE_KEY, enriched, ROUTE_GUIDES_TTL_MS);
+    setCachedValue(cacheKey, enriched, ROUTE_GUIDES_TTL_MS);
     return enriched;
   });
 
@@ -357,39 +418,48 @@ export async function getDynamicRouteGuides(): Promise<{
 
 /**
  * Fetches live One-Way and Round-Trip fare stats for a single route guide page (/flights/[slug]).
- * Uses only 2-8 upstream requests for that specific route, cached for 6 hours.
+ * Uses only 2-8 upstream requests for that specific route, cached per currency.
  */
 export async function getDynamicRouteGuideBySlug(
-  slug: string
+  slug: string,
+  currency: CurrencyCode = "THB"
 ): Promise<DynamicSeoRouteGuide | null> {
   const base = SEO_ROUTE_GUIDES.find((g) => g.slug.toLowerCase() === slug.toLowerCase());
   if (!base) return null;
 
-  const slugKey = `${ROUTE_GUIDE_SLUG_CACHE_PREFIX}${base.slug}`;
+  const curr = normalizeCurrency(currency) || "THB";
+  const slugKey = `${ROUTE_GUIDE_SLUG_CACHE_PREFIX}${base.slug}:${curr}`;
   const cachedSlug = getCachedValue<DynamicSeoRouteGuide>(slugKey);
   if (cachedSlug) return cachedSlug;
 
   const { data } = await withSingleflight(slugKey, async () => {
     const todayIso = getBangkokTodayIso();
     const token = (process.env.TRAVELPAYOUTS_API_TOKEN || "").trim();
+    const fxRates = curr === "THB" ? ({} as Record<CurrencyCode, number>) : (await getLiveOrFallbackFxRates()).rates;
     const spec = ROUTE_LIVE_SPECS[base.slug] || { tpDests: [], iatas: [] };
+    const tpOrigin = (spec.tpOrigin || "BKK").toUpperCase();
+    const origins = spec.originIatas || ["BKK", "DMK"];
 
     const rtSamples: FareSample[] = [];
     const owSamples: FareSample[] = [];
 
     const [sbByIata] = await Promise.all([
-      fetchRecentSupabaseOffers(spec.iatas, todayIso),
+      fetchRecentSupabaseOffers(spec.iatas, origins, curr, todayIso),
       ...(token
         ? spec.tpDests.flatMap((dest) => [
             fetchTravelpayoutsDestinationOffers({
               token,
+              origin: tpOrigin,
               destination: dest,
+              currency: curr,
               oneWay: false,
               todayIso,
             }).then((rows) => rtSamples.push(...rows)),
             fetchTravelpayoutsDestinationOffers({
               token,
+              origin: tpOrigin,
               destination: dest,
+              currency: curr,
               oneWay: true,
               todayIso,
             }).then((rows) => owSamples.push(...rows)),
@@ -397,8 +467,10 @@ export async function getDynamicRouteGuideBySlug(
         : []),
     ]);
 
+    const allowedOriginSet = new Set(origins);
     for (const iata of spec.iatas) {
       for (const s of sbByIata.get(iata) || []) {
+        if (!allowedOriginSet.has(s.originIata)) continue;
         if (s.retDate) {
           rtSamples.push(s);
         } else {
@@ -408,7 +480,7 @@ export async function getDynamicRouteGuideBySlug(
     }
 
     const nowIso = new Date().toISOString();
-    const enriched = buildDynamicGuide(base, rtSamples, owSamples, nowIso);
+    const enriched = buildDynamicGuide(base, rtSamples, owSamples, curr, fxRates, nowIso);
     setCachedValue(slugKey, enriched, ROUTE_GUIDES_TTL_MS);
     return enriched;
   });

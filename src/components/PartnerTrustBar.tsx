@@ -14,7 +14,8 @@ const FONT_STACK =
  * Renders as a balanced 6-logo horizontal row on Desktop and 3x2 Grid on Mobile (< 640px).
  */
 export function PartnerTrustBar({ lang }: PartnerTrustBarProps) {
-  const heading = lang === "en" ? "Our Partners" : "พาร์ทเนอร์ของเรา";
+  const heading =
+    lang === "de" ? "Unsere Flug- & Reisepartner" : lang === "en" ? "Our Partners" : "พาร์ทเนอร์ของเรา";
 
   return (
     <section className="ta-trust-bar" aria-label={heading}>

@@ -41,15 +41,33 @@ const COPY = {
     successDesc: "Watch your inbox for our best flight deals.",
     closeLabel: "Close subscription modal",
   },
+  de: {
+    badge: "FareTarget Preis-Radar",
+    headline: "Noch unsicher beim richtigen Flugpreis?",
+    subheadline:
+      "Hinterlasse deine E-Mail für ausgewählte Flug-Deals und Preisrückgänge ab DACH.",
+    placeholder: "Deine E-Mail-Adresse (z. B. name@beispiel.de)",
+    submitCta: "Flug-Deals per E-Mail erhalten",
+    submittingCta: "Wird gespeichert...",
+    trustNote: "Kein Spam • Jederzeit abbestellbar",
+    dismissLink: "Nein, danke",
+    invalidEmail: "Bitte eine gültige E-Mail-Adresse eingeben.",
+    successTitle: "Erfolgreich angemeldet!",
+    successDesc: "Die besten Flugtarife landen bald direkt in deinem Postfach.",
+    closeLabel: "Anmeldefenster schließen",
+  },
 } as const;
 
-function resolveActiveLang(): "th" | "en" {
+function resolveActiveLang(): "th" | "en" | "de" {
   if (typeof window === "undefined") return "th";
   try {
+    const p = window.location.pathname || "/";
+    if (p === "/de" || p.startsWith("/de/")) return "de";
     const sp = new URLSearchParams(window.location.search);
     const qLang = (sp.get("lang") || "").toLowerCase();
-    if (qLang === "en" || qLang === "th") return qLang;
+    if (qLang === "en" || qLang === "th" || qLang === "de") return qLang;
     const docLang = (document.documentElement.lang || "").toLowerCase();
+    if (docLang.startsWith("de")) return "de";
     if (docLang.startsWith("en")) return "en";
   } catch {
     // Fallback to Thai default
@@ -81,7 +99,7 @@ export function IdleSubscribeModal() {
   const isDisabledRoute = isAdminPath(pathname);
 
   const [isOpen, setIsOpen] = useState(false);
-  const [lang, setLang] = useState<"th" | "en">("th");
+  const [lang, setLang] = useState<"th" | "en" | "de">("th");
   const [email, setEmail] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -302,7 +320,9 @@ export function IdleSubscribeModal() {
       setErrorMsg(
         lang === "th"
           ? "การเชื่อมต่อขัดข้อง กรุณาลองใหม่อีกครั้ง"
-          : "Network error. Please try again."
+          : lang === "de"
+            ? "Netzwerkfehler. Bitte erneut versuchen."
+            : "Network error. Please try again."
       );
       setIsSubmitting(false);
     }

@@ -1,4 +1,6 @@
 import { getCachedValue, setCachedValue, withSingleflight } from "./cache";
+import { normalizeCurrency } from "./currency";
+import type { CurrencyCode } from "./types";
 
 export interface CachedTravelpayoutsTicket {
   origin: string;
@@ -52,12 +54,14 @@ export function buildMonthlyCacheKey(params: {
   depMonth: string;
   retMonth?: string | null;
   directOnly: boolean;
+  currency?: CurrencyCode | string;
 }): string {
   const orig = params.origin.trim().toUpperCase();
   const dest = params.destination.trim().toUpperCase();
   const retPart = params.retMonth ? params.retMonth.slice(0, 7) : "OW";
   const stopPart = params.directOnly ? "direct" : "all";
-  return `${orig}|${dest}|${params.depMonth.slice(0, 7)}|${retPart}|${stopPart}`;
+  const currPart = (normalizeCurrency(params.currency) || "THB").toUpperCase();
+  return `${orig}|${dest}|${params.depMonth.slice(0, 7)}|${retPart}|${stopPart}|${currPart}`;
 }
 
 async function readMonthlyCacheFromSupabase(
@@ -148,9 +152,17 @@ export async function getOrFetchMonthlyTickets(params: {
   depMonth: string;
   retMonth?: string | null;
   directOnly: boolean;
+  currency?: CurrencyCode;
   fetcher: () => Promise<CachedTravelpayoutsTicket[]>;
 }): Promise<{ tickets: CachedTravelpayoutsTicket[]; cacheHit: boolean }> {
-  const cacheKey = buildMonthlyCacheKey(params);
+  const cacheKey = buildMonthlyCacheKey({
+    origin: params.origin,
+    destination: params.destination,
+    depMonth: params.depMonth,
+    retMonth: params.retMonth,
+    directOnly: params.directOnly,
+    currency: params.currency,
+  });
   const memKey = `mfc:${cacheKey}`;
 
   const memHit = getCachedValue<CachedTravelpayoutsTicket[]>(memKey);

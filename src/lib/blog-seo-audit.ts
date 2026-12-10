@@ -28,7 +28,7 @@ export function extractInlineImageStats(markdown: string): {
   return { inlineImageCount, missingInlineAltCount };
 }
 
-export function countWordsWithSegmenter(markdown: string, lang: "th" | "en" = "th"): number {
+export function countWordsWithSegmenter(markdown: string, lang: "th" | "en" | "de" = "th"): number {
   const plain = (markdown || "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -50,7 +50,7 @@ export function countWordsWithSegmenter(markdown: string, lang: "th" | "en" = "t
       }
     ).Segmenter;
     if (Seg) {
-      const segmenter = new Seg(lang === "en" ? "en" : "th", { granularity: "word" });
+      const segmenter = new Seg(lang === "en" ? "en" : lang === "de" ? "de" : "th", { granularity: "word" });
       let count = 0;
       for (const seg of segmenter.segment(plain)) {
         if (seg.isWordLike) count += 1;
@@ -166,7 +166,7 @@ export function extractAllFaqItems(post: Partial<BlogPost>): BlogFaqItem[] {
 }
 
 export function auditBlogPostSeo(post: Partial<BlogPost>): BlogSeoAudit {
-  const lang = post.lang === "en" ? "en" : "th";
+  const lang = post.lang === "en" ? "en" : post.lang === "de" ? "de" : "th";
   const h1 = (post.h1 || "").trim();
   const slug = sanitizeSlugClient(post.slug || "");
   const metaTitle = (post.meta_title || "").trim();
@@ -194,7 +194,7 @@ export function auditBlogPostSeo(post: Partial<BlogPost>): BlogSeoAudit {
   const h1CountValid = hasH1 && h1InBodyCount === 0;
   const hasSlug = slug.length >= 3;
   const metaTitleLength = metaTitle.length;
-  const metaTitleMax = lang === "en" ? 60 : 65;
+  const metaTitleMax = lang === "th" ? 65 : 60;
   const hasMetaTitle = metaTitleLength >= 10;
   const metaTitleOk = metaTitleLength >= 50 && metaTitleLength <= metaTitleMax;
 

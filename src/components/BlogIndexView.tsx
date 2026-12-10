@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AdSlot } from "@/components/AdSlot";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
@@ -13,6 +14,7 @@ import {
   getHomeScanPath,
   type BlogLang,
 } from "@/lib/blog-i18n";
+import { decodeHtmlEntities } from "@/lib/blog-markdown";
 import type { BlogPost } from "@/lib/blog-types";
 
 export function BlogIndexView({
@@ -21,17 +23,19 @@ export function BlogIndexView({
   activeCategory,
   activeTag,
   showLangToggle,
+  availableLangs = { th: true, en: true, de: true },
 }: {
   lang: BlogLang;
   posts: BlogPost[];
   activeCategory: string;
   activeTag: string;
   showLangToggle: boolean;
+  availableLangs?: { th?: boolean; en?: boolean; de?: boolean };
 }) {
   const copy = BLOG_COPY[lang];
   const basePath = getBlogIndexPath(lang);
-  const otherLang: BlogLang = lang === "en" ? "th" : "en";
   const homeHref = getHomeScanPath(lang);
+  const isDe = lang === "de";
 
   return (
     <div style={{ minHeight: "100vh", background: "#F4F6F8" }}>
@@ -45,11 +49,16 @@ export function BlogIndexView({
               </span>
             </Link>
             <div className="ta-topnav-right">
+              <CurrencySwitcher />
               {showLangToggle && (
                 <LanguageSwitcher
-                  lang={lang === "en" ? "en" : "th"}
+                  lang={lang}
                   thHref={getBlogIndexPath("th")}
                   enHref={getBlogIndexPath("en")}
+                  deHref={getBlogIndexPath("de")}
+                  showTh={availableLangs.th !== false}
+                  showEn={availableLangs.en !== false}
+                  showDe={availableLangs.de !== false}
                 />
               )}
               <TrackedSeoLink
@@ -97,7 +106,8 @@ export function BlogIndexView({
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {BLOG_CATEGORIES.map((cat) => {
               const active = activeCategory === cat.id && !activeTag;
-              const label = lang === "en" ? cat.labelEn : cat.labelTh;
+              const label =
+                lang === "de" ? cat.labelDe : lang === "en" ? cat.labelEn : cat.labelTh;
               return (
                 <Link
                   key={cat.id}
@@ -235,12 +245,12 @@ export function BlogIndexView({
 
                     <h2 style={{ margin: 0, fontSize: "1.06rem", fontWeight: 800, lineHeight: 1.45, color: "#0A192F" }}>
                       <Link href={postHref} style={{ textDecoration: "none", color: "inherit" }}>
-                        {post.h1}
+                        {decodeHtmlEntities(post.h1)}
                       </Link>
                     </h2>
 
                     <p style={{ margin: 0, fontSize: "0.86rem", color: "#475569", lineHeight: 1.6, flex: 1 }}>
-                      {post.excerpt || post.meta_description}
+                      {decodeHtmlEntities(post.excerpt || post.meta_description)}
                     </p>
 
                     {post.tags.length > 0 && (
@@ -307,43 +317,64 @@ export function BlogIndexView({
           }}
         >
           <div>
-            © {new Date().getFullYear()} <strong>FareTarget</strong> (faretarget.com) • Multi-City Flight Radar
+            © {new Date().getFullYear()} <strong>FareTarget</strong> (faretarget.com) •{" "}
+            {isDe ? "Multi-Airport Flugpreis-Radar" : "Multi-City Flight Radar"}
           </div>
           <nav style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
-            <TrackedLineOaLink
-              placement="footer"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                color: "#059669",
-                fontWeight: 700,
-                textDecoration: "none",
-                whiteSpace: "nowrap",
-              }}
-            >
-              <BrandIcon name="line_chat" size={14} color="#06C755" accent="#06C755" />
-              <span>LINE OA</span>
-            </TrackedLineOaLink>
-            <FooterFacebookLink />
+            {!isDe && (
+              <>
+                <TrackedLineOaLink
+                  placement="footer"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    color: "#059669",
+                    fontWeight: 700,
+                    textDecoration: "none",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <BrandIcon name="line_chat" size={14} color="#06C755" accent="#06C755" />
+                  <span>LINE OA</span>
+                </TrackedLineOaLink>
+                <FooterFacebookLink />
+              </>
+            )}
             <Link href={homeHref} style={{ textDecoration: "none", color: "#475569" }}>
-              {lang === "en" ? "Flight Radar" : "หน้าสแกนตั๋ว"}
+              {isDe ? "Flugsuche" : lang === "en" ? "Flight Radar" : "หน้าสแกนตั๋ว"}
             </Link>
-            <Link href="/about" style={{ textDecoration: "none", color: "#475569" }}>
-              {lang === "en" ? "About" : "เกี่ยวกับเรา"}
-            </Link>
-            <Link href="/contact" style={{ textDecoration: "none", color: "#475569" }}>
-              {lang === "en" ? "Contact Us" : "ติดต่อเรา"}
-            </Link>
-            <Link href="/privacy" style={{ textDecoration: "none", color: "#475569" }}>
-              {lang === "en" ? "Privacy" : "ความเป็นส่วนตัว"}
-            </Link>
-            <Link href="/terms" style={{ textDecoration: "none", color: "#475569" }}>
-              {lang === "en" ? "Terms" : "เงื่อนไข"}
-            </Link>
-            <Link href="/affiliate-disclosure" style={{ textDecoration: "none", color: "#475569" }}>
-              {lang === "en" ? "Affiliate Disclosure" : "การเปิดเผย Affiliate"}
-            </Link>
+            {isDe ? (
+              <>
+                <Link href="/de/impressum" style={{ textDecoration: "none", color: "#475569" }}>
+                  Impressum
+                </Link>
+                <Link href="/de/datenschutz" style={{ textDecoration: "none", color: "#475569" }}>
+                  Datenschutz
+                </Link>
+                <Link href="/affiliate-disclosure" style={{ textDecoration: "none", color: "#475569" }}>
+                  Affiliate-Hinweis
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/about" style={{ textDecoration: "none", color: "#475569" }}>
+                  {lang === "en" ? "About" : "เกี่ยวกับเรา"}
+                </Link>
+                <Link href="/contact" style={{ textDecoration: "none", color: "#475569" }}>
+                  {lang === "en" ? "Contact Us" : "ติดต่อเรา"}
+                </Link>
+                <Link href="/privacy" style={{ textDecoration: "none", color: "#475569" }}>
+                  {lang === "en" ? "Privacy" : "ความเป็นส่วนตัว"}
+                </Link>
+                <Link href="/terms" style={{ textDecoration: "none", color: "#475569" }}>
+                  {lang === "en" ? "Terms" : "เงื่อนไข"}
+                </Link>
+                <Link href="/affiliate-disclosure" style={{ textDecoration: "none", color: "#475569" }}>
+                  {lang === "en" ? "Affiliate Disclosure" : "การเปิดเผย Affiliate"}
+                </Link>
+              </>
+            )}
           </nav>
         </footer>
       </main>

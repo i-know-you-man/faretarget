@@ -1,3 +1,5 @@
+import type { CurrencyCode, LangCode } from "./types";
+
 export type RouteRegion =
   | "domestic_th"
   | "china"
@@ -11,24 +13,30 @@ export interface SeoRouteGuide {
   destCode: string;
   destMacro?: string;
   region?: RouteRegion;
+  localePriority?: "th" | "de";
   benchmarkPrice?: number;
   titleTh: string;
   titleEn: string;
+  titleDe?: string;
   subtitleTh: string;
   subtitleEn: string;
+  subtitleDe?: string;
   avgOneWayThb: number;
   avgRoundTripThb: number;
   flightTimeStr: string;
   bestMonthsTh: string;
   bestMonthsEn: string;
+  bestMonthsDe?: string;
   airlines: string[];
   tipsTh: string[];
   tipsEn: string[];
+  tipsDe?: string[];
 }
 
 export type RoutePriceSource = "travelpayouts" | "supabase" | "hybrid" | "static";
 
 export interface DynamicSeoRouteGuide extends SeoRouteGuide {
+  currency?: CurrencyCode;
   baselineOneWayThb: number;
   baselineRoundTripThb: number;
   minRoundTripThb: number | null;
@@ -46,6 +54,7 @@ export interface DynamicSeoRouteGuide extends SeoRouteGuide {
 export function toStaticDynamicGuide(guide: SeoRouteGuide): DynamicSeoRouteGuide {
   return {
     ...guide,
+    currency: "THB",
     baselineOneWayThb: guide.avgOneWayThb,
     baselineRoundTripThb: guide.avgRoundTripThb,
     minRoundTripThb: null,
@@ -917,7 +926,209 @@ export const SEO_ROUTE_GUIDES: SeoRouteGuide[] = [
       "Oman Air and Gulf Air 1-stop fares often undercut nonstop Emirates by 4,000–7,000 THB.",
     ],
   },
+  {
+    slug: "frankfurt-bangkok",
+    origin: "FRA",
+    destCode: "BKK",
+    region: "popular_asia",
+    localePriority: "de",
+    benchmarkPrice: 23500,
+    titleTh: "ตั๋วเครื่องบิน แฟรงก์เฟิร์ต → กรุงเทพฯ (FRA → BKK)",
+    titleEn: "Flights from Frankfurt to Bangkok (FRA → BKK)",
+    titleDe: "Flüge Frankfurt → Bangkok (FRA → BKK)",
+    subtitleTh: "เทียบตั๋วบินตรง Lufthansa / THAI และต่อเครื่อง 1 จุดจากแฟรงก์เฟิร์ตไปกรุงเทพฯ",
+    subtitleEn: "Compare nonstop Lufthansa/THAI and 1-stop Middle East/Asia fares from Frankfurt to Bangkok.",
+    subtitleDe:
+      "Direktflüge mit Lufthansa & THAI sowie günstige 1-Stopp-Tarife ab Frankfurt nach Bangkok im flexiblen ±3-Tage-Vergleich.",
+    avgOneWayThb: 13200,
+    avgRoundTripThb: 23500,
+    flightTimeStr: "11 ชม. 15 นาที",
+    bestMonthsTh: "พ.ค. – มิ.ย. และ ก.ย. – พ.ย. (โลว์ซีซั่นราคาดีที่สุด), ธ.ค. – ก.พ. ควรจองล่วงหน้า 4 เดือน",
+    bestMonthsEn: "May–Jun & Sep–Nov for lowest fares; book 4+ months ahead for Dec–Feb peak season.",
+    bestMonthsDe:
+      "Mai – Jun. & Sep. – Nov. (günstigste Nebensaison); für Dez. – Feb. idealerweise 3–5 Monate im Voraus scannen.",
+    airlines: ["Lufthansa", "THAI", "Condor", "Emirates", "Qatar Airways", "EVA Air"],
+    tipsTh: [
+      "บินจาก FRA ไป BKK หากขยับวันออกเดินทางช่วงกลางสัปดาห์ (±3 วัน) มักประหยัดได้หลายพันบาท",
+      "เทียบราคาสายการบินตะวันออกกลาง (Qatar/Emirates/Oman Air) กับบินตรง Lufthansa/THAI ได้ทันที",
+    ],
+    tipsEn: [
+      "Shifting mid-week departures by ±3 days from Frankfurt frequently saves 100–250 EUR.",
+      "Compare nonstop THAI/Lufthansa/Condor against 1-stop Qatar Airways, Emirates, or Oman Air fares.",
+    ],
+    tipsDe: [
+      "Ein Abflug unter der Woche (Di–Do statt Fr/Sa) senkt den Hin- und Rückflugpreis ab FRA oft um 100–250 €.",
+      "Vergleiche Direktflüge (THAI, Lufthansa, Condor) mit 1-Stopp-Verbindungen über Doha, Dubai oder Taipeh.",
+      "Nutze den ±3-Tage-Scan, um Schulferien-Peaks in Hessen und Nachbarländern elegant zu umgehen.",
+    ],
+  },
+  {
+    slug: "muenchen-phuket",
+    origin: "MUC",
+    destCode: "HKT",
+    region: "popular_asia",
+    localePriority: "de",
+    benchmarkPrice: 25500,
+    titleTh: "ตั๋วเครื่องบิน มิวนิก → ภูเก็ต (MUC → HKT)",
+    titleEn: "Flights from Munich to Phuket (MUC → HKT)",
+    titleDe: "Flüge München → Phuket (MUC → HKT)",
+    subtitleTh: "สแกนตั๋วจากมิวนิกไปภูเก็ต ทั้งบินต่อเครื่องตะวันออกกลาง สิงคโปร์ หรือผ่านกรุงเทพฯ",
+    subtitleEn: "Compare Munich to Phuket fares via Middle East hubs, Singapore, or domestic Bangkok connections.",
+    subtitleDe:
+      "Die besten Flugverbindungen ab München (MUC) nach Phuket (HKT) – 1-Stopp über Golf-Hubs, Singapur oder Bangkok.",
+    avgOneWayThb: 14500,
+    avgRoundTripThb: 25500,
+    flightTimeStr: "12 ชม. 30 นาที",
+    bestMonthsTh: "พ.ค. – ต.ค. ราคาตั๋วต่ำสุด, พ.ย. – มี.ค. อากาศทะเลอันดามันดีที่สุด",
+    bestMonthsEn: "May–Oct for lowest fares; Nov–Mar for dry Andaman coast season.",
+    bestMonthsDe:
+      "Mai – Okt. (beste Preise); Nov. – Mär. für sonniges Trockenzeit-Klima an der Andamanensee.",
+    airlines: ["Qatar Airways", "Emirates", "Etihad Airways", "Singapore Airlines", "Lufthansa"],
+    tipsTh: [
+      "เช็กทั้ง MUC → HKT และ MUC → BKK ใน 2 แถวพร้อมกัน เพราะบางช่วงต่อตั๋วเข้าภูเก็ตเองถูกกว่า",
+    ],
+    tipsEn: [
+      "Search MUC → HKT alongside MUC → BKK on row 2; separate domestic BKK–HKT legs sometimes save significantly.",
+    ],
+    tipsDe: [
+      "Prüfe in Zeile 2 zusätzlich MUC → BKK: Ein Gabelflug oder separates Inlands-Leg nach Phuket spart oft über 120 €.",
+      "Qatar Airways und Etihad bieten ab München oft schnelle Umstiege unter 2,5 Stunden direkt bis HKT.",
+      "Mit flexiblen ±3 Tagen findest du zwischen Mitte Januar und März deutliche Preissprünge nach unten.",
+    ],
+  },
+  {
+    slug: "zuerich-bangkok",
+    origin: "ZRH",
+    destCode: "BKK",
+    region: "popular_asia",
+    localePriority: "de",
+    benchmarkPrice: 24500,
+    titleTh: "ตั๋วเครื่องบิน ซูริก → กรุงเทพฯ (ZRH → BKK)",
+    titleEn: "Flights from Zurich to Bangkok (ZRH → BKK)",
+    titleDe: "Flüge Zürich → Bangkok (ZRH → BKK)",
+    subtitleTh: "เทียบราคาบินตรง SWISS / THAI และสายการบินต่อเครื่องจากสวิตเซอร์แลนด์ในสกุลเงิน CHF",
+    subtitleEn: "Compare nonstop SWISS/THAI and 1-stop fares from Zurich Airport (ZRH) to Bangkok in CHF.",
+    subtitleDe:
+      "Direktflüge mit SWISS & THAI ab Zürich (ZRH) nach Bangkok sowie günstige Alternativen in CHF vergleichen.",
+    avgOneWayThb: 13800,
+    avgRoundTripThb: 24500,
+    flightTimeStr: "11 ชม. 05 นาที",
+    bestMonthsTh: "พ.ค. – มิ.ย. และ ก.ย. – พ.ย. ราคาดีที่สุดในสกุลเงิน CHF",
+    bestMonthsEn: "May–Jun & Sep–Nov offer the lowest CHF round-trip fares out of Zurich.",
+    bestMonthsDe:
+      "Mai – Jun. sowie Sep. – Nov. bieten die günstigsten CHF-Tarife; über Weihnachten frühzeitig buchen.",
+    airlines: ["SWISS", "THAI", "Qatar Airways", "Emirates", "Turkish Airlines"],
+    tipsTh: [
+      "สวิตเซอร์แลนด์มีบินตรงวันละหลายเที่ยวด้วย SWISS และ THAI และสามารถเทียบต่อเครื่องผ่านยุโรป/ตะวันออกกลางได้",
+    ],
+    tipsEn: [
+      "Both SWISS and THAI fly nonstop ZRH–BKK; compare them against Turkish Airlines or Emirates for off-peak savings.",
+    ],
+    tipsDe: [
+      "SWISS und THAI fliegen nonstop ab Zürich – im ±3-Tage-Radar liegen Hin- und Rückflüge außerhalb der Ferien deutlich tiefer.",
+      "Für Reisende aus Basel oder der Ostschweiz lohnt sich in Zeile 2 auch der Vergleich mit MUC oder FRA.",
+      "Schalte die Währung oben direkt auf CHF, um reale Endpreise ohne Umrechnungsaufschlag zu sehen.",
+    ],
+  },
+  {
+    slug: "wien-bangkok",
+    origin: "VIE",
+    destCode: "BKK",
+    region: "popular_asia",
+    localePriority: "de",
+    benchmarkPrice: 22900,
+    titleTh: "ตั๋วเครื่องบิน เวียนนา → กรุงเทพฯ (VIE → BKK)",
+    titleEn: "Flights from Vienna to Bangkok (VIE → BKK)",
+    titleDe: "Flüge Wien → Bangkok (VIE → BKK)",
+    subtitleTh: "เทียบตั๋วบินตรง Austrian Airlines / EVA Air และสายการบินต่อเครื่องจากเวียนนา",
+    subtitleEn: "Compare nonstop Austrian Airlines & EVA Air flights from Vienna (VIE) to Bangkok.",
+    subtitleDe:
+      "Nonstop mit Austrian Airlines & EVA Air ab Wien (VIE) nach Bangkok oder günstige 1-Stopp-Deals finden.",
+    avgOneWayThb: 12900,
+    avgRoundTripThb: 22900,
+    flightTimeStr: "10 ชม. 45 นาที",
+    bestMonthsTh: "พ.ค. – มิ.ย. และ ก.ย. – พ.ย. ราคาประหยัดที่สุดจากเวียนนา",
+    bestMonthsEn: "May–Jun & Sep–Nov for best EVA Air/Austrian round-trip promos.",
+    bestMonthsDe:
+      "Mai – Jun. & Sep. – Nov. (besonders starke Promos bei EVA Air, Austrian und Turkish Airlines).",
+    airlines: ["Austrian Airlines", "EVA Air", "Qatar Airways", "Emirates", "Turkish Airlines"],
+    tipsTh: [
+      "EVA Air มีเส้นทางบินตรง VIE–BKK ที่คุ้มค่าและมักให้ราคาดีหากเลือกเดินทางช่วงกลางสัปดาห์",
+    ],
+    tipsEn: [
+      "EVA Air operates competitive nonstop VIE–BKK flights that frequently beat 1-stop rivals mid-week.",
+    ],
+    tipsDe: [
+      "EVA Air bedient Wien–Bangkok nonstop und kombiniert oft attraktive Economy-Tarife mit großzügigem Freigepäck.",
+      "Turkish Airlines und Qatar Airways unterbieten Direktflüge ab VIE besonders in der Nebensaison.",
+      "Teste getrennte Oneway-Tickets vs. Kombi-Tarif bei Buchungen ab 2 Wochen Reisedauer.",
+    ],
+  },
+  {
+    slug: "frankfurt-tokyo",
+    origin: "FRA",
+    destCode: "METRO_TYO",
+    region: "popular_asia",
+    localePriority: "de",
+    benchmarkPrice: 28500,
+    titleTh: "ตั๋วเครื่องบิน แฟรงก์เฟิร์ต → โตเกียว (FRA → NRT, HND)",
+    titleEn: "Flights from Frankfurt to Tokyo (FRA → NRT & HND)",
+    titleDe: "Flüge Frankfurt → Tokio (FRA → NRT & HND)",
+    subtitleTh: "เทียบราคาบินตรง Lufthansa / ANA / JAL ลงนาริตะและฮาเนดะ รวมถึงต่อเครื่องเอเชีย",
+    subtitleEn: "Compare nonstop Lufthansa, ANA & JAL to Tokyo Haneda/Narita vs 1-stop Asian hubs.",
+    subtitleDe:
+      "Nonstop mit ANA, JAL & Lufthansa nach Tokio Haneda/Narita oder günstige 1-Stopp-Flüge ab Frankfurt vergleichen.",
+    avgOneWayThb: 16200,
+    avgRoundTripThb: 28500,
+    flightTimeStr: "13 ชม. 20 นาที",
+    bestMonthsTh: "พ.ค. – มิ.ย. และ พ.ย. (ใบไม้เปลี่ยนสี) หรือ ม.ค. – ก.พ. ราคาประหยัดสุด",
+    bestMonthsEn: "Jan–Feb & May–Jun for lowest fares; book 4–6 months ahead for Mar–Apr cherry blossoms.",
+    bestMonthsDe:
+      "Jan. – Feb. & Mai – Jun. für Bestpreise; für die Kirschblüte (Mär.–Apr.) & Herbstlaub (Nov.) 4–6 Monate vorab scannen.",
+    airlines: ["ANA", "Japan Airlines", "Lufthansa", "Turkish Airlines", "Cathay Pacific", "Qatar Airways"],
+    tipsTh: [
+      "เลือกปลายทางแบบ METRO_TYO เพื่อสแกนทั้ง Narita (NRT) และ Haneda (HND) พร้อมกัน",
+    ],
+    tipsEn: [
+      "Target METRO_TYO to check both Haneda (HND) and Narita (NRT) arrival airports in one scan.",
+    ],
+    tipsDe: [
+      "Mit Ziel METRO_TYO scannst du automatisch sowohl Tokio-Haneda (HND) als auch Narita (NRT) im direkten Vergleich.",
+      "Ein Zwischenstopp in Istanbul, Doha oder Hongkong drückt den Preis ab FRA oft um über 200 € gegenüber Direktflügen.",
+      "Vergleiche in Zeile 2 auch Osaka (KIX) – Gabelflüge Tokio hin / Osaka zurück sparen oft Zeit und Geld.",
+    ],
+  },
 ];
+
+export function getLocalizedRouteTitle(guide: SeoRouteGuide, lang: LangCode): string {
+  if (lang === "th") return guide.titleTh;
+  if (lang === "de") {
+    if (guide.titleDe) return guide.titleDe;
+    return guide.titleEn
+      .replace(/^Flights from Bangkok to /i, "Flüge Bangkok → ")
+      .replace(/^Flights from /i, "Flüge ");
+  }
+  return guide.titleEn;
+}
+
+export function getLocalizedRouteSubtitle(guide: SeoRouteGuide, lang: LangCode): string {
+  if (lang === "th") return guide.subtitleTh;
+  if (lang === "de") {
+    return guide.subtitleDe || guide.subtitleEn;
+  }
+  return guide.subtitleEn;
+}
+
+export function sortRouteGuidesForLocale<T extends SeoRouteGuide>(guides: T[], lang: LangCode): T[] {
+  if (lang !== "de") {
+    return guides;
+  }
+  return [...guides].sort((a, b) => {
+    const priA = a.localePriority === "de" ? 0 : 1;
+    const priB = b.localePriority === "de" ? 0 : 1;
+    return priA - priB;
+  });
+}
 
 export function getSeoRouteBySlug(slug: string): SeoRouteGuide | undefined {
   return SEO_ROUTE_GUIDES.find((r) => r.slug.toLowerCase() === slug.toLowerCase());

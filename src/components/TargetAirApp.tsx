@@ -24,16 +24,16 @@ import {
   getMacroHubs,
   INSTANT_FALLBACK_CATALOG,
   ORIGIN_MULTI_BANGKOK,
-  QUICK_TRIP_PRESETS,
+  getDefaultDeOriginForCountry,
+  getQuickTripPresets,
   resolveAirlineIata,
 } from "@/lib/catalog";
 import {
-  convertFromThb,
-  FALLBACK_EXCHANGE_RATES,
+  convertCurrency,
   formatPrice,
   getCurrencyUnitLabel,
+  getDefaultSliderMax,
   getSliderStep,
-  SUPPORTED_CURRENCIES,
 } from "@/lib/currency";
 import {
   formatEstimatedDateRange,
@@ -44,6 +44,8 @@ import {
 } from "@/lib/i18n";
 import {
   type DynamicSeoRouteGuide,
+  getLocalizedRouteTitle,
+  sortRouteGuidesForLocale,
   toStaticDynamicGuides,
 } from "@/lib/seo-routes";
 import type {
@@ -71,6 +73,8 @@ import { addDaysIso, getBangkokTodayIso, validateSearchRows } from "@/lib/valida
 import { AdSlot } from "./AdSlot";
 import { BoardingPassCard } from "./BoardingPassCard";
 import { BrandIcon, DropdownChevron, TargetAirLogo } from "./BrandIcons";
+import { useCurrency } from "./CurrencyContext";
+import { CurrencySwitcher } from "./CurrencySwitcher";
 import { HomepageFaqSection } from "./HomepageFaqSection";
 import { PartnerTrustBar } from "./PartnerTrustBar";
 import { SmartAirportPicker } from "./SmartAirportPicker";
@@ -120,7 +124,7 @@ function formatCompactMonthHint(isoDate: string | null | undefined, lang: LangCo
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return "";
   const dt = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(dt.getTime())) return "";
-  return new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-US", {
+  return new Intl.DateTimeFormat(lang === "th" ? "th-TH" : lang === "de" ? "de-DE" : "en-US", {
     month: "short",
     year: "2-digit",
     timeZone: "UTC",
@@ -128,6 +132,9 @@ function formatCompactMonthHint(isoDate: string | null | undefined, lang: LangCo
 }
 
 interface TargetAirAppProps {
+  initialLang?: LangCode;
+  initialCurrency?: CurrencyCode;
+  hasServerCurrencyCookie?: boolean;
   initialOrigin?: string;
   initialDest?: string;
   autoSearch?: boolean;
@@ -143,6 +150,9 @@ type SortColKey =
   | "best_date";
 
 export function TargetAirApp({
+  initialLang = "th",
+  initialCurrency,
+  hasServerCurrencyCookie = false,
   initialOrigin,
   initialDest,
   autoSearch = false,
@@ -152,18 +162,36 @@ export function TargetAirApp({
   const defaultDep = useMemo(() => addDaysIso(todayBkk, 30), [todayBkk]);
   const defaultRet = useMemo(() => addDaysIso(todayBkk, 37), [todayBkk]);
 
-  const [lang, setLang] = useState<LangCode>("th");
+  const [lang, setLang] = useState<LangCode>(initialLang);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [mobileGlobeOpen, setMobileGlobeOpen] = useState(false);
-  const [currency, setCurrency] = useState<CurrencyCode>("THB");
-  const [rates, setRates] = useState<Record<CurrencyCode, number>>(FALLBACK_EXCHANGE_RATES);
+  const {
+    currency: ctxCurrency,
+    rates,
+    countryCode,
+    hasExplicitPreference,
+    applyRouteLocaleDefault,
+  } = useCurrency();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+  useEffect(() => {
+    applyRouteLocaleDefault(initialLang);
+  }, [initialLang, applyRouteLocaleDefault]);
+  const currency: CurrencyCode =
+    !hydrated && !hasServerCurrencyCookie && initialCurrency
+      ? initialCurrency
+      : hasExplicitPreference
+        ? ctxCurrency
+        : initialCurrency || ctxCurrency;
   const [routeGuides, setRouteGuides] = useState<DynamicSeoRouteGuide[]>(
     () => initialRouteGuides || toStaticDynamicGuides()
   );
   const [popularRoutesExpanded, setPopularRoutesExpanded] = useState(false);
 
   const sortedRouteGuides = useMemo(() => {
-    return [...routeGuides].sort((a, b) => {
+    const byPrice = [...routeGuides].sort((a, b) => {
       const priceA =
         typeof a.minRoundTripThb === "number" && a.minRoundTripThb > 0
           ? a.minRoundTripThb
@@ -177,7 +205,8 @@ export function TargetAirApp({
       const timeB = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
       return timeB - timeA;
     });
-  }, [routeGuides]);
+    return sortRouteGuidesForLocale(byPrice, lang);
+  }, [routeGuides, lang]);
 
   const [catalog, setCatalog] = useState<CatalogItem[]>(INSTANT_FALLBACK_CATALOG);
   const [macros, setMacros] = useState<Record<string, string[]>>(FALLBACK_MACROS);
@@ -186,7 +215,9 @@ export function TargetAirApp({
   const [airlineIataMap, setAirlineIataMap] = useState<Record<string, string>>({});
 
   const [rows, setRows] = useState<RouteRowInput[]>(() => {
-    const orig = initialOrigin || ORIGIN_MULTI_BANGKOK;
+    const orig =
+      initialOrigin ||
+      (initialLang === "de" ? getDefaultDeOriginForCountry(countryCode) : ORIGIN_MULTI_BANGKOK);
     const dest = initialDest || "";
     return [
       {
@@ -247,8 +278,9 @@ export function TargetAirApp({
 
   // Budget filter & sorting
   const [budgetMinThb, setBudgetMinThb] = useState(0);
-  const [budgetMaxThb, setBudgetMaxThb] = useState(50000);
-  const [sliderMaxThb, setSliderMaxThb] = useState(50000);
+  const [budgetMaxThb, setBudgetMaxThb] = useState(() => getDefaultSliderMax(currency));
+  const [sliderMaxThb, setSliderMaxThb] = useState(() => getDefaultSliderMax(currency));
+  const prevCurrencyRef = useRef<CurrencyCode>(currency);
   const [sortCol, setSortCol] = useState<SortColKey>("ref_price");
   const [sortAsc, setSortAsc] = useState(true);
 
@@ -266,7 +298,32 @@ export function TargetAirApp({
 
   const tr = getT(lang);
   const isTh = lang === "th";
+  const isDe = lang === "de";
   const totalPax = adults + childrenCount;
+
+  useEffect(() => {
+    const prevCurr = prevCurrencyRef.current;
+    if (prevCurr === currency) return;
+    prevCurrencyRef.current = currency;
+    const step = getSliderStep(currency);
+    setSliderMaxThb((prev) => {
+      const conv = convertCurrency(prev, prevCurr, currency, rates);
+      return conv !== null && conv > 0
+        ? Math.max(step * 4, Math.ceil(conv / step) * step)
+        : getDefaultSliderMax(currency);
+    });
+    setBudgetMinThb((prev) => {
+      if (prev <= 0) return 0;
+      const conv = convertCurrency(prev, prevCurr, currency, rates);
+      return conv !== null ? Math.max(0, Math.floor(conv / step) * step) : 0;
+    });
+    setBudgetMaxThb((prev) => {
+      const conv = convertCurrency(prev, prevCurr, currency, rates);
+      return conv !== null && conv > 0
+        ? Math.max(step * 4, Math.ceil(conv / step) * step)
+        : getDefaultSliderMax(currency);
+    });
+  }, [currency, rates]);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -345,32 +402,33 @@ export function TargetAirApp({
       })
       .catch(() => {});
 
-    fetch("/api/fx")
-      .then((r) => r.json() as Promise<{ rates?: Record<CurrencyCode, number> }>)
-      .then((data) => {
-        if (alive && data?.rates) {
-          setRates(data.rates);
-        }
-      })
-      .catch(() => {});
-
-    const shouldRefreshGuides =
-      !initialRouteGuides || initialRouteGuides.every((g) => g.priceSource === "static");
-    if (shouldRefreshGuides) {
-      fetch("/api/route-guides")
-        .then((r) => r.json() as Promise<{ guides?: DynamicSeoRouteGuide[] }>)
-        .then((data) => {
-          if (alive && Array.isArray(data?.guides) && data.guides.length > 0) {
-            setRouteGuides(data.guides);
-          }
-        })
-        .catch(() => {});
-    }
-
     return () => {
       alive = false;
     };
-  }, [initialRouteGuides]);
+  }, []);
+
+  const loadedGuidesCurrencyRef = useRef<CurrencyCode | null>(
+    initialRouteGuides && initialRouteGuides.some((g) => g.priceSource !== "static")
+      ? initialRouteGuides[0]?.currency || "THB"
+      : null
+  );
+
+  useEffect(() => {
+    if (loadedGuidesCurrencyRef.current === currency) return;
+    let alive = true;
+    fetch(`/api/route-guides?currency=${encodeURIComponent(currency)}`)
+      .then((r) => r.json() as Promise<{ guides?: DynamicSeoRouteGuide[] }>)
+      .then((data) => {
+        if (alive && Array.isArray(data?.guides) && data.guides.length > 0) {
+          loadedGuidesCurrencyRef.current = currency;
+          setRouteGuides(data.guides);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [currency]);
 
   // Dismiss popovers on outside click
   useEffect(() => {
@@ -491,7 +549,13 @@ export function TargetAirApp({
       setRowErrors(check.errors);
       const general = check.errors.find((e) => e.field === "general");
       if (general) {
-        setGlobalError(isTh ? general.messageTh : general.messageEn);
+        setGlobalError(
+          isTh
+            ? general.messageTh
+            : isDe
+              ? general.messageDe || general.messageEn
+              : general.messageEn
+        );
       }
       setSearchCollapsed(false);
       return;
@@ -529,7 +593,11 @@ export function TargetAirApp({
     setScanProgress({
       completed: 0,
       total: Math.max(1, targetSpecs.length || rows.length),
-      activeText: isTh ? "กำลังเชื่อมต่อระบบสแกนราคา..." : "Initializing flight scan...",
+      activeText: isTh
+        ? "กำลังเชื่อมต่อระบบสแกนราคา..."
+        : isDe
+          ? "Flugsuche wird initialisiert..."
+          : "Initializing flight scan...",
       doneItems: [],
       routeBadge,
     });
@@ -564,7 +632,14 @@ export function TargetAirApp({
           validationErrors?: RowValidationError[];
         };
         if (errBody.validationErrors) setRowErrors(errBody.validationErrors);
-        setGlobalError(errBody.error || (isTh ? "ไม่สามารถค้นหาได้ กรุณาตรวจสอบข้อมูล" : "Search validation error"));
+        setGlobalError(
+          errBody.error ||
+            (isTh
+              ? "ไม่สามารถค้นหาได้ กรุณาตรวจสอบข้อมูล"
+              : isDe
+                ? "Suchfehler, bitte Eingaben prüfen"
+                : "Search validation error")
+        );
         setIsScanning(false);
         setSearchCollapsed(false);
         return;
@@ -657,8 +732,13 @@ export function TargetAirApp({
         });
 
         if (priced.length > 0) {
-          const maxP = Math.max(...priced.map((r) => r.reference_price || 0));
-          const upper = Math.max(500, Math.ceil(maxP / 500) * 500);
+          const step = getSliderStep(currency);
+          const maxP = Math.max(
+            ...priced.map(
+              (r) => convertCurrency(r.reference_price, r.currency || "THB", currency, rates) || 0
+            )
+          );
+          const upper = Math.max(step * 4, Math.ceil(maxP / step) * step);
           setSliderMaxThb(upper);
           setBudgetMinThb(0);
           setBudgetMaxThb(upper);
@@ -679,11 +759,17 @@ export function TargetAirApp({
           const best = priced[0];
           if (best && typeof Notification !== "undefined" && Notification.permission === "granted") {
             new Notification(
-              isTh ? "✈️ FareTarget: สแกนราคาตั๋วเสร็จแล้ว!" : "✈️ FareTarget: Flight Scan Complete!",
+              isTh
+                ? "✈️ FareTarget: สแกนราคาตั๋วเสร็จแล้ว!"
+                : isDe
+                  ? "FareTarget: Flugscan abgeschlossen!"
+                  : "✈️ FareTarget: Flight Scan Complete!",
               {
                 body: isTh
-                  ? `ราคาถูกสุด ${best.origin} ➔ ${best.dest_iata} เพียง ${formatPrice(best.reference_price, currency, lang, rates)}`
-                  : `Cheapest ${best.origin} ➔ ${best.dest_iata} at ${formatPrice(best.reference_price, currency, lang, rates)}`,
+                  ? `ราคาถูกสุด ${best.origin} ➔ ${best.dest_iata} เพียง ${formatPrice(best.reference_price, currency, lang, rates, best.currency || "THB")}`
+                  : isDe
+                    ? `Günstigster Flug ${best.origin} ➔ ${best.dest_iata} ab ${formatPrice(best.reference_price, currency, lang, rates, best.currency || "THB")}`
+                    : `Cheapest ${best.origin} ➔ ${best.dest_iata} at ${formatPrice(best.reference_price, currency, lang, rates, best.currency || "THB")}`,
               }
             );
           }
@@ -691,14 +777,16 @@ export function TargetAirApp({
       }
     } catch (err) {
       if ((err as Error)?.name === "AbortError") {
-        showToast(isTh ? "⏹ หยุดสแกนแล้ว" : "⏹ Scan stopped");
+        showToast(isTh ? "⏹ หยุดสแกนแล้ว" : isDe ? "Scan gestoppt" : "⏹ Scan stopped");
       } else {
         setGlobalError(
           err instanceof Error
             ? err.message
             : isTh
               ? "เกิดข้อผิดพลาดระหว่างค้นหา กรุณาลองใหม่"
-              : "Search error, please try again."
+              : isDe
+                ? "Suchfehler aufgetreten, bitte erneut versuchen."
+                : "Search error, please try again."
         );
       }
     } finally {
@@ -737,12 +825,12 @@ export function TargetAirApp({
 
   const filteredValid = useMemo(
     () =>
-      validResults.filter(
-        (r) =>
-          (r.reference_price ?? 0) >= budgetMinThb &&
-          (r.reference_price ?? 0) <= budgetMaxThb
-      ),
-    [validResults, budgetMinThb, budgetMaxThb]
+      validResults.filter((r) => {
+        const dispPrice =
+          convertCurrency(r.reference_price, r.currency || "THB", currency, rates) ?? 0;
+        return dispPrice >= budgetMinThb && dispPrice <= budgetMaxThb;
+      }),
+    [validResults, budgetMinThb, budgetMaxThb, currency, rates]
   );
 
   const sortedTableValid = useMemo(() => {
@@ -857,12 +945,16 @@ export function TargetAirApp({
       plusDays === 0
         ? isTh
           ? "(ตรงเป๊ะ)"
-          : "(Exact)"
+          : isDe
+            ? "(Exakt)"
+            : "(Exact)"
         : `(${formatFlexBadgeLabel(plusDays, lang)})`;
     const tripLbl = tripType === "Round-trip" ? tr.roundTrip : tr.oneWay;
     const paxTxt = isTh
       ? `ผู้ใหญ่ ${adults} ท่าน${childrenCount > 0 ? `, เด็ก ${childrenCount} ท่าน` : ""}`
-      : `${adults} Adult${adults > 1 ? "s" : ""}${childrenCount > 0 ? `, ${childrenCount} Child` : ""}`;
+      : isDe
+        ? `${adults} Erw.${childrenCount > 0 ? `, ${childrenCount} Kind.` : ""}`
+        : `${adults} Adult${adults > 1 ? "s" : ""}${childrenCount > 0 ? `, ${childrenCount} Child` : ""}`;
     const stopLbl = getStopFilterLabel(stopFilter, lang);
     const depFormatted = formatEstimatedDateRange(r0?.depDate || defaultDep, plusDays, lang);
     const retFormatted =
@@ -941,7 +1033,9 @@ export function TargetAirApp({
         await navigator.share({
           title: isTh
             ? `✈️ FareTarget • สรุปดีลตั๋วเครื่องบิน (${selectedShareItems.length} เส้นทาง)`
-            : `✈️ FareTarget • Flight Deals (${selectedShareItems.length} routes)`,
+            : isDe
+              ? `FareTarget • Flugdeals (${selectedShareItems.length} Routen)`
+              : `✈️ FareTarget • Flight Deals (${selectedShareItems.length} routes)`,
           text: familySummaryText,
           url: shareUrl,
         });
@@ -983,7 +1077,9 @@ export function TargetAirApp({
       }`;
   const paxMobileLabel = isTh
     ? `ผู้ใหญ่ ${adults} ${tr.adultUnit}${childrenCount > 0 ? `, เด็ก ${childrenCount}` : ""}`
-    : `${adults} ${adults > 1 ? tr.adults : tr.adultUnit}${childrenCount > 0 ? `, ${childrenCount} Chd` : ""}`;
+    : isDe
+      ? `${adults} Erw.${childrenCount > 0 ? `, ${childrenCount} K.` : ""}`
+      : `${adults} ${adults > 1 ? tr.adults : tr.adultUnit}${childrenCount > 0 ? `, ${childrenCount} Chd` : ""}`;
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -1026,28 +1122,13 @@ export function TargetAirApp({
 
             <div className="ta-topnav-right">
               <div className="ta-desktop-locale-controls">
-                <select
-                  aria-label="Currency"
-                  className="ta-glass-select"
-                  value={currency}
-                  onChange={(e) => {
-                    const nextCurr = e.target.value as CurrencyCode;
-                    setCurrency(nextCurr);
-                    trackEvent("filter_or_sort_change", {
-                      control: "currency",
-                      value: nextCurr,
-                    });
-                  }}
-                >
-                  {SUPPORTED_CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                <CurrencySwitcher variant="dark" />
 
                 <LanguageSwitcher
                   lang={lang}
+                  thHref="/"
+                  enHref="/?lang=en"
+                  deHref="/de"
                   onSelectLang={(nextLang) => {
                     setLang(nextLang);
                     trackEvent("filter_or_sort_change", {
@@ -1062,7 +1143,7 @@ export function TargetAirApp({
                 <button
                   type="button"
                   className="ta-mobile-globe-btn"
-                  aria-label={isTh ? "ภาษาและสกุลเงิน" : "Language & Currency"}
+                  aria-label={isTh ? "ภาษาและสกุลเงิน" : isDe ? "Sprache & Währung" : "Language & Currency"}
                   aria-expanded={mobileGlobeOpen}
                   onClick={() => setMobileGlobeOpen((o) => !o)}
                 >
@@ -1085,60 +1166,80 @@ export function TargetAirApp({
                 {mobileGlobeOpen && (
                   <div className="ta-mobile-globe-pop">
                     <div className="ta-globe-sec-lbl">
-                      {isTh ? "ภาษา (Language)" : "Language"}
+                      {isTh ? "ภาษา (Language)" : isDe ? "Sprache" : "Language"}
                     </div>
                     <div className="ta-globe-lang-grid">
-                      <button
-                        type="button"
-                        className={`ta-globe-chip${lang === "th" ? " active" : ""}`}
-                        onClick={() => {
-                          setLang("th");
-                          setMobileGlobeOpen(false);
-                          trackEvent("filter_or_sort_change", {
-                            control: "language",
-                            value: "th",
-                          });
-                        }}
-                      >
-                        ไทย (TH)
-                      </button>
-                      <button
-                        type="button"
-                        className={`ta-globe-chip${lang === "en" ? " active" : ""}`}
-                        onClick={() => {
-                          setLang("en");
-                          setMobileGlobeOpen(false);
-                          trackEvent("filter_or_sort_change", {
-                            control: "language",
-                            value: "en",
-                          });
-                        }}
-                      >
-                        English (EN)
-                      </button>
+                      {isDe ? (
+                        <>
+                          <Link
+                            href="/"
+                            className="ta-globe-chip"
+                            onClick={() => setMobileGlobeOpen(false)}
+                          >
+                            ไทย (TH)
+                          </Link>
+                          <Link
+                            href="/?lang=en"
+                            className="ta-globe-chip"
+                            onClick={() => setMobileGlobeOpen(false)}
+                          >
+                            English (EN)
+                          </Link>
+                          <button
+                            type="button"
+                            className="ta-globe-chip active"
+                            onClick={() => setMobileGlobeOpen(false)}
+                          >
+                            Deutsch (DE)
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className={`ta-globe-chip${lang === "th" ? " active" : ""}`}
+                            onClick={() => {
+                              setLang("th");
+                              setMobileGlobeOpen(false);
+                              trackEvent("filter_or_sort_change", {
+                                control: "language",
+                                value: "th",
+                              });
+                            }}
+                          >
+                            ไทย (TH)
+                          </button>
+                          <button
+                            type="button"
+                            className={`ta-globe-chip${lang === "en" ? " active" : ""}`}
+                            onClick={() => {
+                              setLang("en");
+                              setMobileGlobeOpen(false);
+                              trackEvent("filter_or_sort_change", {
+                                control: "language",
+                                value: "en",
+                              });
+                            }}
+                          >
+                            English (EN)
+                          </button>
+                          <Link
+                            href="/de"
+                            className="ta-globe-chip"
+                            onClick={() => setMobileGlobeOpen(false)}
+                          >
+                            Deutsch (DE)
+                          </Link>
+                        </>
+                      )}
                     </div>
                     <div className="ta-globe-sec-lbl">
-                      {isTh ? "สกุลเงิน (Currency)" : "Currency"}
+                      {isTh ? "สกุลเงิน (Currency)" : isDe ? "Währung" : "Currency"}
                     </div>
-                    <div className="ta-globe-curr-grid">
-                      {SUPPORTED_CURRENCIES.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          className={`ta-globe-chip${currency === c ? " active" : ""}`}
-                          onClick={() => {
-                            setCurrency(c);
-                            setMobileGlobeOpen(false);
-                            trackEvent("filter_or_sort_change", {
-                              control: "currency",
-                              value: c,
-                            });
-                          }}
-                        >
-                          {c}
-                        </button>
-                      ))}
-                    </div>
+                    <CurrencySwitcher
+                      variant="mobile-grid"
+                      onSelectCurrency={() => setMobileGlobeOpen(false)}
+                    />
                   </div>
                 )}
               </div>
@@ -1164,7 +1265,7 @@ export function TargetAirApp({
                       fontWeight: 700,
                     }}
                   >
-                    +{compactSummary.extraCount} {isTh ? "เส้นทาง" : "more"}
+                    +{compactSummary.extraCount} {isTh ? "เส้นทาง" : isDe ? "weitere" : "more"}
                   </span>
                 )}
                 <span style={{ opacity: 0.35 }}>|</span>
@@ -1196,7 +1297,7 @@ export function TargetAirApp({
                       fontWeight: 700,
                     }}
                   >
-                    +{compactSummary.extraCount} {isTh ? "เส้นทาง" : "more"}
+                    +{compactSummary.extraCount} {isTh ? "เส้นทาง" : isDe ? "weitere" : "more"}
                   </span>
                 )}
                 <span style={{ opacity: 0.35 }}>|</span>
@@ -1459,8 +1560,8 @@ export function TargetAirApp({
                       type="button"
                       className={`ta-collapse-icon-btn${formBodyCollapsed ? " is-collapsed" : ""}`}
                       onClick={() => setFormBodyCollapsed((prev) => !prev)}
-                      aria-label={isTh ? "ย่อแถบค้นหา" : "Collapse search form"}
-                      title={isTh ? "ย่อแถบค้นหา" : "Collapse search form"}
+                      aria-label={isTh ? "ย่อแถบค้นหา" : isDe ? "Suchleiste einklappen" : "Collapse search form"}
+                      title={isTh ? "ย่อแถบค้นหา" : isDe ? "Suchleiste einklappen" : "Collapse search form"}
                       aria-expanded={!formBodyCollapsed}
                     >
                       <svg
@@ -1527,7 +1628,7 @@ export function TargetAirApp({
                                     unmatchedText={row.originUnmatchedText}
                                     catalog={catalog}
                                     hasError={Boolean(origErr)}
-                                    errorMsg={origErr ? (isTh ? origErr.messageTh : origErr.messageEn) : ""}
+                                    errorMsg={origErr ? (isTh ? origErr.messageTh : isDe ? (origErr.messageDe || origErr.messageEn) : origErr.messageEn) : ""}
                                     onSelect={(code) => handleSelectRowCode(row.id, "orig", code)}
                                     onUnmatchedChange={(txt) =>
                                       setRows((prev) =>
@@ -1630,7 +1731,7 @@ export function TargetAirApp({
                                     unmatchedText={row.destUnmatchedText}
                                     catalog={catalog}
                                     hasError={Boolean(destErr)}
-                                    errorMsg={destErr ? (isTh ? destErr.messageTh : destErr.messageEn) : ""}
+                                    errorMsg={destErr ? (isTh ? destErr.messageTh : isDe ? (destErr.messageDe || destErr.messageEn) : destErr.messageEn) : ""}
                                     onSelect={(code) => handleSelectRowCode(row.id, "dest", code)}
                                     onUnmatchedChange={(txt) =>
                                       setRows((prev) =>
@@ -1732,7 +1833,7 @@ export function TargetAirApp({
                                 </button>
                                 {depErr && (
                                   <div className="ta-cell-err-msg">
-                                    {isTh ? depErr.messageTh : depErr.messageEn}
+                                    {isTh ? depErr.messageTh : isDe ? (depErr.messageDe || depErr.messageEn) : depErr.messageEn}
                                   </div>
                                 )}
                               </div>
@@ -1799,7 +1900,7 @@ export function TargetAirApp({
                                   </button>
                                   {retErr && (
                                     <div className="ta-cell-err-msg">
-                                      {isTh ? retErr.messageTh : retErr.messageEn}
+                                      {isTh ? retErr.messageTh : isDe ? (retErr.messageDe || retErr.messageEn) : retErr.messageEn}
                                     </div>
                                   )}
                                 </div>
@@ -1954,7 +2055,7 @@ export function TargetAirApp({
             </div>
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.84rem", fontWeight: 700, color: "#0284C7" }}>
-              <span>{isTh ? "ความคืบหน้ารวม" : "Overall Progress"}</span>
+              <span>{isTh ? "ความคืบหน้ารวม" : isDe ? "Gesamtfortschritt" : "Overall Progress"}</span>
               <span
                 style={{
                   background: "#0A192F",
@@ -2027,10 +2128,14 @@ export function TargetAirApp({
             <p style={{ fontSize: "0.86rem", color: "#64748B", margin: "0 0 16px" }}>
               {isTh
                 ? "เปรียบเทียบหลายสนามบินในประเทศเดียวกัน • สแกนวันถูกสุดล่วงหน้า +3 วัน • เทียบราคาจองรวม vs แยกขา"
-                : "Compare multiple airports simultaneously • +3 day forward flexible radar • Bundled vs separate leg savings"}
+                : isDe
+                  ? "Mehrere Flughäfen gleichzeitig vergleichen • ±3 Tage flexibles Preis-Radar • Hin-&-Rückflug vs. Einzeltickets"
+                  : "Compare multiple airports simultaneously • +3 day forward flexible radar • Bundled vs separate leg savings"}
             </p>
             <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
-              {QUICK_TRIP_PRESETS.slice(0, 4).map((p) => (
+              {getQuickTripPresets(lang, initialOrigin || getDefaultDeOriginForCountry(countryCode))
+                .slice(0, 4)
+                .map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -2046,7 +2151,7 @@ export function TargetAirApp({
                     cursor: "pointer",
                   }}
                 >
-                  {isTh ? p.labelTh : p.labelEn}
+                  {p.label}
                 </button>
               ))}
             </div>
@@ -2095,7 +2200,9 @@ export function TargetAirApp({
                 ✅{" "}
                 {isTh
                   ? `ค้นหาเสร็จสมบูรณ์แล้ว (${validResults.length} จุดหมาย)`
-                  : `Search completed (${validResults.length} destinations)`}
+                  : isDe
+                    ? `Suche abgeschlossen (${validResults.length} Ziele)`
+                    : `Search completed (${validResults.length} destinations)`}
               </span>
               <span style={{ fontSize: "0.78rem", opacity: 0.85 }}>
                 {cacheHit ? "⚡ Edge Cache Hit" : `⏱ ${(durationMs / 1000).toFixed(2)}s`}
@@ -2121,7 +2228,11 @@ export function TargetAirApp({
                 <span>
                   <strong>{tr.badgeNoDirect}:</strong>{" "}
                   <code>{noDirectResults.map((r) => r.dest_iata).join(", ")}</code>{" "}
-                  {isTh ? "ไม่มีเที่ยวบินตรงในวันที่เลือก" : "had no nonstop flights on selected dates"}
+                  {isTh
+                    ? "ไม่มีเที่ยวบินตรงในวันที่เลือก"
+                    : isDe
+                      ? "hatte an diesen Daten keine Direktflüge"
+                      : "had no nonstop flights on selected dates"}
                 </span>
               </div>
             )}
@@ -2146,7 +2257,7 @@ export function TargetAirApp({
                       <span>{tr.metricRefPrice}</span>
                     </div>
                     <div className="ta-kpi-value">
-                      {formatPrice(topHit.reference_price, currency, lang, rates)}
+                      {formatPrice(topHit.reference_price, currency, lang, rates, topHit.currency || "THB")}
                     </div>
                   </div>
 
@@ -2158,7 +2269,7 @@ export function TargetAirApp({
                       </span>
                     </div>
                     <div className="ta-kpi-value">
-                      {formatPrice((topHit.reference_price || 0) * totalPax, currency, lang, rates)}
+                      {formatPrice((topHit.reference_price || 0) * totalPax, currency, lang, rates, topHit.currency || "THB")}
                     </div>
                   </div>
 
@@ -2227,8 +2338,8 @@ export function TargetAirApp({
                       <BrandIcon name="clock" size={13} color="#64748B" accent="#36CE66" />
                       <span>
                         {topHit.trip_type === "Round-trip" && topHit.return_times
-                          ? `${isTh ? "ไป" : "Out"} ${formatFlightTime24h(topHit.outbound_times)} • ${
-                              isTh ? "กลับ" : "Ret"
+                          ? `${isTh ? "ไป" : isDe ? "Hin" : "Out"} ${formatFlightTime24h(topHit.outbound_times)} • ${
+                              isTh ? "กลับ" : isDe ? "Rück" : "Ret"
                             } ${formatFlightTime24h(topHit.return_times)}`
                           : formatFlightTime24h(topHit.outbound_times || topHit.times_summary)}
                       </span>
@@ -2600,17 +2711,23 @@ export function TargetAirApp({
                     <span>
                       {isTh
                         ? "เส้นทางยอดนิยมและคู่มือเช็กราคาตั๋วเครื่องบิน"
-                        : "Popular Flight Price Guides from Thailand"}
+                        : isDe
+                          ? "Beliebte Flugrouten & Preis-Guides (DACH → Asien)"
+                          : "Popular Flight Price Guides from Thailand"}
                     </span>
                   </h2>
                   <p style={{ margin: 0, fontSize: "0.84rem", color: "#64748B" }}>
                     {hasLivePrices
                       ? isTh
                         ? "อัปเดตราคาเฉลี่ยและดีลต่ำสุดจากเรดาร์ตลาดจริง ช่วงเดือนที่ควรจอง และเทคนิคเลือกสนามบิน"
-                        : "Live market round-trip averages & lowest seen deals, best booking months, and multi-airport tips."
+                        : isDe
+                          ? "Live-Durchschnittspreise & Bestpreise für Hin- und Rückflug, beste Reisezeit und Flughafen-Tipps."
+                          : "Live market round-trip averages & lowest seen deals, best booking months, and multi-airport tips."
                       : isTh
                         ? "ข้อมูลสถิติราคาตั๋วเฉลี่ย ช่วงเดือนที่ควรจอง และเทคนิคเลือกสนามบินให้คุ้มที่สุด"
-                        : "Historical average fares, best booking months, and multi-airport tips."}
+                        : isDe
+                          ? "Historische Durchschnittspreise, beste Buchungsmonate und Multi-Airport-Strategien."
+                          : "Historical average fares, best booking months, and multi-airport tips."}
                   </p>
                 </div>
                 {hasLivePrices && (
@@ -2640,7 +2757,9 @@ export function TargetAirApp({
                     />
                     {isTh
                       ? `เรดาร์ราคาจริง • อัปเดต${updatedAgo ? ` ${updatedAgo}` : "ล่าสุด"}`
-                      : `Live Radar${updatedAgo ? ` • ${updatedAgo}` : ""}`}
+                      : isDe
+                        ? `Live-Radar${updatedAgo ? ` • ${updatedAgo}` : ""}`
+                        : `Live Radar${updatedAgo ? ` • ${updatedAgo}` : ""}`}
                   </span>
                 )}
               </div>
@@ -2648,7 +2767,9 @@ export function TargetAirApp({
           })()}
           <div className="ta-pop-routes-desktop">
             {(popularRoutesExpanded ? sortedRouteGuides : sortedRouteGuides.slice(0, 7)).map((g) => {
-              const guidePath = isTh ? `/flights/${g.slug}` : `/en/flights/${g.slug}`;
+              const guidePath =
+                isTh ? `/flights/${g.slug}` : isDe ? `/de/flights/${g.slug}` : `/en/flights/${g.slug}`;
+              const guideCurr: CurrencyCode = g.currency || "THB";
               const monthHint = formatCompactMonthHint(g.sampleDepDate, lang);
               return (
                 <Link
@@ -2666,16 +2787,16 @@ export function TargetAirApp({
                   }
                 >
                   <strong className="ta-pop-route-title">
-                    {isTh ? g.titleTh : g.titleEn}
+                    {getLocalizedRouteTitle(g, lang)}
                   </strong>
                   <span className="ta-pop-route-avg">
-                    {isTh ? "ไป-กลับเฉลี่ย ~" : "Avg RT ~"}
-                    {formatPrice(g.avgRoundTripThb, currency, lang, rates)}
+                    {isTh ? "ไป-กลับเฉลี่ย ~" : isDe ? "Ø Hin & Rück ~" : "Avg RT ~"}
+                    {formatPrice(g.avgRoundTripThb, currency, lang, rates, guideCurr)}
                   </span>
                   {typeof g.minRoundTripThb === "number" && g.minRoundTripThb > 0 && (
                     <span className="ta-pop-route-low">
-                      {isTh ? "ต่ำสุดที่พบ ~" : "Lowest seen ~"}
-                      {formatPrice(g.minRoundTripThb, currency, lang, rates)}
+                      {isTh ? "ต่ำสุดที่พบ ~" : isDe ? "Bestpreis ~" : "Lowest seen ~"}
+                      {formatPrice(g.minRoundTripThb, currency, lang, rates, guideCurr)}
                       {g.sampleDestIata || monthHint
                         ? ` • ${[g.sampleDestIata, monthHint].filter(Boolean).join(" ")}`
                         : ""}
@@ -2717,19 +2838,27 @@ export function TargetAirApp({
                   {popularRoutesExpanded
                     ? isTh
                       ? "ย่อเส้นทาง"
-                      : "Show less"
+                      : isDe
+                        ? "Weniger"
+                        : "Show less"
                     : isTh
                       ? "ดูเส้นทางยอดนิยมทั้งหมด"
-                      : "View All Popular Routes"}
+                      : isDe
+                        ? "Alle Routen ansehen"
+                        : "View All Popular Routes"}
                 </strong>
                 <span className="ta-pop-route-mint-sub">
                   {popularRoutesExpanded
                     ? isTh
                       ? "แสดงเฉพาะ 7 เส้นทางแนะนำ"
-                      : "Show top 7 routes"
+                      : isDe
+                        ? "Nur Top-7 anzeigen"
+                        : "Show top 7 routes"
                     : isTh
                       ? `ดูทั้งหมด ${sortedRouteGuides.length} เส้นทาง`
-                      : `Explore all ${sortedRouteGuides.length} routes`}
+                      : isDe
+                        ? `Alle ${sortedRouteGuides.length} Routen entdecken`
+                        : `Explore all ${sortedRouteGuides.length} routes`}
                 </span>
               </button>
             )}
@@ -2737,7 +2866,9 @@ export function TargetAirApp({
 
           <div className="ta-pop-routes-mobile">
             {(popularRoutesExpanded ? sortedRouteGuides : sortedRouteGuides.slice(0, 6)).map((g) => {
-              const guidePath = isTh ? `/flights/${g.slug}` : `/en/flights/${g.slug}`;
+              const guidePath =
+                isTh ? `/flights/${g.slug}` : isDe ? `/de/flights/${g.slug}` : `/en/flights/${g.slug}`;
+              const guideCurr: CurrencyCode = g.currency || "THB";
               const monthHint = formatCompactMonthHint(g.sampleDepDate, lang);
               return (
                 <Link
@@ -2756,15 +2887,16 @@ export function TargetAirApp({
                 >
                   <div className="ta-pop-route-row-left">
                     <strong className="ta-pop-route-title">
-                      {isTh ? g.titleTh : g.titleEn}
+                      {getLocalizedRouteTitle(g, lang)}
                     </strong>
                     <span className="ta-pop-route-low">
                       {typeof g.minRoundTripThb === "number" && g.minRoundTripThb > 0
-                        ? `${isTh ? "ต่ำสุด ~" : "Low ~"}${formatPrice(
+                        ? `${isTh ? "ต่ำสุด ~" : isDe ? "Ab ~" : "Low ~"}${formatPrice(
                             g.minRoundTripThb,
                             currency,
                             lang,
-                            rates
+                            rates,
+                            guideCurr
                           )}${
                             g.sampleDestIata || monthHint
                               ? ` • ${[g.sampleDestIata, monthHint].filter(Boolean).join(" ")}`
@@ -2775,7 +2907,7 @@ export function TargetAirApp({
                   </div>
                   <div className="ta-pop-route-row-right">
                     <span className="ta-pop-route-avg">
-                      ~{formatPrice(g.avgRoundTripThb, currency, lang, rates)}
+                      ~{formatPrice(g.avgRoundTripThb, currency, lang, rates, guideCurr)}
                     </span>
                     <svg
                       width="16"
@@ -2805,10 +2937,14 @@ export function TargetAirApp({
                   {popularRoutesExpanded
                     ? isTh
                       ? "ย่อเส้นทาง"
-                      : "Show less"
+                      : isDe
+                        ? "Weniger"
+                        : "Show less"
                     : isTh
                       ? `ดูเส้นทางยอดนิยมทั้งหมด (${sortedRouteGuides.length})`
-                      : `View All Popular Routes (${sortedRouteGuides.length})`}
+                      : isDe
+                        ? `Alle Routen ansehen (${sortedRouteGuides.length})`
+                        : `View All Popular Routes (${sortedRouteGuides.length})`}
                 </span>
                 <svg
                   width="15"
@@ -2873,10 +3009,17 @@ export function TargetAirApp({
               {tr.lowestFrom}{" "}
               <strong style={{ color: "#36CE66", fontWeight: 800 }}>
                 {formatPrice(
-                  Math.min(...selectedShareItems.map((i) => i.reference_price || 999999)),
+                  Math.min(
+                    ...selectedShareItems.map(
+                      (i) =>
+                        convertCurrency(i.reference_price, i.currency || "THB", currency, rates) ??
+                        999999
+                    )
+                  ),
                   currency,
                   lang,
-                  rates
+                  rates,
+                  currency
                 )}
               </strong>{" "}
               {tr.perPaxShort}

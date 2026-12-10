@@ -56,7 +56,7 @@ interface EditorFormState {
   id?: string;
   slug: string;
   status: BlogStatus;
-  lang: "th" | "en";
+  lang: "th" | "en" | "de";
   translation_group_id: string;
   h1: string;
   meta_title: string;
@@ -383,7 +383,7 @@ export function AdminBlogStudio() {
     excerpt: string;
     content_markdown: string;
     cover_image_url: string;
-    lang: "th" | "en";
+    lang: "th" | "en" | "de";
     category: BlogPost["category"];
     cta_origin: string;
     cta_dest: string;
@@ -781,7 +781,7 @@ export function AdminBlogStudio() {
         return;
       }
       let finalCoverUrl = json.url!;
-      const postLang = form.lang === "en" ? "en" : "th";
+      const postLang = form.lang === "en" ? "en" : form.lang === "de" ? "de" : "th";
       const cleanPrefix = buildCleanSeoImageSlug(form.cta_origin, form.cta_dest, form.slug || "blog-cover");
       const firstBarPrice =
         form.infographic_json?.bars && form.infographic_json.bars.length > 0
@@ -948,7 +948,7 @@ export function AdminBlogStudio() {
     slug: string;
     h1: string;
     cover_image_url: string;
-    lang: "th" | "en";
+    lang: "th" | "en" | "de";
     category: BlogPost["category"];
     cta_origin: string;
     cta_dest: string;
@@ -1878,8 +1878,8 @@ export function AdminBlogStudio() {
 
                 <div className="ta-ed-qcard-foot">
                   <span className="ta-ed-qcard-slug">
-                    <strong>[{p.lang === "en" ? "EN" : "TH"}]</strong>{" "}
-                    /{p.lang === "en" ? `en/blog/${p.slug}` : `blog/${p.slug}`}
+                    <strong>[{p.lang.toUpperCase()}]</strong>{" "}
+                    /{p.lang === "en" ? `en/blog/${p.slug}` : p.lang === "de" ? `de/blog/${p.slug}` : `blog/${p.slug}`}
                   </span>
                   <button
                     type="button"
@@ -2116,7 +2116,13 @@ export function AdminBlogStudio() {
                 <div className="ta-ed-ext-verify-row">
                   <a
                     href={`https://search.google.com/test/rich-results?url=${encodeURIComponent(
-                      `https://faretarget.com${form.lang === "en" ? `/en/blog/${form.slug.trim()}` : `/blog/${form.slug.trim()}`}`
+                      `https://faretarget.com${
+                        form.lang === "en"
+                          ? `/en/blog/${form.slug.trim()}`
+                          : form.lang === "de"
+                            ? `/de/blog/${form.slug.trim()}`
+                            : `/blog/${form.slug.trim()}`
+                      }`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -2127,7 +2133,13 @@ export function AdminBlogStudio() {
                   </a>
                   <a
                     href={`https://developers.facebook.com/tools/debug/?q=${encodeURIComponent(
-                      `https://faretarget.com${form.lang === "en" ? `/en/blog/${form.slug.trim()}` : `/blog/${form.slug.trim()}`}`
+                      `https://faretarget.com${
+                        form.lang === "en"
+                          ? `/en/blog/${form.slug.trim()}`
+                          : form.lang === "de"
+                            ? `/de/blog/${form.slug.trim()}`
+                            : `/blog/${form.slug.trim()}`
+                      }`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -2183,7 +2195,7 @@ export function AdminBlogStudio() {
               <div className="ta-ed-field-row">
                 <span className="ta-ed-field-label">Meta Title (Google Search)</span>
                 <span className={`ta-ed-char-cnt${seoAudit.metaTitleOk ? " ok" : ""}`}>
-                  {form.meta_title.trim().length}/{form.lang === "en" ? 60 : 65}
+                  {form.meta_title.trim().length}/{form.lang === "th" ? 65 : 60}
                 </span>
               </div>
               <input
@@ -2304,13 +2316,14 @@ export function AdminBlogStudio() {
                 onChange={(e) =>
                   setForm((p) => ({
                     ...p,
-                    lang: e.target.value === "en" ? "en" : "th",
+                    lang: e.target.value === "en" ? "en" : e.target.value === "de" ? "de" : "th",
                   }))
                 }
                 className="ta-ed-input"
               >
                 <option value="th">ไทย (/blog/...)</option>
                 <option value="en">English (/en/blog/...)</option>
+                <option value="de">Deutsch (/de/blog/...)</option>
               </select>
             </label>
 
@@ -2834,12 +2847,24 @@ export function AdminBlogStudio() {
                 <div className="ta-ed-canvas-toolbar-right">
                   {form.status === "published" && form.slug && (
                     <Link
-                      href={form.lang === "en" ? `/en/blog/${form.slug}` : `/blog/${form.slug}`}
+                      href={
+                        form.lang === "en"
+                          ? `/en/blog/${form.slug}`
+                          : form.lang === "de"
+                            ? `/de/blog/${form.slug}`
+                            : `/blog/${form.slug}`
+                      }
                       target="_blank"
                       className="ta-ed-live-link ta-ed-desktop-only"
                     >
                       <AdminIcon name="external_link" size={13} />
-                      <span>{form.lang === "en" ? `/en/blog/${form.slug}` : `/blog/${form.slug}`}</span>
+                      <span>
+                        {form.lang === "en"
+                          ? `/en/blog/${form.slug}`
+                          : form.lang === "de"
+                            ? `/de/blog/${form.slug}`
+                            : `/blog/${form.slug}`}
+                      </span>
                     </Link>
                   )}
                   <button

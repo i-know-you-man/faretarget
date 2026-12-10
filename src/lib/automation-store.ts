@@ -131,7 +131,7 @@ function normalizeQueueRow(r: Record<string, unknown>): BlogTopicQueueItem {
     id: String(r.id || ""),
     topic: String(r.topic || ""),
     target_slug: String(r.target_slug || ""),
-    lang: r.lang === "en" ? "en" : "th",
+    lang: r.lang === "en" ? "en" : r.lang === "de" ? "de" : "th",
     translation_group_id: r.translation_group_id ? String(r.translation_group_id) : null,
     category: String(r.category || "guides"),
     origin: String(r.origin || "BKK,DMK"),
@@ -225,7 +225,7 @@ export async function upsertTopicQueueItem(
     const payload: Record<string, unknown> = {
       topic: (input.topic || existing?.topic || "").trim(),
       target_slug: sanitizeSlug(input.target_slug ?? existing?.target_slug ?? ""),
-      lang: input.lang ? (input.lang === "en" ? "en" : "th") : existing?.lang || "th",
+      lang: input.lang ? (input.lang === "en" ? "en" : input.lang === "de" ? "de" : "th") : existing?.lang || "th",
       translation_group_id:
         input.translation_group_id !== undefined
           ? input.translation_group_id
@@ -303,7 +303,7 @@ export async function upsertTopicQueueItem(
     id: prev?.id || crypto.randomUUID(),
     topic: (input.topic || prev?.topic || "").trim(),
     target_slug: sanitizeSlug(input.target_slug ?? prev?.target_slug ?? ""),
-    lang: input.lang ? (input.lang === "en" ? "en" : "th") : prev?.lang || "th",
+    lang: input.lang ? (input.lang === "en" ? "en" : input.lang === "de" ? "de" : "th") : prev?.lang || "th",
     translation_group_id:
       input.translation_group_id !== undefined
         ? input.translation_group_id

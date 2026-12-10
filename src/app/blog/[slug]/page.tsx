@@ -5,6 +5,7 @@ import { BlogPostDetailView } from "@/components/BlogPostDetailView";
 import { BLOG_COPY, buildBlogPostMetadata } from "@/lib/blog-i18n";
 import {
   getAlternateLanguagePost,
+  getAlternateLanguagePosts,
   getPublishedBlogPostBySlug,
   listPublishedBlogPosts,
 } from "@/lib/blog-store";
@@ -21,8 +22,8 @@ export async function generateMetadata({
   if (!post) {
     return { title: BLOG_COPY.th.notFoundTitle, robots: { index: false, follow: false } };
   }
-  const alternatePost = await getAlternateLanguagePost(post);
-  return buildBlogPostMetadata(post, alternatePost);
+  const alternates = await getAlternateLanguagePosts(post);
+  return buildBlogPostMetadata(post, alternates);
 }
 
 export default async function BlogPostDetailPage({
@@ -36,8 +37,9 @@ export default async function BlogPostDetailPage({
     notFound();
   }
 
-  const [alternatePost, allPosts] = await Promise.all([
+  const [alternatePost, alternates, allPosts] = await Promise.all([
     getAlternateLanguagePost(post),
+    getAlternateLanguagePosts(post),
     listPublishedBlogPosts({ lang: "th", limit: 4 }),
   ]);
   const relatedPosts = allPosts.filter((p) => p.slug !== post.slug).slice(0, 3);
@@ -47,6 +49,7 @@ export default async function BlogPostDetailPage({
       lang="th"
       post={post}
       alternatePost={alternatePost}
+      alternates={alternates}
       relatedPosts={relatedPosts}
     />
   );

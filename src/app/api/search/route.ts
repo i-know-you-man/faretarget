@@ -5,6 +5,7 @@ import {
   setCachedValue,
   withSingleflight,
 } from "@/lib/cache";
+import { getDefaultCurrencyFromCountry, normalizeCurrency } from "@/lib/currency";
 import { saveSearchAndDeals } from "@/lib/deals-store";
 import { runConcurrentFlightSearch } from "@/lib/flight-provider";
 import { collectRequestTelemetry, getClientIp } from "@/lib/request-meta";
@@ -93,8 +94,10 @@ export async function POST(req: NextRequest) {
     | 3;
   const tripType = body.tripType === "Round-trip" ? "Round-trip" : "One-way";
   const stopFilter = body.stopFilter || "Direct Flight Only (Nonstop)";
-  const currency = body.currency || "THB";
-  const lang = body.lang === "en" ? "en" : "th";
+  const lang = body.lang === "en" ? "en" : body.lang === "de" ? "de" : "th";
+  const currency =
+    normalizeCurrency(body.currency) ||
+    getDefaultCurrencyFromCountry(telemetry.countryCode, lang);
 
   const bundle = getServerCatalogBundle();
   const validation = validateSearchRows(
@@ -135,6 +138,8 @@ export async function POST(req: NextRequest) {
     plusDays,
     adults,
     children,
+    currency,
+    lang,
   });
 
   const cached = getCachedValue<{

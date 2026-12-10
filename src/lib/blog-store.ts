@@ -4,12 +4,19 @@ import {
 } from "./blog-seo-audit";
 import type {
   BlogFaqItem,
+  BlogLangCode,
   BlogPost,
   BlogReferenceItem,
   BlogStatus,
   InfographicSpec,
   UpsertBlogPostInput,
 } from "./blog-types";
+
+export function normalizeBlogLang(raw: unknown): BlogLangCode {
+  if (raw === "en") return "en";
+  if (raw === "de") return "de";
+  return "th";
+}
 
 export { auditBlogPostSeo, extractInlineImageStats };
 
@@ -315,7 +322,7 @@ function normalizeRowFromDb(r: Record<string, unknown>): BlogPost {
     id: String(r.id || ""),
     slug: String(r.slug || ""),
     status: (r.status as BlogStatus) || "draft",
-    lang: r.lang === "en" ? "en" : "th",
+    lang: normalizeBlogLang(r.lang),
     translation_group_id: r.translation_group_id ? String(r.translation_group_id) : null,
     h1: String(r.h1 || ""),
     meta_title: String(r.meta_title || r.h1 || ""),
@@ -351,7 +358,7 @@ function normalizeRowFromDb(r: Record<string, unknown>): BlogPost {
 }
 
 export async function listPublishedBlogPosts(options?: {
-  lang?: "th" | "en" | "all";
+  lang?: BlogLangCode | "all";
   category?: string;
   tag?: string;
   limit?: number;
@@ -368,7 +375,7 @@ export async function listPublishedBlogPosts(options?: {
         select: "*",
         limit: String(options?.limit ?? 100),
       });
-      if (langFilter === "th" || langFilter === "en") {
+      if (langFilter === "th" || langFilter === "en" || langFilter === "de") {
         qs.set("lang", `eq.${langFilter}`);
       }
       const resp = await fetch(`${sb.url}/rest/v1/blog_posts?${qs.toString()}`, {
@@ -391,7 +398,7 @@ export async function listPublishedBlogPosts(options?: {
       );
   }
 
-  if (langFilter === "th" || langFilter === "en") {
+  if (langFilter === "th" || langFilter === "en" || langFilter === "de") {
     rows = rows.filter((p) => p.lang === langFilter);
   }
   if (options?.category && options.category !== "all") {
@@ -409,7 +416,7 @@ export async function listPublishedBlogPosts(options?: {
 
 export async function getPublishedBlogPostBySlug(
   slug: string,
-  lang?: "th" | "en"
+  lang?: BlogLangCode
 ): Promise<BlogPost | null> {
   const clean = sanitizeSlug(slug);
   if (!clean) return null;
@@ -423,7 +430,7 @@ export async function getPublishedBlogPostBySlug(
         select: "*",
         limit: "1",
       });
-      if (lang === "th" || lang === "en") {
+      if (lang === "th" || lang === "en" || lang === "de") {
         qs.set("lang", `eq.${lang}`);
       }
       const resp = await fetch(`${sb.url}/rest/v1/blog_posts?${qs.toString()}`, {
@@ -446,42 +453,54 @@ export async function getPublishedBlogPostBySlug(
   );
 }
 
-export async function getAlternateLanguagePost(post: BlogPost): Promise<BlogPost | null> {
+export async function getAlternateLanguagePosts(
+  post: BlogPost
+): Promise<Partial<Record<BlogLangCode, BlogPost>>> {
   const groupId = (post.translation_group_id || "").trim();
-  if (!groupId) return null;
-  const targetLang: "th" | "en" = post.lang === "en" ? "th" : "en";
+  if (!groupId) return {};
   const sb = getSupabaseConfig();
+  let peers: BlogPost[] = [];
 
   if (sb.readConfigured) {
     try {
       const qs = new URLSearchParams({
         translation_group_id: `eq.${groupId}`,
-        lang: `eq.${targetLang}`,
         status: "eq.published",
         select: "*",
-        limit: "1",
+        limit: "10",
       });
       const resp = await fetch(`${sb.url}/rest/v1/blog_posts?${qs.toString()}`, {
         headers: supabaseHeaders(sb.anonKey),
         cache: "no-store",
       });
-      if (!resp.ok) return null;
-      const json = (await resp.json()) as Array<Record<string, unknown>>;
-      return Array.isArray(json) && json[0] ? normalizeRowFromDb(json[0]) : null;
+      if (resp.ok) {
+        const json = (await resp.json()) as Array<Record<string, unknown>>;
+        peers = Array.isArray(json) ? json.map(normalizeRowFromDb) : [];
+      }
     } catch {
-      return null;
+      peers = [];
     }
+  } else {
+    const local = await loadLocalStore();
+    peers = local.filter(
+      (p) => p.status === "published" && p.translation_group_id === groupId
+    );
   }
 
-  const local = await loadLocalStore();
-  return (
-    local.find(
-      (p) =>
-        p.status === "published" &&
-        p.lang === targetLang &&
-        p.translation_group_id === groupId
-    ) || null
-  );
+  const out: Partial<Record<BlogLangCode, BlogPost>> = {};
+  for (const p of peers) {
+    if (p.lang !== post.lang) {
+      out[p.lang] = p;
+    }
+  }
+  return out;
+}
+
+export async function getAlternateLanguagePost(post: BlogPost): Promise<BlogPost | null> {
+  const alts = await getAlternateLanguagePosts(post);
+  if (post.lang === "th") return alts.en || alts.de || null;
+  if (post.lang === "en") return alts.th || alts.de || null;
+  return alts.en || alts.th || null;
 }
 
 export async function listAdminBlogPosts(statusFilter?: string): Promise<BlogPost[]> {
@@ -586,7 +605,7 @@ export async function upsertBlogPost(input: UpsertBlogPostInput): Promise<BlogPo
   }
 
   const sb = getSupabaseConfig();
-  const postLang = input.lang === "en" ? "en" : "th";
+  const postLang = normalizeBlogLang(input.lang);
   const cleanGroupId =
     typeof input.translation_group_id === "string" && input.translation_group_id.trim()
       ? input.translation_group_id.trim()
@@ -627,51 +646,76 @@ export async function upsertBlogPost(input: UpsertBlogPostInput): Promise<BlogPo
       ? `${sb.url}/rest/v1/blog_posts?id=eq.${encodeURIComponent(existing!.id)}`
       : `${sb.url}/rest/v1/blog_posts`;
 
+    let workingPayload: Record<string, unknown> = { ...payload };
     let resp = await fetch(endpoint, {
       method: isUpdate ? "PATCH" : "POST",
       headers: {
         ...supabaseHeaders(sb.serviceKey, true),
         Prefer: "return=representation",
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(workingPayload),
     });
-    if (!resp.ok) {
+
+    // Graceful fallback loop if 003/006/012 migrations haven't been executed or NOT NULL constraint hits
+    for (let attempt = 0; !resp.ok && attempt < 4; attempt++) {
       const errTxt = await resp.text();
-      // Graceful fallback if 003/006/012 migrations haven't been executed or NOT NULL constraint hits
-      if (
+      const missingOptCol =
         errTxt.includes("infographic_json") ||
         errTxt.includes("ai_provider") ||
         errTxt.includes("translation_group_id") ||
         errTxt.includes("og_title") ||
-        errTxt.includes("og_description")
-      ) {
-        const legacyPayload = { ...payload };
-        if (errTxt.includes("infographic_json")) {
-          if (errTxt.includes("23502") && !isUpdate) {
-            legacyPayload.infographic_json = {};
-          } else {
-            delete legacyPayload.infographic_json;
-          }
-        }
-        if (errTxt.includes("ai_provider")) delete legacyPayload.ai_provider;
-        if (errTxt.includes("translation_group_id")) delete legacyPayload.translation_group_id;
-        if (errTxt.includes("og_title")) delete legacyPayload.og_title;
-        if (errTxt.includes("og_description")) delete legacyPayload.og_description;
-        resp = await fetch(endpoint, {
-          method: isUpdate ? "PATCH" : "POST",
-          headers: {
-            ...supabaseHeaders(sb.serviceKey, true),
-            Prefer: "return=representation",
-          },
-          body: JSON.stringify(legacyPayload),
-        });
-        if (!resp.ok) {
-          const retryErr = await resp.text();
-          throw new Error(`Failed saving blog post (${resp.status}): ${retryErr.slice(0, 180)}`);
-        }
-      } else {
+        errTxt.includes("og_description");
+
+      if (!missingOptCol) {
         throw new Error(`Failed saving blog post (${resp.status}): ${errTxt.slice(0, 180)}`);
       }
+
+      const nextPayload = { ...workingPayload };
+      let changed = false;
+      if (errTxt.includes("infographic_json")) {
+        if (errTxt.includes("23502") && !isUpdate && nextPayload.infographic_json === undefined) {
+          nextPayload.infographic_json = {};
+          changed = true;
+        } else if ("infographic_json" in nextPayload) {
+          delete nextPayload.infographic_json;
+          changed = true;
+        }
+      }
+      if (errTxt.includes("ai_provider") && "ai_provider" in nextPayload) {
+        delete nextPayload.ai_provider;
+        changed = true;
+      }
+      if (errTxt.includes("translation_group_id") && "translation_group_id" in nextPayload) {
+        delete nextPayload.translation_group_id;
+        changed = true;
+      }
+      if (
+        (errTxt.includes("og_title") || errTxt.includes("og_description")) &&
+        ("og_title" in nextPayload || "og_description" in nextPayload)
+      ) {
+        delete nextPayload.og_title;
+        delete nextPayload.og_description;
+        changed = true;
+      }
+
+      if (!changed) {
+        throw new Error(`Failed saving blog post (${resp.status}): ${errTxt.slice(0, 180)}`);
+      }
+
+      workingPayload = nextPayload;
+      resp = await fetch(endpoint, {
+        method: isUpdate ? "PATCH" : "POST",
+        headers: {
+          ...supabaseHeaders(sb.serviceKey, true),
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify(workingPayload),
+      });
+    }
+
+    if (!resp.ok) {
+      const finalErr = await resp.text();
+      throw new Error(`Failed saving blog post (${resp.status}): ${finalErr.slice(0, 180)}`);
     }
     const json = (await resp.json()) as Array<Record<string, unknown>>;
     if (!Array.isArray(json) || !json[0]) {

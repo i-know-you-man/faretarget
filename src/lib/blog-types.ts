@@ -1,5 +1,7 @@
 export type BlogStatus = "draft" | "pending_review" | "approved" | "published" | "archived";
 
+export type BlogLangCode = "th" | "en" | "de";
+
 export type BlogCategory = "guides" | "airport-compare" | "deals-tips" | "news";
 
 export interface BlogFaqItem {
@@ -56,7 +58,7 @@ export interface BlogPost {
   id: string;
   slug: string;
   status: BlogStatus;
-  lang: "th" | "en";
+  lang: BlogLangCode;
   translation_group_id?: string | null;
   h1: string;
   meta_title: string;
@@ -124,7 +126,7 @@ export interface UpsertBlogPostInput {
   id?: string;
   slug: string;
   status?: BlogStatus;
-  lang?: "th" | "en";
+  lang?: BlogLangCode;
   translation_group_id?: string | null;
   h1: string;
   meta_title?: string;
@@ -157,7 +159,7 @@ export interface BlogTopicQueueItem {
   id: string;
   topic: string;
   target_slug: string;
-  lang?: "th" | "en";
+  lang?: BlogLangCode;
   translation_group_id?: string | null;
   category: BlogCategory | string;
   origin: string;
@@ -180,7 +182,7 @@ export interface UpsertTopicQueueInput {
   id?: string;
   topic: string;
   target_slug?: string;
-  lang?: "th" | "en";
+  lang?: BlogLangCode;
   translation_group_id?: string | null;
   category?: string;
   origin?: string;

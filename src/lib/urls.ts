@@ -106,8 +106,9 @@ export function buildGoogleFlightsUrl(params: {
     ...pbFieldVarint(19, isRt ? 1 : 2)
   );
   const tfs = encodeURIComponent(toBase64Url(parts)).replace(/%2D/g, "-").replace(/%5F/g, "_");
-  const hl = lang === "th" ? "th" : "en";
-  let url = `https://www.google.com/travel/flights?hl=${hl}&gl=th&curr=${currency}&tfs=${tfs}`;
+  const hl = lang === "th" ? "th" : lang === "de" ? "de" : "en";
+  const gl = lang === "de" ? (currency === "CHF" ? "ch" : "de") : "th";
+  let url = `https://www.google.com/travel/flights?hl=${hl}&gl=${gl}&curr=${currency}&tfs=${tfs}`;
   if (cheapestTab) {
     url += "&tfu=EgoIABAAGAAgAigB";
   }
@@ -177,7 +178,11 @@ export function buildAviasalesSearchUrl(params: {
   } = params;
   const isTh = lang === "th";
 
-  // Preserve exact flight deep-link (`?t=...`) returned by Travelpayouts API for 1 adult searches
+  const depDdMm = `${depDate.slice(8, 10)}${depDate.slice(5, 7)}`;
+  const retDdMm = retDate ? `${retDate.slice(8, 10)}${retDate.slice(5, 7)}` : "";
+
+  // Preserve exact flight deep-link (`?t=...`) returned by Travelpayouts API for 1 adult searches,
+  // but NEVER reuse a one-way deep-link when a Round-trip return date is required.
   const trimmedLink = (ticketLink || "").trim();
   const isAviasalesDeepLink =
     trimmedLink.startsWith("/search/") ||
@@ -185,22 +190,23 @@ export function buildAviasalesSearchUrl(params: {
   if (adults === 1 && children === 0 && isAviasalesDeepLink) {
     try {
       const u = new URL(trimmedLink, "https://www.aviasales.com");
-      u.searchParams.set("currency", currency.toLowerCase());
-      u.searchParams.set("locale", isTh ? "th" : "en");
-      if (marker) u.searchParams.set("marker", marker);
-      if (subId) u.searchParams.set("sub_id", subId);
-      return u.toString();
+      const hasReturnInPath = !retDdMm || u.pathname.toUpperCase().includes(`${destination.toUpperCase()}${retDdMm}`);
+      if (hasReturnInPath) {
+        u.searchParams.set("currency", currency.toLowerCase());
+        u.searchParams.set("locale", isTh ? "th" : lang === "de" ? "de" : "en");
+        if (marker) u.searchParams.set("marker", marker);
+        if (subId) u.searchParams.set("sub_id", subId);
+        return u.toString();
+      }
     } catch {
       // Fallback to generated search URL if ticketLink cannot be parsed
     }
   }
 
-  const depDdMm = `${depDate.slice(8, 10)}${depDate.slice(5, 7)}`;
-  const retDdMm = retDate ? `${retDate.slice(8, 10)}${retDate.slice(5, 7)}` : "";
   const code = `${origin.toUpperCase()}${depDdMm}${destination.toUpperCase()}${retDdMm}${adults}${children > 0 ? children : ""}`;
   const qs = new URLSearchParams({
     currency: currency.toLowerCase(),
-    locale: isTh ? "th" : "en",
+    locale: isTh ? "th" : lang === "de" ? "de" : "en",
   });
   if (marker) qs.set("marker", marker);
   if (subId) qs.set("sub_id", subId);
@@ -211,8 +217,9 @@ export function buildDealOgImageUrl(params: {
   item: FlightResultItem;
   adults?: number;
   children?: number;
+  currency?: CurrencyCode;
 }): string {
-  const { item, adults = 1, children = 0 } = params;
+  const { item, adults = 1, children = 0, currency } = params;
   const code = (item.share_code || "preview").trim();
   const paxParts = [`${adults} ${adults === 1 ? "Adult" : "Adults"}`];
   if (children > 0) {
@@ -227,6 +234,8 @@ export function buildDealOgImageUrl(params: {
   if (item.reference_price !== null && item.reference_price > 0) {
     qs.set("p", String(Math.round(item.reference_price)));
   }
+  const effCurr = currency || item.currency;
+  if (effCurr) qs.set("curr", effCurr);
   const airline = (item.outbound_airline || item.airline_summary || "").trim();
   if (airline) qs.set("air", airline);
   const retAirline = (item.return_airline || "").trim();
@@ -250,8 +259,9 @@ export function buildDealGoRedirectUrl(params: {
   lang: LangCode;
   adults: number;
   children: number;
+  utmCampaign?: string;
 }): string {
-  const { item, provider, source, currency, lang, adults, children } = params;
+  const { item, provider, source, currency, lang, adults, children, utmCampaign } = params;
   if (!item.share_code) {
     if (provider === "google") return item.google_flights_url;
     if (provider === "skyscanner") return item.skyscanner_url;
@@ -272,7 +282,14 @@ export function buildDealGoRedirectUrl(params: {
   if (item.stop_filter === "Direct Flight Only (Nonstop)") {
     qs.set("dir", "1");
   }
-  if (provider === "aviasales" && item.aviasales_url && item.aviasales_url.includes("t=")) {
+  const cleanUtm = (utmCampaign || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24);
+  if (cleanUtm) qs.set("utm_c", cleanUtm);
+  if (
+    provider === "aviasales" &&
+    item.aviasales_url &&
+    item.aviasales_url.includes("t=") &&
+    (!item.ret_date || /\/search\/[A-Z]{3}\d{4}[A-Z]{3}\d{4}/i.test(item.aviasales_url))
+  ) {
     qs.set("u", item.aviasales_url);
   }
   return `/go/${encodeURIComponent(item.share_code)}?${qs.toString()}`;
@@ -324,6 +341,7 @@ export function formatSingleTicketText(params: {
     shareBaseUrl = "",
   } = params;
   const totalPax = adults + children;
+  const srcCurr = item.currency || "THB";
   const orig = item.origin;
   const dest = item.dest_iata;
   const refPrice = item.reference_price || 0;
@@ -333,6 +351,49 @@ export function formatSingleTicketText(params: {
     shareBaseUrl && item.share_code
       ? `${shareBaseUrl.replace(/\/+$/, "")}/d/${item.share_code}?curr=${currency}&lang=${lang}&adults=${adults}&children=${children}`
       : item.aviasales_url;
+
+  if (lang === "de") {
+    const paxStr = `${adults} Erw.${children > 0 ? `, ${children} Kind(er)` : ""}`;
+    const stopsTxt = formatStopsLocalized(item.stops_label, "de");
+    if (item.trip_type === "Round-trip") {
+      return [
+        "FareTarget.com",
+        "Flug-Deal Übersicht (Hin & Zurück)",
+        sep,
+        `Strecke: ${orig} ⇄ ${item.city_name} (${dest})`,
+        `Reisedaten: ${item.dep_date} - ${item.ret_date || ""}`,
+        `Reisende: ${paxStr}`,
+        "",
+        `Hinflug: ${item.outbound_airline} (${formatPrice(item.outbound_price, currency, lang, rates, srcCurr)})`,
+        `• ${stopsTxt} (${item.outbound_times})`,
+        `Rückflug: ${item.return_airline} (${formatPrice(item.return_price, currency, lang, rates, srcCurr)})`,
+        `• ${stopsTxt} (${item.return_times})`,
+        `• Getrennte Oneways: ${formatPrice(item.separate_total, currency, lang, rates, srcCurr)} | Kombi-Return: ${formatPrice(item.bundled_price, currency, lang, rates, srcCurr)}`,
+        "",
+        `Richtpreis: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / Erw.`,
+        `(Gesamt ca. ${totalPax} Pers.: ${formatPrice(familyTotal, currency, lang, rates, srcCurr)})`,
+        sep,
+        "Angebot prüfen & buchen:",
+        shareUrl,
+      ].join("\n");
+    }
+    return [
+      "FareTarget.com",
+      "Flug-Deal Übersicht (Nur Hinflug)",
+      sep,
+      `Strecke: ${orig} ➔ ${item.city_name} (${dest})`,
+      `Datum: ${item.dep_date}`,
+      `Reisende: ${paxStr}`,
+      "",
+      `${item.outbound_airline || item.airline_summary} • ${stopsTxt} (${item.outbound_times || item.times_summary})`,
+      "",
+      `Richtpreis: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / Erw.`,
+      `(Gesamt ca. ${totalPax} Pers.: ${formatPrice(familyTotal, currency, lang, rates, srcCurr)})`,
+      sep,
+      "Angebot prüfen & buchen:",
+      shareUrl,
+    ].join("\n");
+  }
 
   if (lang === "en") {
     const paxStr = `${adults} Adult(s)${children > 0 ? `, ${children} Child(ren)` : ""}`;
@@ -346,14 +407,14 @@ export function formatSingleTicketText(params: {
         `📅 Dates: ${item.dep_date} - ${item.ret_date || ""}`,
         `👤 Passengers: ${paxStr}`,
         "",
-        `🛫 Outbound: ${item.outbound_airline} (${formatPrice(item.outbound_price, currency, lang, rates)})`,
+        `🛫 Outbound: ${item.outbound_airline} (${formatPrice(item.outbound_price, currency, lang, rates, srcCurr)})`,
         `• ${stopsTxt} (${item.outbound_times})`,
-        `🛬 Return: ${item.return_airline} (${formatPrice(item.return_price, currency, lang, rates)})`,
+        `🛬 Return: ${item.return_airline} (${formatPrice(item.return_price, currency, lang, rates, srcCurr)})`,
         `• ${stopsTxt} (${item.return_times})`,
-        `• Separate Legs: ${formatPrice(item.separate_total, currency, lang, rates)} | Bundled RT: ${formatPrice(item.bundled_price, currency, lang, rates)}`,
+        `• Separate Legs: ${formatPrice(item.separate_total, currency, lang, rates, srcCurr)} | Bundled RT: ${formatPrice(item.bundled_price, currency, lang, rates, srcCurr)}`,
         "",
-        `💵 Est. Fare: ${formatPrice(refPrice, currency, lang, rates)} / adult`,
-        `(Est. Total ${totalPax} Pax: ${formatPrice(familyTotal, currency, lang, rates)})`,
+        `💵 Est. Fare: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / adult`,
+        `(Est. Total ${totalPax} Pax: ${formatPrice(familyTotal, currency, lang, rates, srcCurr)})`,
         sep,
         "🔗 View deal & book:",
         shareUrl,
@@ -369,8 +430,8 @@ export function formatSingleTicketText(params: {
       "",
       `🛫 ${item.outbound_airline || item.airline_summary} • ${stopsTxt} (${item.outbound_times || item.times_summary})`,
       "",
-      `💵 Est. Fare: ${formatPrice(refPrice, currency, lang, rates)} / adult`,
-      `(Est. Total ${totalPax} Pax: ${formatPrice(familyTotal, currency, lang, rates)})`,
+      `💵 Est. Fare: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / adult`,
+      `(Est. Total ${totalPax} Pax: ${formatPrice(familyTotal, currency, lang, rates, srcCurr)})`,
       sep,
       "🔗 View deal & book:",
       shareUrl,
@@ -395,15 +456,15 @@ export function formatSingleTicketText(params: {
       `👤 ผู้เดินทาง: ${paxStr}`,
       "",
       "🛫 เที่ยวบินขาไป",
-      `• สายการบิน: ${item.outbound_airline} (${formatPrice(item.outbound_price, currency, lang, rates)})`,
+      `• สายการบิน: ${item.outbound_airline} (${formatPrice(item.outbound_price, currency, lang, rates, srcCurr)})`,
       `• ประเภท: ${stopsTh} (${item.outbound_times})`,
       "🛬 เที่ยวบินขากลับ",
-      `• สายการบิน: ${item.return_airline} (${formatPrice(item.return_price, currency, lang, rates)})`,
+      `• สายการบิน: ${item.return_airline} (${formatPrice(item.return_price, currency, lang, rates, srcCurr)})`,
       `• ประเภท: ${stopsTh} (${item.return_times})`,
-      `• เทียบราคา: แยกซื้อ ${formatPrice(item.separate_total, currency, lang, rates)} | จองรวมไป-กลับ ${formatPrice(item.bundled_price, currency, lang, rates)}`,
+      `• เทียบราคา: แยกซื้อ ${formatPrice(item.separate_total, currency, lang, rates, srcCurr)} | จองรวมไป-กลับ ${formatPrice(item.bundled_price, currency, lang, rates, srcCurr)}`,
       "",
-      `💵 ราคาประมาณต่อผู้ใหญ่: ${formatPrice(refPrice, currency, lang, rates)} / ท่าน`,
-      `(ประมาณการรวม ${totalPax} ท่าน: ${formatPrice(familyTotal, currency, lang, rates)})`,
+      `💵 ราคาประมาณต่อผู้ใหญ่: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / ท่าน`,
+      `(ประมาณการรวม ${totalPax} ท่าน: ${formatPrice(familyTotal, currency, lang, rates, srcCurr)})`,
       sep,
       "🔗 ดูรายละเอียดและจองตั๋ว:",
       shareUrl,
@@ -422,8 +483,8 @@ export function formatSingleTicketText(params: {
     `• สายการบิน: ${item.outbound_airline || item.airline_summary}`,
     `• ประเภท: ${stopsTh} (${item.outbound_times || item.times_summary})`,
     "",
-    `💵 ราคาประมาณต่อผู้ใหญ่: ${formatPrice(refPrice, currency, lang, rates)} / ท่าน`,
-    `(ประมาณการรวม ${totalPax} ท่าน: ${formatPrice(familyTotal, currency, lang, rates)})`,
+    `💵 ราคาประมาณต่อผู้ใหญ่: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / ท่าน`,
+    `(ประมาณการรวม ${totalPax} ท่าน: ${formatPrice(familyTotal, currency, lang, rates, srcCurr)})`,
     sep,
     "🔗 ดูรายละเอียดและจองตั๋ว:",
     shareUrl,
@@ -462,16 +523,54 @@ export function formatFamilyChatSummary(params: {
   const sep = "━━━━━━━━━━━━━━━━━━━━";
   const medals = ["🥇", "🥈", "🥉"];
 
+  if (lang === "de") {
+    const paxStr = `${adults} Erw.${children > 0 ? `, ${children} Kind(er)` : ""}`;
+    const tripDe = tripType === "Round-trip" ? "Hin & Zurück" : "Nur Hinflug";
+    const stopDe = formatStopFilterLocalized(stopFilter, "de");
+    const lines = [
+      "FareTarget.com",
+      `Flugpreis-Übersicht (${tripDe} • ${stopDe})`,
+      `Reisende: ${paxStr} | Max. Budget/Pers.: ${formatPrice(sliderMaxThb, currency, lang, rates, currency)}`,
+      sep,
+    ];
+    items.forEach((item, idx) => {
+      const medal = medals[idx] || "✈";
+      const srcCurr = item.currency || "THB";
+      const refPrice = item.reference_price || 0;
+      const total = refPrice * totalPax;
+      const arrow = tripType === "Round-trip" ? "⇄" : "➔";
+      const dateStr =
+        tripType === "Round-trip" && item.ret_date
+          ? `${item.dep_date} - ${item.ret_date}`
+          : item.dep_date;
+      const link =
+        shareBaseUrl && item.share_code
+          ? `${shareBaseUrl.replace(/\/+$/, "")}/d/${item.share_code}?curr=${currency}&lang=${lang}&adults=${adults}&children=${children}`
+          : item.aviasales_url;
+      lines.push(
+        `${medal} ${idx + 1}. ${item.origin} ${arrow} ${item.city_name} (${item.dest_iata})`,
+        `Datum: ${dateStr}`,
+        `${item.airline_summary} • ${formatStopsLocalized(item.stops_label, "de")} (${item.times_summary})`,
+        `Richtpreis: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / Erw. (Gesamt ${totalPax}: ${formatPrice(total, currency, lang, rates, srcCurr)})`,
+        `Details & Buchung:\n${link}`,
+        sep
+      );
+    });
+    lines.push(`(Nach niedrigstem Preis sortiert • Aktualisiert ${timestampStr})`);
+    return lines.join("\n");
+  }
+
   if (lang === "en") {
     const paxStr = `${adults} Adult(s)${children > 0 ? `, ${children} Child(ren)` : ""}`;
     const lines = [
       "✈️ FareTarget.com",
       `Flight Deal Summary (${tripType} • ${stopFilter})`,
-      `👤 Passengers: ${paxStr} | 💰 Max Budget/Pax: ${formatPrice(sliderMaxThb, currency, lang, rates)}`,
+      `👤 Passengers: ${paxStr} | 💰 Max Budget/Pax: ${formatPrice(sliderMaxThb, currency, lang, rates, currency)}`,
       sep,
     ];
     items.forEach((item, idx) => {
       const medal = medals[idx] || "✈️";
+      const srcCurr = item.currency || "THB";
       const refPrice = item.reference_price || 0;
       const total = refPrice * totalPax;
       const arrow = tripType === "Round-trip" ? "⇄" : "➔";
@@ -487,7 +586,7 @@ export function formatFamilyChatSummary(params: {
         `${medal} ${idx + 1}. ${item.origin} ${arrow} ${item.city_name} (${item.dest_iata})`,
         `📅 Date: ${dateStr}`,
         `🛫 ${item.airline_summary} • ${item.stops_label} (${item.times_summary})`,
-        `💵 Est. Fare: ${formatPrice(refPrice, currency, lang, rates)} / adult (Total ${totalPax}: ${formatPrice(total, currency, lang, rates)})`,
+        `💵 Est. Fare: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / adult (Total ${totalPax}: ${formatPrice(total, currency, lang, rates, srcCurr)})`,
         `🔗 Book / Details:\n${link}`,
         sep
       );
@@ -503,11 +602,12 @@ export function formatFamilyChatSummary(params: {
   const lines = [
     "✈️ FareTarget.com",
     `อัปเดตราคาตั๋วเครื่องบินทั้งหมด (${tripTh} • ${stopTh})`,
-    `👤 ผู้เดินทาง: ${paxStr} | 💰 งบต่อท่านไม่เกิน: ${formatPrice(sliderMaxThb, currency, lang, rates)}`,
+    `👤 ผู้เดินทาง: ${paxStr} | 💰 งบต่อท่านไม่เกิน: ${formatPrice(sliderMaxThb, currency, lang, rates, currency)}`,
     sep,
   ];
   items.forEach((item, idx) => {
     const medal = medals[idx] || "✈️";
+    const srcCurr = item.currency || "THB";
     const origTh = getThaiCityName(item.origin, airports, item.origin);
     const destTh = getThaiCityName(item.dest_iata, airports, item.city_name);
     const depTh = formatThaiShortDateCe(item.dep_date, "th");
@@ -525,7 +625,7 @@ export function formatFamilyChatSummary(params: {
       `${medal} ${idx + 1}. ${origTh} (${item.origin}) ${arrow} ${destTh} (${item.dest_iata})`,
       `📅 เดินทาง: ${dateStr}`,
       `🛫 ${item.airline_summary} • ${stopsTh} (${item.times_summary})`,
-      `💵 ราคาประมาณ: ${formatPrice(refPrice, currency, lang, rates)} / ท่าน (รวม ${totalPax} ท่าน: ${formatPrice(total, currency, lang, rates)})`,
+      `💵 ราคาประมาณ: ${formatPrice(refPrice, currency, lang, rates, srcCurr)} / ท่าน (รวม ${totalPax} ท่าน: ${formatPrice(total, currency, lang, rates, srcCurr)})`,
       `🔗 ดูรายละเอียดและจองตั๋ว:\n${link}`,
       sep
     );
@@ -577,8 +677,9 @@ export function formatLineSummaryText(params: {
 
   const buildDealBlock = (item: FlightResultItem, idx: number): string => {
     const medal = medals[idx] || "•";
-    const price = formatPrice(item.reference_price || 0, currency, lang, rates);
-    const link = item.share_code ? `${baseUrl}/d/${item.share_code}` : baseUrl;
+    const srcCurr = item.currency || "THB";
+    const price = formatPrice(item.reference_price || 0, currency, lang, rates, srcCurr);
+    const link = item.share_code ? `${baseUrl}/d/${item.share_code}?curr=${currency}` : baseUrl;
 
     if (isTh) {
       const origTh = getThaiCityName(item.origin, airports, item.origin);
@@ -627,8 +728,8 @@ export function formatLineSummaryText(params: {
 
   // Fallback for ultra-long single city name: concise top 1 deal
   const top = items[0];
-  const topPrice = formatPrice(top.reference_price || 0, currency, lang, rates);
-  const topLink = top.share_code ? `${baseUrl}/d/${top.share_code}` : baseUrl;
+  const topPrice = formatPrice(top.reference_price || 0, currency, lang, rates, top.currency || "THB");
+  const topLink = top.share_code ? `${baseUrl}/d/${top.share_code}?curr=${currency}` : baseUrl;
   return isTh
     ? `✈️ FareTarget: ${top.origin} ➔ ${top.dest_iata} ${topPrice}\n${topLink}`
     : `✈️ FareTarget: ${top.origin} ➔ ${top.dest_iata} ${topPrice}\n${topLink}`;

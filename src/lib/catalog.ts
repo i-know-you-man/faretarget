@@ -9,6 +9,7 @@ export const QUICK_TRIP_PRESETS: Array<{
   id: string;
   labelTh: string;
   labelEn: string;
+  labelDe?: string;
   origin: string;
   dest: string;
 }> = [
@@ -16,6 +17,7 @@ export const QUICK_TRIP_PRESETS: Array<{
     id: "jp_tokyo",
     labelTh: "🇯🇵 โตเกียว (NRT, HND)",
     labelEn: "🇯🇵 Tokyo (NRT, HND)",
+    labelDe: "Tokio (NRT, HND)",
     origin: ORIGIN_MULTI_BANGKOK,
     dest: "METRO_TYO",
   },
@@ -23,6 +25,7 @@ export const QUICK_TRIP_PRESETS: Array<{
     id: "jp_all_hubs",
     labelTh: "🇯🇵 ญี่ปุ่น ฮับหลัก (7 เมือง)",
     labelEn: "🇯🇵 Japan Main Hubs (7)",
+    labelDe: "Japan Hauptstädte (7)",
     origin: ORIGIN_MULTI_BANGKOK,
     dest: "COUNTRY_JP",
   },
@@ -30,6 +33,7 @@ export const QUICK_TRIP_PRESETS: Array<{
     id: "kr_seoul",
     labelTh: "🇰🇷 เกาหลีใต้ (ICN, PUS)",
     labelEn: "🇰🇷 South Korea",
+    labelDe: "Südkorea (ICN, PUS)",
     origin: ORIGIN_MULTI_BANGKOK,
     dest: "COUNTRY_KR",
   },
@@ -37,6 +41,7 @@ export const QUICK_TRIP_PRESETS: Array<{
     id: "tw_taipei",
     labelTh: "🇹🇼 ไต้หวัน",
     labelEn: "🇹🇼 Taiwan",
+    labelDe: "Taiwan (TPE)",
     origin: ORIGIN_MULTI_BANGKOK,
     dest: "COUNTRY_TW",
   },
@@ -44,10 +49,36 @@ export const QUICK_TRIP_PRESETS: Array<{
     id: "vn_asean",
     labelTh: "🇻🇳 เวียดนาม (ฮานอย/ดานัง/ฟูก๊วก)",
     labelEn: "🇻🇳 Vietnam",
+    labelDe: "Vietnam (HAN, DAD, SGN)",
     origin: ORIGIN_MULTI_BANGKOK,
     dest: "COUNTRY_VN",
   },
 ];
+
+export function getDefaultDeOriginForCountry(countryCode?: string | null): string {
+  const cc = (countryCode || "").trim().toUpperCase();
+  if (cc === "CH") return "ZRH";
+  if (cc === "AT") return "VIE";
+  return "FRA";
+}
+
+export function getQuickTripPresets(lang: LangCode, deOrigin = "FRA") {
+  if (lang === "de") {
+    return [
+      { id: "de_bkk", label: `Bangkok (${deOrigin} ➔ BKK)`, origin: deOrigin, dest: "BKK" },
+      { id: "de_hkt", label: `Phuket (${deOrigin} ➔ HKT)`, origin: deOrigin, dest: "HKT" },
+      { id: "de_th_all", label: "Thailand (Alle Flughäfen)", origin: deOrigin, dest: "COUNTRY_TH" },
+      { id: "de_tyo", label: "Tokio (NRT, HND)", origin: deOrigin, dest: "METRO_TYO" },
+      { id: "de_vn", label: "Vietnam (HAN, DAD, SGN)", origin: deOrigin, dest: "COUNTRY_VN" },
+    ];
+  }
+  return QUICK_TRIP_PRESETS.map((p) => ({
+    id: p.id,
+    label: lang === "th" ? p.labelTh : p.labelEn,
+    origin: p.origin,
+    dest: p.dest,
+  }));
+}
 
 export const INSTANT_FALLBACK_CATALOG: CatalogItem[] = [
   {
@@ -395,10 +426,133 @@ export const INSTANT_FALLBACK_CATALOG: CatalogItem[] = [
     pop: 137,
     q: "cdg paris france ปารีส ฝรั่งเศส",
   },
+  {
+    code: "COUNTRY_DE",
+    badge: "DE",
+    kind: "country",
+    side: "both",
+    th_title: "เยอรมนี ทุกสนามบิน",
+    th_sub: "ประเทศเยอรมนี • FRA, MUC, BER และอื่นๆ",
+    en_title: "Germany All Airports",
+    en_sub: "Germany • FRA, MUC, BER, DUS, HAM",
+    th_sel: "DE เยอรมนี ทุกสนามบิน",
+    en_sel: "DE Germany All Airports",
+    count: 9,
+    pop: 186,
+    q: "de germany deutschland frankfurt muenchen munich berlin fra muc ber dus",
+  },
+  {
+    code: "COUNTRY_AT",
+    badge: "AT",
+    kind: "country",
+    side: "both",
+    th_title: "ออสเตรีย ทุกสนามบิน",
+    th_sub: "ประเทศออสเตรีย • VIE, SZG, INN",
+    en_title: "Austria All Airports",
+    en_sub: "Austria • VIE, SZG, INN",
+    th_sel: "AT ออสเตรีย ทุกสนามบิน",
+    en_sel: "AT Austria All Airports",
+    count: 7,
+    pop: 170,
+    q: "at austria oesterreich wien vienna salzburg vie szg inn",
+  },
+  {
+    code: "COUNTRY_CH",
+    badge: "CH",
+    kind: "country",
+    side: "both",
+    th_title: "สวิตเซอร์แลนด์ ทุกสนามบิน",
+    th_sub: "ประเทศสวิตเซอร์แลนด์ • ZRH, GVA, BSL",
+    en_title: "Switzerland All Airports",
+    en_sub: "Switzerland • ZRH, GVA, BSL",
+    th_sel: "CH สวิตเซอร์แลนด์ ทุกสนามบิน",
+    en_sel: "CH Switzerland All Airports",
+    count: 3,
+    pop: 175,
+    q: "ch switzerland schweiz zuerich zurich genf basel zrh gva bsl",
+  },
+  {
+    code: "FRA",
+    badge: "FRA",
+    kind: "airport",
+    side: "both",
+    th_title: "แฟรงก์เฟิร์ต (FRA)",
+    th_sub: "เยอรมนี",
+    en_title: "Frankfurt Airport",
+    en_sub: "Frankfurt, Germany",
+    th_sel: "FRA - แฟรงก์เฟิร์ต, เยอรมนี",
+    en_sel: "FRA - Frankfurt, Germany",
+    count: 1,
+    pop: 145,
+    q: "fra frankfurt am main germany deutschland แฟรงก์เฟิร์ต",
+  },
+  {
+    code: "MUC",
+    badge: "MUC",
+    kind: "airport",
+    side: "both",
+    th_title: "มิวนิก (MUC)",
+    th_sub: "เยอรมนี",
+    en_title: "Munich Airport",
+    en_sub: "Munich, Germany",
+    th_sel: "MUC - มิวนิก, เยอรมนี",
+    en_sel: "MUC - Munich, Germany",
+    count: 1,
+    pop: 142,
+    q: "muc munich muenchen münchen germany deutschland มิวนิก",
+  },
+  {
+    code: "ZRH",
+    badge: "ZRH",
+    kind: "airport",
+    side: "both",
+    th_title: "ซูริก (ZRH)",
+    th_sub: "สวิตเซอร์แลนด์",
+    en_title: "Zurich Airport",
+    en_sub: "Zurich, Switzerland",
+    th_sel: "ZRH - ซูริก, สวิตเซอร์แลนด์",
+    en_sel: "ZRH - Zurich, Switzerland",
+    count: 1,
+    pop: 140,
+    q: "zrh zurich zuerich zürich switzerland schweiz ซูริก",
+  },
+  {
+    code: "VIE",
+    badge: "VIE",
+    kind: "airport",
+    side: "both",
+    th_title: "เวียนนา (VIE)",
+    th_sub: "ออสเตรีย",
+    en_title: "Vienna International",
+    en_sub: "Vienna, Austria",
+    th_sel: "VIE - เวียนนา, ออสเตรีย",
+    en_sel: "VIE - Vienna, Austria",
+    count: 1,
+    pop: 138,
+    q: "vie vienna wien schwechat austria österreich เวียนนา",
+  },
+  {
+    code: "HKT",
+    badge: "HKT",
+    kind: "airport",
+    side: "both",
+    th_title: "ภูเก็ต (HKT)",
+    th_sub: "ไทย",
+    en_title: "Phuket International",
+    en_sub: "Phuket, Thailand",
+    th_sel: "HKT - ภูเก็ต, ไทย",
+    en_sel: "HKT - Phuket, Thailand",
+    count: 1,
+    pop: 141,
+    q: "hkt phuket thailand ภูเก็ต ไทย",
+  },
 ];
 
 export const FALLBACK_MACROS: Record<string, string[]> = {
   COUNTRY_TH: ["BKK", "DMK", "CNX", "HKT", "UTP", "HDY", "KBV", "USM", "CEI"],
+  COUNTRY_DE: ["FRA", "MUC", "BER", "DUS", "HAM", "STR", "CGN", "HAJ", "NUE"],
+  COUNTRY_AT: ["VIE", "SZG", "INN", "GRZ", "LNZ", "KLU"],
+  COUNTRY_CH: ["ZRH", "GVA", "BSL"],
   COUNTRY_JP: [
     "NRT", "HND", "KIX", "CTS", "FUK", "NGO", "OKA", "SDJ",
     "HIJ", "KOJ", "KMJ", "TAK", "OKJ", "KIJ", "FSZ", "MYJ",
@@ -419,6 +573,9 @@ export const FALLBACK_MACROS: Record<string, string[]> = {
 export const FALLBACK_PRIMARY_HUBS: Record<string, string[]> = {
   "BKK, DMK": ["BKK", "DMK"],
   COUNTRY_TH: ["BKK", "DMK"],
+  COUNTRY_DE: ["FRA", "MUC", "BER", "DUS", "HAM"],
+  COUNTRY_AT: ["VIE", "SZG", "INN"],
+  COUNTRY_CH: ["ZRH", "GVA", "BSL"],
   COUNTRY_JP: ["NRT", "HND", "KIX", "CTS", "FUK", "NGO", "OKA"],
   COUNTRY_KR: ["ICN", "GMP", "PUS", "CJU"],
   COUNTRY_TW: ["TPE", "TSA", "KHH"],
@@ -470,6 +627,30 @@ export function getDefaultSubAirports(
   return allHubs.slice(0, 7);
 }
 
+const DE_COUNTRY_NAMES: Record<string, string> = {
+  COUNTRY_TH: "Thailand Alle Flughäfen",
+  COUNTRY_JP: "Japan Alle Flughäfen",
+  COUNTRY_KR: "Südkorea Alle Flughäfen",
+  COUNTRY_TW: "Taiwan Alle Flughäfen",
+  COUNTRY_VN: "Vietnam Alle Flughäfen",
+  COUNTRY_SG: "Singapur Alle Flughäfen",
+  COUNTRY_HK: "Hongkong Alle Flughäfen",
+  COUNTRY_CN: "China Alle Flughäfen",
+  COUNTRY_FR: "Frankreich Alle Flughäfen",
+  COUNTRY_DE: "Deutschland Alle Flughäfen",
+  COUNTRY_AT: "Österreich Alle Flughäfen",
+  COUNTRY_CH: "Schweiz Alle Flughäfen",
+  METRO_TYO: "Tokio Alle Flughäfen",
+  METRO_OSA: "Osaka Alle Flughäfen",
+  METRO_SEL: "Seoul Alle Flughäfen",
+  FRA: "FRA - Frankfurt am Main, Deutschland",
+  MUC: "MUC - München, Deutschland",
+  ZRH: "ZRH - Zürich, Schweiz",
+  VIE: "VIE - Wien, Österreich",
+  HKT: "HKT - Phuket, Thailand",
+  BKK: "BKK - Suvarnabhumi, Bangkok",
+};
+
 export function getCatalogDisplayLabel(
   code: string,
   catalog: CatalogItem[],
@@ -477,6 +658,9 @@ export function getCatalogDisplayLabel(
 ): string {
   if (!code) return "";
   const norm = code.trim().toUpperCase();
+  if (lang === "de" && DE_COUNTRY_NAMES[norm]) {
+    return DE_COUNTRY_NAMES[norm];
+  }
   const hit = catalog.find((it) => it.code.toUpperCase() === norm);
   if (hit) {
     return lang === "th" ? hit.th_sel : hit.en_sel;
@@ -495,7 +679,11 @@ export function getCompactCodeSummaryLabel(
   lang: LangCode
 ): string {
   const norm = (code || "").trim().toUpperCase();
-  if (!norm) return lang === "th" ? "ยังไม่ได้เลือก" : "Not selected";
+  if (!norm) {
+    if (lang === "th") return "ยังไม่ได้เลือก";
+    if (lang === "de") return "Nicht gewählt";
+    return "Not selected";
+  }
 
   const subs =
     selectedSubs && selectedSubs.length > 0
@@ -506,20 +694,24 @@ export function getCompactCodeSummaryLabel(
     if (subs.length === 2 && subs.includes("BKK") && subs.includes("DMK")) {
       return lang === "th" ? "กรุงเทพฯ (BKK, DMK)" : "Bangkok (BKK, DMK)";
     }
-    const unit = lang === "th" ? "สนามบิน" : "airports";
-    return `${lang === "th" ? "TH ไทย" : "Thailand"} (${subs.length} ${unit})`;
+    const unit = lang === "th" ? "สนามบิน" : lang === "de" ? "Flughäfen" : "airports";
+    const cLabel = lang === "th" ? "TH ไทย" : "Thailand";
+    return `${cLabel} (${subs.length} ${unit})`;
   }
 
   const macroHubs = getMacroHubs(norm, macros);
   if (macroHubs.length > 0) {
     const item = catalog.find((c) => c.code.toUpperCase() === norm);
-    const title = item
-      ? (lang === "th" ? item.th_title : item.en_title)
-          .replace(" ทุกสนามบิน", "")
-          .replace(" All Airports", "")
-      : norm;
+    const title =
+      lang === "de" && DE_COUNTRY_NAMES[norm]
+        ? DE_COUNTRY_NAMES[norm].replace(" Alle Flughäfen", "")
+        : item
+          ? (lang === "th" ? item.th_title : item.en_title)
+              .replace(" ทุกสนามบิน", "")
+              .replace(" All Airports", "")
+          : norm;
     const prefix = norm.startsWith("COUNTRY_") ? `${norm.replace("COUNTRY_", "")} ` : "";
-    const unit = lang === "th" ? "สนามบิน" : "airports";
+    const unit = lang === "th" ? "สนามบิน" : lang === "de" ? "Flughäfen" : "airports";
     return `${prefix}${title} (${subs.length} ${unit})`;
   }
 

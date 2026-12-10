@@ -37,7 +37,7 @@ export async function GET(
   const svg = buildBlogCoverSvg({
     h1: post.h1,
     category: post.category,
-    lang: post.lang === "en" ? "en" : "th",
+    lang: post.lang === "en" ? "en" : post.lang === "de" ? "de" : "th",
     ctaOrigin: post.cta_origin,
     ctaDest: post.cta_dest,
     priceHintThb: firstBarPrice && firstBarPrice > 0 ? firstBarPrice : null,

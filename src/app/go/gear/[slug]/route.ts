@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findGearProvinceBySlug } from "@/lib/gear-catalog";
+import {
+  DISABLED_GEAR_MERCHANTS,
+  findGearProvinceBySlug,
+  type GearMerchant,
+} from "@/lib/gear-catalog";
 import {
   buildTrackedPartnerUrl,
   getGearProductBySlug,
@@ -28,32 +32,25 @@ export async function GET(
 
   const telemetry = await collectRequestTelemetry(req);
 
-  // Dynamic Zero-Dead-End Fallback route for 77 provinces (allowlisted Klook / 12Go only)
+  // Dynamic Zero-Dead-End Fallback route for 77 provinces (disabled merchants redirect home)
   if (slug === "dyn") {
-    const merchant = (sp.get("merchant") || "klook").toLowerCase();
+    const merchantRaw = (sp.get("merchant") || "klook").toLowerCase() as GearMerchant;
+    if (DISABLED_GEAR_MERCHANTS.has(merchantRaw)) {
+      return NextResponse.redirect(new URL("/", req.url), 302);
+    }
+    const merchant = "klook";
     const provObj = findGearProvinceBySlug(provSlug);
     const rawQuery = (sp.get("q") || provObj?.nameEn || provSlug || "Thailand").trim().slice(0, 80);
     const subId = `ft_dyn_${merchant}_${provSlug || contextDest}`.slice(0, 64);
 
-    let rawDestUrl: string;
-    let category: string;
-    if (merchant === "12go") {
-      category = "transfer";
-      const safeSlug = encodeURIComponent((provObj?.slug || provSlug || "thailand").toLowerCase());
-      rawDestUrl =
-        provObj?.countryCode === "TH"
-          ? `https://12go.asia/en/travel/bangkok/${safeSlug}`
-          : "https://12go.asia/en";
-    } else {
-      category = "klook";
-      rawDestUrl = `https://www.klook.com/${lang === "th" ? "th/" : ""}search/result/?query=${encodeURIComponent(rawQuery)}`;
-    }
+    const category = "klook";
+    const rawDestUrl = `https://www.klook.com/${lang === "th" ? "th/" : ""}search/result/?query=${encodeURIComponent(rawQuery)}`;
 
     const targetUrl = buildTrackedPartnerUrl(rawDestUrl, subId);
 
     await recordGearClick({
       productSlug: `dyn-${merchant}-${provSlug || "search"}`,
-      merchant: merchant === "12go" ? "12go" : "klook",
+      merchant,
       category,
       placement,
       contextDest,
@@ -81,7 +78,7 @@ export async function GET(
 
   // Curated DB / Catalog product lookup
   const product = await getGearProductBySlug(slug);
-  if (!product || !product.is_active) {
+  if (!product || !product.is_active || DISABLED_GEAR_MERCHANTS.has(product.merchant)) {
     return NextResponse.redirect(new URL("/", req.url), 302);
   }
 

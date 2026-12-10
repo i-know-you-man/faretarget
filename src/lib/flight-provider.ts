@@ -1,4 +1,6 @@
 import { cleanAirlineDisplay } from "./catalog";
+import { convertCurrency, getMinSaneFare } from "./currency";
+import { getLiveOrFallbackFxRates } from "./fx-rates";
 import { scrapeGoogleFlightsFallbackBatch } from "./google-flights-browser";
 import { formatThaiShortDateCe } from "./i18n";
 import {
@@ -240,7 +242,9 @@ function formatTravelpayoutsSchedule(params: {
   if (!durationMin || durationMin <= 0) return depStr;
   const durStr = formatDurationText(durationMin, lang);
   if (airTimeOnly) {
-    return lang === "th" ? `${depStr} • บิน ${durStr}` : `${depStr} • ${durStr} flight`;
+    if (lang === "th") return `${depStr} • บิน ${durStr}`;
+    if (lang === "de") return `${depStr} • ${durStr} Flugzeit`;
+    return `${depStr} • ${durStr} flight`;
   }
   return `${depStr} • ${durStr}`;
 }
@@ -252,13 +256,14 @@ async function fetchTravelpayoutsPrices(params: {
   depPeriod: string; // YYYY-MM or YYYY-MM-DD
   retPeriod?: string | null; // YYYY-MM or YYYY-MM-DD
   directOnly: boolean;
+  currency: CurrencyCode;
   limit?: number;
 }): Promise<TravelpayoutsTicket[]> {
   const qs = new URLSearchParams({
     origin: params.origin,
     destination: params.destination,
     departure_at: params.depPeriod,
-    currency: "thb",
+    currency: params.currency.toLowerCase(),
     sorting: "price",
     direct: params.directOnly ? "true" : "false",
     limit: String(params.limit ?? 100),
@@ -288,6 +293,7 @@ async function fetchTravelpayoutsMonthlyWithCache(params: {
   depMonth: string;
   retMonth?: string | null;
   directOnly: boolean;
+  currency: CurrencyCode;
 }): Promise<TravelpayoutsTicket[]> {
   const { tickets } = await getOrFetchMonthlyTickets({
     origin: params.origin,
@@ -295,6 +301,7 @@ async function fetchTravelpayoutsMonthlyWithCache(params: {
     depMonth: params.depMonth,
     retMonth: params.retMonth,
     directOnly: params.directOnly,
+    currency: params.currency,
     fetcher: () =>
       fetchTravelpayoutsPrices({
         token: params.token,
@@ -303,6 +310,7 @@ async function fetchTravelpayoutsMonthlyWithCache(params: {
         depPeriod: params.depMonth,
         retPeriod: params.retMonth,
         directOnly: params.directOnly,
+        currency: params.currency,
         limit: 100,
       }),
   });
@@ -391,6 +399,7 @@ async function evaluateSpecViaTravelpayouts(params: {
   const directOnly = stopFilter === "Direct Flight Only (Nonstop)";
   const transitOnly = stopFilter === "Transit / Connecting Flights";
   const maxOneStop = stopFilter === "Up to 1 Stop";
+  const minSaneFare = getMinSaneFare(currency);
   const destInfo = airports[spec.destIata];
 
   type Candidate = {
@@ -481,6 +490,7 @@ async function evaluateSpecViaTravelpayouts(params: {
             depMonth: job.depPeriod,
             retMonth: job.retPeriod,
             directOnly,
+            currency,
           }),
           allowSplitPairing && job.retPeriod
             ? fetchTravelpayoutsMonthlyWithCache({
@@ -490,6 +500,7 @@ async function evaluateSpecViaTravelpayouts(params: {
                 depMonth: job.depPeriod,
                 retMonth: null,
                 directOnly,
+                currency,
               }).catch(() => [] as TravelpayoutsTicket[])
             : Promise.resolve([] as TravelpayoutsTicket[]),
           allowSplitPairing && job.retPeriod
@@ -500,6 +511,7 @@ async function evaluateSpecViaTravelpayouts(params: {
                 depMonth: job.retPeriod,
                 retMonth: null,
                 directOnly,
+                currency,
               }).catch(() => [] as TravelpayoutsTicket[])
             : Promise.resolve([] as TravelpayoutsTicket[]),
         ]);
@@ -526,6 +538,7 @@ async function evaluateSpecViaTravelpayouts(params: {
                   depPeriod: t.dDep,
                   retPeriod: t.dRet,
                   directOnly,
+                  currency,
                   limit: 40,
                 }).catch(() => [] as TravelpayoutsTicket[])
               )
@@ -582,7 +595,7 @@ async function evaluateSpecViaTravelpayouts(params: {
           continue;
         }
         const price = Math.round(tk.price);
-        if (price <= 500) continue;
+        if (price <= minSaneFare) continue;
         if (bestBundledPriceForTarget === 0 || price < bestBundledPriceForTarget) {
           bestBundledPriceForTarget = price;
         }
@@ -650,14 +663,14 @@ async function evaluateSpecViaTravelpayouts(params: {
             const actOrig = (tk.origin_airport || job.orig).trim().toUpperCase();
             return (
               (tk.departure_at || "").startsWith(target.dDep) &&
-              Math.round(tk.price) > 400 &&
+              Math.round(tk.price) >= minSaneFare &&
               (allowedOrigins.size === 0 || allowedOrigins.has(actOrig))
             );
           })
           .sort((a, b) => a.price - b.price);
 
         const retMatches = retOneWayFiltered
-          .filter((tk) => (tk.departure_at || "").startsWith(target.dRet!) && Math.round(tk.price) > 400)
+          .filter((tk) => (tk.departure_at || "").startsWith(target.dRet!) && Math.round(tk.price) >= minSaneFare)
           .sort((a, b) => a.price - b.price);
 
         const bestOut = outMatches[0];
@@ -707,7 +720,7 @@ async function evaluateSpecViaTravelpayouts(params: {
                   lang,
                   airTimeOnly: retStops > 0,
                 }) || "Check schedule",
-              ticketLink: bestOut.link || null,
+              ticketLink: null,
             };
           }
         }
@@ -772,6 +785,7 @@ async function evaluateSpecViaTravelpayouts(params: {
       bundled_price: 0,
       reference_price: null,
       family_total_price: null,
+      currency,
       price_source: "Aviasales API",
       is_demo_data: false,
       outbound_airline: "-",
@@ -825,6 +839,7 @@ async function evaluateSpecViaTravelpayouts(params: {
     bundled_price: best.bundledPrice,
     reference_price: best.refPrice,
     family_total_price: best.refPrice * totalPax,
+    currency,
     price_source: "Aviasales API",
     is_demo_data: false,
     outbound_airline: best.outboundAirline,
@@ -862,8 +877,9 @@ function evaluateSpecDemo(params: {
   lang: LangCode;
   airports: Record<string, AirportInfo>;
   marker?: string;
+  fxRates?: Record<CurrencyCode, number>;
 }): FlightResultItem {
-  const { spec, tripType, stopFilter, plusDays, adults, children, currency, lang, airports, marker } =
+  const { spec, tripType, stopFilter, plusDays, adults, children, currency, lang, airports, marker, fxRates } =
     params;
   const directOnly = stopFilter === "Direct Flight Only (Nonstop)";
   const transitOnly = stopFilter === "Transit / Connecting Flights";
@@ -895,6 +911,7 @@ function evaluateSpecDemo(params: {
       bundled_price: 0,
       reference_price: null,
       family_total_price: null,
+      currency,
       price_source: "FareTarget Simulation",
       is_demo_data: true,
       outbound_airline: "-",
@@ -1023,6 +1040,13 @@ function evaluateSpecDemo(params: {
   const win = bestScore!;
   const totalPax = adults + children;
   const stopsLabel = win.stopsCount === 0 ? "Direct (Nonstop)" : "Transit 1 stop";
+  const convertSim = (valThb: number) =>
+    currency === "THB" ? valThb : (convertCurrency(valThb, "THB", currency, fxRates) ?? valThb);
+  const convOutP = convertSim(win.outP);
+  const convRetP = win.retP > 0 ? convertSim(win.retP) : 0;
+  const convSepP = convOutP + convRetP;
+  const convBundledP = convertSim(win.bundledP);
+  const convRefP = tripType === "Round-trip" ? Math.min(convSepP, convBundledP) : convOutP;
 
   return {
     route_uid: spec.routeUid,
@@ -1039,12 +1063,13 @@ function evaluateSpecDemo(params: {
     dep_date: win.depDate,
     ret_date: win.retDate,
     day_offset: win.offset,
-    outbound_price: win.outP,
-    return_price: win.retP,
-    separate_total: win.outP + win.retP,
-    bundled_price: win.bundledP,
-    reference_price: win.refP,
-    family_total_price: win.refP * totalPax,
+    outbound_price: convOutP,
+    return_price: convRetP,
+    separate_total: convSepP,
+    bundled_price: convBundledP,
+    reference_price: convRefP,
+    family_total_price: convRefP * totalPax,
+    currency,
     price_source: "FareTarget Simulation",
     is_demo_data: true,
     outbound_airline: win.carrier,
@@ -1115,6 +1140,8 @@ export async function runConcurrentFlightSearch(params: {
   const token = (process.env.TRAVELPAYOUTS_API_TOKEN || "").trim();
   const marker = (process.env.TRAVELPAYOUTS_MARKER || "").trim();
   const useLiveApi = Boolean(token) && !params.forceDemo;
+  const needsFx = params.currency !== "THB" && !useLiveApi;
+  const fxRates = needsFx ? (await getLiveOrFallbackFxRates()).rates : undefined;
 
   const total = params.specs.length;
   let completed = 0;
@@ -1144,7 +1171,9 @@ export async function runConcurrentFlightSearch(params: {
       const activeText =
         params.lang === "th"
           ? `กำลังหาตั๋วไป ${cityLabel} (${spec.destIata}) วันที่ ${formattedScanDate}`
-          : `Scanning fares to ${cityLabel} (${spec.destIata}) on ${formattedScanDate}`;
+          : params.lang === "de"
+            ? `Scanne Tarife nach ${cityLabel} (${spec.destIata}) für ${formattedScanDate}`
+            : `Scanning fares to ${cityLabel} (${spec.destIata}) on ${formattedScanDate}`;
 
       params.onProgress?.({
         completed,
@@ -1184,6 +1213,7 @@ export async function runConcurrentFlightSearch(params: {
               lang: params.lang,
               airports: bundle.airports,
               marker,
+              fxRates,
             }),
             status: "Failed",
             reference_price: null,
@@ -1205,6 +1235,7 @@ export async function runConcurrentFlightSearch(params: {
           lang: params.lang,
           airports: bundle.airports,
           marker,
+          fxRates,
         });
       }
 
@@ -1214,14 +1245,20 @@ export async function runConcurrentFlightSearch(params: {
         item.status === "OK"
           ? params.lang === "th"
             ? `หาตั๋วไป ${cityLabel} (${spec.destIata}) สำเร็จ`
-            : `Found fares to ${cityLabel} (${spec.destIata})`
+            : params.lang === "de"
+              ? `Tarife nach ${cityLabel} (${spec.destIata}) gefunden`
+              : `Found fares to ${cityLabel} (${spec.destIata})`
           : item.status === "No Direct Flight"
             ? params.lang === "th"
               ? `หาตั๋วไป ${cityLabel} (${spec.destIata}) ไม่พบเที่ยวบินตรง`
-              : `No direct flights to ${cityLabel} (${spec.destIata})`
+              : params.lang === "de"
+                ? `Kein Direktflug nach ${cityLabel} (${spec.destIata})`
+                : `No direct flights to ${cityLabel} (${spec.destIata})`
             : params.lang === "th"
               ? `หาตั๋วไป ${cityLabel} (${spec.destIata}) ไม่สำเร็จ`
-              : `Failed ${spec.destIata}`;
+              : params.lang === "de"
+                ? `Scan fehlgeschlagen (${spec.destIata})`
+                : `Failed ${spec.destIata}`;
 
       params.onProgress?.({
         completed,
@@ -1245,7 +1282,9 @@ export async function runConcurrentFlightSearch(params: {
       const fallbackActiveText =
         params.lang === "th"
           ? `กำลังเช็กราคาสดจาก Google Flights (${Math.min(missingSpecs.length, 3)} เส้นทาง)...`
-          : `Checking live Google Flights fares (${Math.min(missingSpecs.length, 3)} routes)...`;
+          : params.lang === "de"
+            ? `Prüfe Live-Tarife über Google Flights (${Math.min(missingSpecs.length, 3)} Strecken)...`
+            : `Checking live Google Flights fares (${Math.min(missingSpecs.length, 3)} routes)...`;
 
       params.onProgress?.({
         completed,
@@ -1265,15 +1304,21 @@ export async function runConcurrentFlightSearch(params: {
         });
         console.log("[GF-Browser] batch map:", JSON.stringify(gfMap));
 
+        const gfFxRates =
+          params.currency !== "THB" ? (await getLiveOrFallbackFxRates()).rates : undefined;
         const totalPax = params.adults + params.children;
         for (let i = 0; i < results.length; i++) {
           const item = results[i];
           const gf = gfMap[item.route_uid];
           if (!gf || gf.status !== "OK" || gf.priceThb === null) continue;
 
+          const convertedPrice =
+            params.currency === "THB"
+              ? gf.priceThb
+              : (convertCurrency(gf.priceThb, "THB", params.currency, gfFxRates) ?? gf.priceThb);
           const isRt = params.tripType === "Round-trip";
-          const outP = isRt ? Math.round(gf.priceThb / 2) : gf.priceThb;
-          const retP = isRt ? gf.priceThb - outP : 0;
+          const outP = isRt ? Math.round(convertedPrice / 2) : convertedPrice;
+          const retP = isRt ? convertedPrice - outP : 0;
 
           const updated: FlightResultItem = {
             ...item,
@@ -1283,10 +1328,11 @@ export async function runConcurrentFlightSearch(params: {
             stops_count: gf.stopsCount,
             outbound_price: outP,
             return_price: retP,
-            separate_total: gf.priceThb,
-            bundled_price: gf.priceThb,
-            reference_price: gf.priceThb,
-            family_total_price: gf.priceThb * totalPax,
+            separate_total: convertedPrice,
+            bundled_price: convertedPrice,
+            reference_price: convertedPrice,
+            family_total_price: convertedPrice * totalPax,
+            currency: params.currency,
             price_source: "Google Flights (Browser Run)",
             is_demo_data: false,
             outbound_airline: gf.airline,
@@ -1311,7 +1357,9 @@ export async function runConcurrentFlightSearch(params: {
             doneText:
               params.lang === "th"
                 ? `ดึงราคาสดจาก Google Flights ไป ${updated.dest_iata} สำเร็จ`
-                : `Fetched live Google Flights fare to ${updated.dest_iata}`,
+                : params.lang === "de"
+                  ? `Live-Tarif via Google Flights für ${updated.dest_iata} geladen`
+                  : `Fetched live Google Flights fare to ${updated.dest_iata}`,
             item: updated,
           });
         }

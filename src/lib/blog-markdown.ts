@@ -130,8 +130,32 @@ function isTableSeparatorLine(line: string): boolean {
   return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
 }
 
+export function decodeHtmlEntities(input: string): string {
+  if (!input) return "";
+  let out = input
+    .replace(/&amp;/g, "&")
+    .replace(/&ndash;/g, "–")
+    .replace(/&mdash;/g, "—")
+    .replace(/&rsquo;/g, "’")
+    .replace(/&lsquo;/g, "‘")
+    .replace(/&rdquo;/g, "”")
+    .replace(/&ldquo;/g, "“")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+  out = out.replace(/&#(\d+);/g, (_, dec) => {
+    const code = Number(dec);
+    return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : _;
+  });
+  out = out.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+    const code = parseInt(hex, 16);
+    return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : _;
+  });
+  return out;
+}
+
 export function parseBlogMarkdown(markdown: string): MarkdownBlock[] {
-  const lines = (markdown || "").replace(/\r\n/g, "\n").split("\n");
+  const lines = decodeHtmlEntities(markdown || "").replace(/\r\n/g, "\n").split("\n");
   const blocks: MarkdownBlock[] = [];
   let i = 0;
   let headingCounter = 0;

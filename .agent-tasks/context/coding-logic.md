@@ -45,3 +45,17 @@
 - **Hybrid Group Question Parser (`group-question-parser.ts`, `facebook-social.ts`, `api/admin/social/parse-question/route.ts`, `AdminFacebookPanel.tsx`):**
   - **Multi-line Regex + Year Rollover:** `parseGroupFlightQuestionDeterministic` รองรับโจทย์หลายบรรทัดและคำบอกทิศทาง (`ไป >`, `ขาไป:`, `ออกเดินทาง`, `กลับ >`, `ขากลับ:`, `วันกลับ`) และวันหยุดไทยเช่น `"หลังสงกรานต์"` (→ `16–20 เม.ย.` + `suggestedPlusDays: 3`) พร้อมทบปีข้ามปีอัตโนมัติ
   - **Hybrid AI Fallback & Auto-Sync:** `parseGroupFlightQuestionDetailed` และ `/api/admin/social/parse-question` (ใช้ `callGeminiGenerateContent`) ทำงานอัตโนมัติแบบ debounced เมื่อ `needsAiFallback === true` หรือเมื่อกดปุ่ม **`ให้ AI แกะโจทย์`**; หน้า UI ใช้ `manualDatesDirtyRef` เพื่อ auto-sync วันที่ลงช่อง `วันไป` / `วันกลับ` โดยไม่เขียนทับค่าที่แอดมินแก้เอง
+
+## Multi-Currency Native API & 2-Tier Cache (THB / EUR / CHF / USD)
+- **Core Helpers (`src/lib/currency.ts`, `src/lib/currency-server.ts`, `src/lib/fx-rates.ts`, `src/components/CurrencyContext.tsx`):**
+  - รองรับ 4 สกุลเงิน: `THB`, `EUR`, `CHF`, `USD` จัดรูปแบบด้วย `Intl.NumberFormat` ตามสกุลเงิน (`th-TH`, `de-DE`, `en-US`) และตั้งค่าเริ่มต้นจาก `CF-IPCountry` เมื่อไม่มีคุกกี้/ความชอบเดิม (`TH -> THB`, `DE/AT -> EUR`, `CH -> CHF`, fallback `EUR` บน `/de`, `THB` บน `/`, `USD` บน `/en` และ API)
+  - Cookie & Storage key `ft_curr` overrides geo-default เมื่อผู้ใช้เลือกจาก `<CurrencySwitcher />`
+  - **Double-Conversion Guard:** ค่าโดยสารจาก API แต่ละชิ้นเก็บ `item.currency` (และ `guide.currency` ใน `DynamicSeoRouteGuide`) ทุกจุดที่เรียก `formatPrice(...)` ต้องส่ง `sourceCurrency` (เช่น `item.currency || "THB"`) เพื่อไม่ให้แปลงค่าซ้ำซ้อน
+- **Cache Isolation (`monthly-fare-cache.ts`, `flight-provider.ts`, `api/search/route.ts`, `route-guides-live.ts`, `api/route-guides/route.ts`):**
+  - `buildMonthlyCacheKey` และ key ใน Worker isolate RAM + Supabase `monthly_fare_cache` รวม `currency` (`thb`/`eur`/`chf`/`usd`) ไว้ในคีย์เสมอ ป้องกันข้อมูลข้ามสกุลเงินทับกัน
+  - Travelpayouts `v3/prices_for_dates`, `/api/search`, `/api/route-guides?currency=...`, `deals-store.ts`, `/go/[code]`, `/d/[code]`, และ `/api/og/[code]` ส่งและบันทึก `currency` พร้อมแนบเข้า Deep Links (คง `TRAVELPAYOUTS_MARKER=812067` และ `TRAVELPAYOUTS_TRS=607889`)
+
+## German Localization (`/de/`) & Blog Locale Schema (`013_german_blog_locale.sql`)
+- **Routes & Hreflang:** เพิ่ม `/de`, `/de/flights/[slug]`, `/de/blog`, `/de/blog/[slug]`, `/de/impressum` (`FareTarget` + `support@faretarget.com`), `/de/datenschutz` พร้อม `alternates.languages` (`th`, `en`, `de`, `x-default`) และ `sitemap.ts`
+- **Database Schema:** Migration `supabase/migrations/013_german_blog_locale.sql` ขยาย `CHECK (lang in ('th', 'en'))` บน `public.blog_posts` และ `public.blog_topic_queue` ให้รองรับ `('th', 'en', 'de')`
+- **Admin Studio & AI:** `AdminBlogStudio.tsx`, `AdminAutomationPanel.tsx`, `gemini-blog-ai.ts`, `ai-assist/route.ts`, `automation/run/route.ts`, `blog-visual-labels.ts`, `infographic-generator.ts`, `infographic-canvas.ts`, `blog-cover-generator.ts`, `facebook-social.ts`, และ `subscribe-store.ts` รองรับภาษา `de` ครบทั้งการเขียนบทความ, Infographic/Cover, Facebook copy, และ Newsletter subscription

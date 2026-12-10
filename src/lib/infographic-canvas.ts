@@ -391,7 +391,7 @@ export async function renderInfographicSpecToPngBlob(
         ctx.font = `800 13px ${bodyFont}`;
         ctx.fillStyle = "#0A192F";
         ctx.textAlign = "center";
-        ctx.fillText(lang === "en" ? "Best Deal" : "ถูกที่สุด", 466, y + 41);
+        ctx.fillText(lang === "en" ? "Best Deal" : lang === "de" ? "Bestpreis" : "ถูกที่สุด", 466, y + 41);
         ctx.restore();
       }
 
@@ -408,8 +408,14 @@ export async function renderInfographicSpecToPngBlob(
       ctx.font = `800 25px ${bodyFont}`;
       ctx.fillStyle = isBest ? "#36CE66" : "#FFFFFF";
       ctx.textAlign = "right";
-      const priceNum = Number(bar.priceThb || 0).toLocaleString("en-US");
-      ctx.fillText(lang === "en" ? `${priceNum} THB` : `${priceNum} บาท`, 1114, y + 44);
+      const rawPrice = Number(bar.priceThb || 0);
+      const priceNum = rawPrice.toLocaleString("en-US");
+      const dePriceNum = (rawPrice >= 2500 ? Math.round(rawPrice * 0.027) : rawPrice).toLocaleString("de-DE");
+      ctx.fillText(
+        lang === "en" ? `${priceNum} THB` : lang === "de" ? `${dePriceNum} €` : `${priceNum} บาท`,
+        1114,
+        y + 44
+      );
       ctx.restore();
     });
   } else if (
@@ -456,28 +462,37 @@ export async function renderInfographicSpecToPngBlob(
       {
         data: spec.leftColumn || {
           badge: "OPTION A",
-          title: lang === "en" ? "Budget Gateway" : "เส้นทางประหยัด",
-          subtitle: lang === "en" ? "Low-Cost & Flexible" : "เน้นราคาประหยัดสุด",
-          priceTag: lang === "en" ? "Best Value" : "คุ้มค่า",
+          title: lang === "en" ? "Budget Gateway" : lang === "de" ? "Preis-Tipp" : "เส้นทางประหยัด",
+          subtitle: lang === "en" ? "Low-Cost & Flexible" : lang === "de" ? "Günstig & flexibel" : "เน้นราคาประหยัดสุด",
+          priceTag: lang === "en" ? "Best Value" : lang === "de" ? "Bestpreis" : "คุ้มค่า",
           accentColor: "emerald" as const,
           points:
-            lang === "en"
-              ? ["Compare BKK & DMK together", "Check ±3 days flex dates", "Verify total fare + baggage"]
-              : ["เทียบสุวรรณภูมิและดอนเมือง", "เช็กวันเดินทางใกล้เคียง ±3 วัน", "คำนวณรวมน้ำหนักกระเป๋าก่อนจอง"],
+            lang === "de"
+              ? ["FRA, MUC, ZRH & VIE vergleichen", "±3 Tage Flex-Daten prüfen", "Endpreis inkl. Gepäck checken"]
+              : lang === "en"
+                ? ["Compare BKK & DMK together", "Check ±3 days flex dates", "Verify total fare + baggage"]
+                : ["เทียบสุวรรณภูมิและดอนเมือง", "เช็กวันเดินทางใกล้เคียง ±3 วัน", "คำนวณรวมน้ำหนักกระเป๋าก่อนจอง"],
         },
         x: 64,
       },
       {
         data: spec.rightColumn || {
           badge: "OPTION B",
-          title: lang === "en" ? "Full-Service Gateway" : "เส้นทางสะดวกสบาย",
-          subtitle: lang === "en" ? "Includes Baggage & Fast Access" : "เน้นความสะดวก & Full-Service",
-          priceTag: lang === "en" ? "All-Inclusive" : "ครบจบ",
+          title: lang === "en" ? "Full-Service Gateway" : lang === "de" ? "Komfort & Nonstop" : "เส้นทางสะดวกสบาย",
+          subtitle:
+            lang === "en"
+              ? "Includes Baggage & Fast Access"
+              : lang === "de"
+                ? "Inkl. Gepäck & Top-Zeiten"
+                : "เน้นความสะดวก & Full-Service",
+          priceTag: lang === "en" ? "All-Inclusive" : lang === "de" ? "Komplett" : "ครบจบ",
           accentColor: "blue" as const,
           points:
-            lang === "en"
-              ? ["Checked baggage included", "Bundled round-trip comparison", "Fast city train access"]
-              : ["รวมโหลดสัมภาระและอาหาร", "เทียบราคาโปรไป-กลับในบุ๊กกิ้งเดียว", "ลดเวลาเข้าเมืองปลายทาง"],
+            lang === "de"
+              ? ["Aufgabegepäck & Service inklusive", "Hin-&-Rückflug-Kombi vergleichen", "Schneller Transfer in die City"]
+              : lang === "en"
+                ? ["Checked baggage included", "Bundled round-trip comparison", "Fast city train access"]
+                : ["รวมโหลดสัมภาระและอาหาร", "เทียบราคาโปรไป-กลับในบุ๊กกิ้งเดียว", "ลดเวลาเข้าเมืองปลายทาง"],
         },
         x: 616,
       },
@@ -594,7 +609,8 @@ export async function renderBlogCoverToPngBlob(options: {
     await document.fonts.ready;
   }
 
-  const lang: VisualLang = options.lang === "en" ? "en" : "th";
+  const lang: VisualLang =
+    options.lang === "en" ? "en" : options.lang === "de" ? "de" : "th";
   const width = 1200;
   const height = 630;
   const canvas = document.createElement("canvas");
@@ -704,22 +720,35 @@ export async function renderBlogCoverToPngBlob(options: {
   const routeLabel =
     originName && destName
       ? `${originName} → ${destName}`
-      : lang === "en"
-        ? "Multi-City Smart Fare Comparison"
-        : "เรดาร์เทียบราคาตั๋วเครื่องบินหลายเมือง";
+      : lang === "de"
+        ? "Multi-City Flugpreis-Vergleich"
+        : lang === "en"
+          ? "Multi-City Smart Fare Comparison"
+          : "เรดาร์เทียบราคาตั๋วเครื่องบินหลายเมือง";
 
   ctx.font = `800 22px ${bodyFont}`;
   ctx.fillStyle = "#FFFFFF";
   ctx.fillText(fitTextSingleLine(ctx, routeLabel, 510), 140, 540);
 
+  const hintEur =
+    typeof options.priceHintThb === "number" && options.priceHintThb > 0
+      ? options.priceHintThb >= 2500
+        ? Math.round(options.priceHintThb * 0.027)
+        : Math.round(options.priceHintThb)
+      : null;
+
   const priceText =
     typeof options.priceHintThb === "number" && options.priceHintThb > 0
-      ? lang === "en"
-        ? `From ${options.priceHintThb.toLocaleString("en-US")} THB`
-        : `เริ่มต้น ~${options.priceHintThb.toLocaleString("en-US")} บาท`
-      : lang === "en"
-        ? "±3 Days Flex Scan"
-        : "สแกนส่วนต่าง ±3 วัน";
+      ? lang === "de"
+        ? `Ab ca. ${(hintEur || 0).toLocaleString("de-DE")} €`
+        : lang === "en"
+          ? `From ${options.priceHintThb.toLocaleString("en-US")} THB`
+          : `เริ่มต้น ~${options.priceHintThb.toLocaleString("en-US")} บาท`
+      : lang === "de"
+        ? "±3 Tage Flex-Scan"
+        : lang === "en"
+          ? "±3 Days Flex Scan"
+          : "สแกนส่วนต่าง ±3 วัน";
 
   ctx.save();
   drawRoundRect(ctx, 680, 513, 244, 38, 19);

@@ -7,8 +7,15 @@ import { listPublishedBlogPosts } from "@/lib/blog-store";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const enPosts = await listPublishedBlogPosts({ lang: "en", limit: 1 });
-  return buildBlogIndexMetadata("th", enPosts.length > 0);
+  const [enPosts, dePosts] = await Promise.all([
+    listPublishedBlogPosts({ lang: "en", limit: 1 }),
+    listPublishedBlogPosts({ lang: "de", limit: 1 }),
+  ]);
+  return buildBlogIndexMetadata("th", {
+    th: true,
+    en: enPosts.length > 0,
+    de: dePosts.length > 0,
+  });
 }
 
 export default async function BlogIndexPage({
@@ -20,13 +27,14 @@ export default async function BlogIndexPage({
   const activeCategory = sp.category || "all";
   const activeTag = sp.tag || "";
 
-  const [posts, enPosts] = await Promise.all([
+  const [posts, enPosts, dePosts] = await Promise.all([
     listPublishedBlogPosts({
       lang: "th",
       category: activeCategory,
       tag: activeTag || undefined,
     }),
     listPublishedBlogPosts({ lang: "en", limit: 1 }),
+    listPublishedBlogPosts({ lang: "de", limit: 1 }),
   ]);
 
   return (
@@ -35,7 +43,12 @@ export default async function BlogIndexPage({
       posts={posts}
       activeCategory={activeCategory}
       activeTag={activeTag}
-      showLangToggle={enPosts.length > 0}
+      showLangToggle={enPosts.length > 0 || dePosts.length > 0}
+      availableLangs={{
+        th: true,
+        en: enPosts.length > 0,
+        de: dePosts.length > 0,
+      }}
     />
   );
 }

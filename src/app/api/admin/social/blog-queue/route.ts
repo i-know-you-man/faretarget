@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
       metaDescription?: string;
       excerpt?: string;
       contentMarkdown?: string;
-      lang?: "th" | "en";
+      lang?: "th" | "en" | "de";
       imageUrl?: string;
       captionText?: string;
       firstCommentText?: string;
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
           excerpt: body.excerpt,
           content_markdown: body.contentMarkdown,
           slug,
-          lang: body.lang === "en" ? "en" : "th",
+          lang: body.lang === "en" ? "en" : body.lang === "de" ? "de" : "th",
         }),
         computeNextConflictFreeFacebookSlot({ excludeQueueId: body.queueId }),
       ]);
@@ -185,7 +185,7 @@ export async function POST(req: NextRequest) {
         (resolvedSlug
           ? buildBlogFirstCommentText({
               slug: resolvedSlug,
-              lang: body.lang === "en" ? "en" : "th",
+              lang: body.lang === "en" ? "en" : body.lang === "de" ? "de" : "th",
             })
           : "")
     ).trim();

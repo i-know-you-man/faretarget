@@ -24,9 +24,8 @@ export default function AffiliateDisclosurePage() {
       <h2>1. ลิงก์พันธมิตรด้านการท่องเที่ยวและอุปกรณ์เดินทาง (Affiliate Links)</h2>
       <p>
         FareTarget เข้าร่วมโปรแกรมพันธมิตรด้านการท่องเที่ยวและอีคอมเมิร์ซกับเครือข่ายและผู้ให้บริการหลายราย
-        อาทิ <strong>Travelpayouts และ Aviasales</strong>, ผู้ให้บริการซิม/eSIM แพ็กเกจท่องเที่ยว ประกันเดินทาง
-        และรถรับส่งผ่านเครือข่าย Travelpayouts (เช่น <strong>Klook, Airalo, EKTA, 12Go</strong>)
-        รวมถึงแพลตฟอร์มอีคอมเมิร์ซสำหรับอุปกรณ์เดินทาง (เช่น <strong>Shopee, Lazada และ Amazon Associates</strong>)
+        อาทิ <strong>Travelpayouts และ Aviasales</strong>, กิจกรรมและแพ็กเกจท่องเที่ยวผ่านเครือข่าย Travelpayouts
+        (เช่น <strong>Klook</strong>) รวมถึงแพลตฟอร์มอีคอมเมิร์ซสำหรับอุปกรณ์เดินทาง (เช่น <strong>Shopee, Lazada และ Amazon Associates</strong>)
       </p>
       <p>
         เมื่อท่านคลิกปุ่มจองตั๋ว แพ็กเกจท่องเที่ยว ซิมเน็ต ประกันเดินทาง หรือสินค้าแนะนำบนการ์ดผลลัพธ์ หน้าคู่มือเส้นทาง (<code>/flights/...</code>)
@@ -45,7 +44,7 @@ export default function AffiliateDisclosurePage() {
       <h2>2. ลิงก์เปรียบเทียบราคาทางเลือก (Independent Comparison Links)</h2>
       <p>
         เพื่อประโยชน์สูงสุดในการเช็กราคาเปรียบเทียบ นอกเหนือจากลิงก์พันธมิตรหลักแล้ว
-        FareTarget ยังแสดงปุ่มตรวจสอบราคาบนแพลตฟอร์มอื่น เช่น <strong>Google Flights</strong> และ <strong>Skyscanner</strong>{" "}
+        FareTarget ยังแสดงปุ่มตรวจสอบราคาบนแพลตฟอร์มอื่น เช่น <strong>Google Flights</strong>{" "}
         เพื่อให้ท่านตรวจสอบความตรงกันของเที่ยวบิน เวลาบิน และราคาจริงได้ด้วยตนเองก่อนตัดสินใจจอง
       </p>
 

@@ -3,11 +3,11 @@
 ## Affiliate Integration
 - **Primary Partner:** Travelpayouts (`TRAVELPAYOUTS_MARKER: 812067`, `TRAVELPAYOUTS_TRS: 607889`, `TRAVELPAYOUTS_SUBSCRIBED_PROGRAMS: klook:4110:137`)
 - **AdSense:** `NEXT_PUBLIC_ADSENSE_CLIENT_ID: ca-pub-3069465509378207`
-- **Affiliate Sections & Routes:** ระบบค้นหาตั๋วเครื่องบิน, Travel Gear & Add-ons (`TravelGearSection.tsx`), Redirect routes (`src/app/go/[code]`, `src/app/go/gear`, `src/app/d/[code]`)
+- **Affiliate Sections & Routes:** ระบบค้นหาตั๋วเครื่องบิน (ส่งต่อ active `currency` = `THB|EUR|CHF|USD` เข้า Aviasales/Google Flights deep links), Travel Gear & Add-ons (`TravelGearSection.tsx`, รวม Klook DACH cards `klook-dach-*` บน `/de` โดยคง `DISABLED_GEAR_MERCHANTS`), Redirect routes (`src/app/go/[code]`, `src/app/go/gear`, `src/app/d/[code]`)
 - **Link / Tag Rules:** ห้ามลบหรือแก้พารามิเตอร์ Affiliate ID / Tracking Link เดิมโดยไม่ได้รับอนุญาต
 
 ## SEO & Content Structure
-- หน้า Popular Route Guides และ FAQ ต้องคงโครงสร้าง Heading (H1-H3) และ Schema เดิมไว้
+- หน้า Popular Route Guides และ FAQ ต้องคงโครงสร้าง Heading (H1-H3) และ Schema เดิมไว้บน TH/EN และขยายคู่ขนานสู่ `/de`, `/de/flights/[slug]` (`FRA->BKK`, `MUC->HKT`, `ZRH->BKK`, `VIE->BKK`, `FRA->TYO`), `/de/blog`, `/de/impressum`, `/de/datenschutz`
 
 ## Facebook & Post Scheduler
 - **Core Files:** `src/lib/social-scheduler.ts`, `src/lib/facebook-social.ts`, `src/components/AdminFacebookPanel.tsx`, `src/app/api/admin/social/daily-deal/route.ts`
@@ -40,7 +40,7 @@
 
 ### 4. Topic Cluster & Internal Linking
 - โครงสร้าง **Hub-and-Spoke**: บทความหนึ่งต้องมี **Internal Link (`[label](/...)`) อย่างน้อย 2 ลิงก์** ชี้ไปยังหน้ารวม/บทความ/Route Guide ที่เกี่ยวข้องใน FareTarget ด้วย Anchor Text ที่สื่อความหมายชัดเจน
-- เชื่อมโยงสลับภาษา (`th`, `en`, `x-default`) ผ่าน `translation_group_id` และ Render `hreflang` + `canonical` ที่ปราศจาก Query Parameters
+- เชื่อมโยงสลับภาษา (`th`, `en`, `de`, `x-default`) ผ่าน `translation_group_id` และ Render `hreflang` + `canonical` ที่ปราศจาก Query Parameters (รวมใน `sitemap.ts`)
 
 ### 5. Infographic & Visual Standards (Zero Raw Emojis)
 - ห้ามใช้ Raw Emoji ในหัวข้อ เนื้อหา CTA และสเปก Infographic ทุกประเภท ให้ใช้ไอคอน SVG เส้นสีเดียว (`--ot-*`) เท่านั้น

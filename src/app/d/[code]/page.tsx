@@ -3,25 +3,31 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
 import { TrackedAffiliateLink, TrackedSeoLink } from "@/components/TrackedLinks";
+import { FALLBACK_EXCHANGE_RATES, formatPrice, normalizeCurrency } from "@/lib/currency";
 import { getDealByShareCode } from "@/lib/deals-store";
 import { getBangkokTodayIso } from "@/lib/validation";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ code: string }>;
+  searchParams?: Promise<{ curr?: string }>;
 }): Promise<Metadata> {
   const { code } = await params;
+  const sp = (searchParams ? await searchParams : {}) || {};
   const deal = await getDealByShareCode(code);
   if (!deal) {
     return { title: "Deal Not Found" };
   }
+  const dealCurr = deal.currency || "THB";
+  const dispCurr = normalizeCurrency(sp.curr) || dealCurr;
   const priceStr = deal.reference_price
-    ? `${deal.reference_price.toLocaleString("en-US")} THB`
+    ? formatPrice(deal.reference_price, dispCurr, "en", FALLBACK_EXCHANGE_RATES, dealCurr)
     : "";
   const title = `${deal.origin} ➔ ${deal.city_name} (${deal.dest_iata}) ${priceStr} • FareTarget`;
   const desc = `${deal.dep_date}${deal.ret_date ? ` - ${deal.ret_date}` : ""} • ${deal.airline_summary} • ${deal.stops_label}`;
-  const ogImg = `/api/og/${code}.png?v=3`;
+  const ogImg = `/api/og/${code}.png?v=3&curr=${dealCurr}`;
 
   return {
     title,
@@ -54,8 +60,10 @@ export default async function ShareDealPage({
     redirect("/");
   }
 
-  const curr = (sp.curr || "THB").toUpperCase();
-  const lang = (sp.lang || "th").toLowerCase() === "en" ? "en" : "th";
+  const dealCurr = deal.currency || "THB";
+  const curr = normalizeCurrency(sp.curr) || dealCurr;
+  const langParam = (sp.lang || "th").toLowerCase();
+  const lang = langParam === "en" ? "en" : langParam === "de" ? "de" : "th";
 
   // Redirect expired ticket deals (departure date passed in Bangkok timezone)
   // to homepage with origin & destination pre-filled (without auto-scan)
@@ -65,19 +73,32 @@ export default async function ShareDealPage({
       origin: deal.origin,
       dest: deal.dest_iata,
       curr,
-      lang,
     });
-    redirect(`/?${qs.toString()}`);
+    if (lang === "en") qs.set("lang", "en");
+    redirect(`${lang === "de" ? "/de" : "/"}?${qs.toString()}`);
   }
   const adults = Math.max(1, Number(sp.adults || 1));
   const children = Math.max(0, Number(sp.children || 0));
   const isTh = lang === "th";
+  const isDe = lang === "de";
 
   const priceStr = deal.reference_price
-    ? `${deal.reference_price.toLocaleString("en-US")} THB`
+    ? formatPrice(
+        deal.reference_price,
+        curr,
+        lang,
+        FALLBACK_EXCHANGE_RATES,
+        dealCurr
+      )
     : isTh
       ? "ดูราคาล่าสุด"
-      : "Check live fare";
+      : isDe
+        ? "Aktuellen Preis prüfen"
+        : "Check live fare";
+
+  const searchHomeHref = isDe
+    ? `/de?origin=${encodeURIComponent(deal.origin)}&dest=${encodeURIComponent(deal.dest_iata)}&curr=${encodeURIComponent(curr)}&auto=1`
+    : `/?origin=${encodeURIComponent(deal.origin)}&dest=${encodeURIComponent(deal.dest_iata)}${lang === "en" ? "&lang=en" : ""}&curr=${encodeURIComponent(curr)}&auto=1`;
 
   const avGoHref = `/go/${code}?p=aviasales&src=share_page&curr=${encodeURIComponent(curr)}&lang=${lang}&adults=${adults}&children=${children}`;
   const gfGoHref = `/go/${code}?p=google&src=share_page&curr=${encodeURIComponent(curr)}&lang=${lang}`;
@@ -96,7 +117,7 @@ export default async function ShareDealPage({
       }}
     >
       <div style={{ marginBottom: 18 }}>
-        <Link href="/" className="ta-brand">
+        <Link href={isDe ? "/de" : lang === "en" ? "/?lang=en" : "/"} className="ta-brand">
           <TargetAirLogo size={32} />
           <span>
             FARE<strong>TARGET</strong>
@@ -140,13 +161,15 @@ export default async function ShareDealPage({
         <div style={{ fontSize: 34, fontWeight: 800, color: "#16A34A", marginBottom: 6 }}>
           {priceStr}{" "}
           <span style={{ fontSize: 14, color: "#64748B", fontWeight: 500 }}>
-            {isTh ? "/ ท่าน (ราคาอ้างอิง)" : "/ adult (est. cache)"}
+            {isTh ? "/ ท่าน (ราคาอ้างอิง)" : isDe ? "/ Person (Richtpreis)" : "/ adult (est. cache)"}
           </span>
         </div>
         <p style={{ fontSize: 12, color: "#64748B", margin: "0 0 20px" }}>
           {isTh
             ? "ราคาอ้างอิงจากแคชล่าสุด กดปุ่ม Aviasales หรือ Google Flights เพื่อดูราคาสด ณ ปัจจุบัน"
-            : "Reference fare from recent cache; click Aviasales or Google Flights for live lowest prices."}
+            : isDe
+              ? "Richtpreis aus dem aktuellen Cache – klicke auf Aviasales oder Google Flights für aktuelle Live-Preise."
+              : "Reference fare from recent cache; click Aviasales or Google Flights for live lowest prices."}
         </p>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
@@ -162,7 +185,7 @@ export default async function ShareDealPage({
             shareCode={code}
             href={gfGoHref}
             target="_blank"
-            rel="sponsored nofollow noopener noreferrer"
+            rel="nofollow noopener noreferrer"
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -219,7 +242,7 @@ export default async function ShareDealPage({
           origin={deal.origin}
           destination={deal.dest_iata}
           slug={code}
-          href={`/?origin=${encodeURIComponent(deal.origin)}&dest=${encodeURIComponent(deal.dest_iata)}&auto=1`}
+          href={searchHomeHref}
           style={{
             display: "block",
             textAlign: "center",
@@ -235,7 +258,9 @@ export default async function ShareDealPage({
         >
           {isTh
             ? "🔍 สแกนวันเดินทางอื่น ๆ ของเส้นทางนี้ด้วย FareTarget"
-            : "🔍 Scan more dates for this route on FareTarget"}
+            : isDe
+              ? "Weitere Reisedaten für diese Strecke auf FareTarget scannen"
+              : "🔍 Scan more dates for this route on FareTarget"}
         </TrackedSeoLink>
       </main>
     </div>

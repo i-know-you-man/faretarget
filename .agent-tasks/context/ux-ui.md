@@ -62,8 +62,10 @@
 - **Cover Preview & `[scan ...]` CTA Banner (`BlogArticleRenderer.tsx`, `blog-markdown.ts`, `AdminBlogStudio.tsx`):**
   - รูปตัวอย่างปกใน `รูปปก & อัปโหลดสื่อ` (`.ta-ed-cover-thumb`) ต้องอยู่ใน normal flow ภายในกรอบ `overflow: hidden` อัตราส่วน `16:9` (`144×80px` บน Desktop) และจำกัด `<img>` ด้วย `width: 100%; height: 100%; object-fit: cover; display: block;` ห้ามใช้ `absolute` หรือล้นเป็นพื้นหลัง
   - Shortcode `[scan origin="..." dest="..." label="..."]` (ทั้งแบบแยกบรรทัดเดี่ยวและแบบแทรกท้ายย่อหน้า) ต้องถูกแปลงเป็น Scan CTA Banner Box เต็มความกว้างโทน `--ot-navy` (`#0A192F`) + ปุ่ม `--ot-emerald` (`#36CE66`) พร้อม SVG icon ล้วน (zero raw emojis)
-- **Auto TH/EN Localization:** แปลงรหัสระบบ (`BKK,DMK`, `COUNTRY_JP`, `METRO_TYO`, `Transit 1 stop`, วันที่ ISO) เป็นชื่อเมือง/ประเทศและข้อความภาษาไทยหรืออังกฤษอัตโนมัติตามภาษาบทความ (`src/lib/blog-visual-labels.ts`)
+- **Auto TH/EN/DE Localization:** แปลงรหัสระบบ (`BKK,DMK`, `FRA`, `MUC`, `ZRH`, `VIE`, `COUNTRY_JP`, `METRO_TYO`, `Transit 1 stop`, วันที่ ISO) เป็นชื่อเมือง/ประเทศและข้อความภาษาไทย อังกฤษ หรือเยอรมันอัตโนมัติตามภาษาบทความ (`src/lib/blog-visual-labels.ts`) พร้อมแสดงสกุลเงิน `EUR` (`€`) สำหรับบทความภาษา `de`
 - **SEO & Google Discover (`1200×630` Cover / `1200×675` Infographic):** ความกว้าง `>= 1200px`, ชื่อไฟล์ PNG และ `alt` text ใช้คำเรียกเส้นทางที่เป็นธรรมชาติ ปราศจากรหัสระบบดิบ
 
 ## UI Notes / Recent Decisions
 - ยึดตาม Mockup/Screenshot ที่มีเครื่องหมายกำกับเป็นหลัก ห้ามปรับสไตล์ส่วนอื่นนอกเหนือจากที่สั่ง
+- **Currency & Language Switcher Decoupled (`2026-12-11`):** `<CurrencySwitcher />` (`THB / EUR / CHF / USD`) แยกอิสระจาก `<LanguageSwitcher />` (`TH / EN / DE`) บน Desktop Navbar และใช้ `.ta-globe-lang-grid` (3 คอลัมน์) + `.ta-globe-curr-grid` (4 คอลัมน์) ใน Mobile Globe Drawer รวมถึง `.ta-curr-light-select` บนหน้านอก Hero
+- **German DACH Experience (`/de/*`):** หน้า `/de` ใช้ Copy ภาษาเยอรมัน (ปลอด raw emoji), ตั้ง origin เริ่มต้นตาม DACH (`FRA`/`ZRH`/`VIE`), แสดง Klook DACH Travel Gear Cards (คง `DISABLED_GEAR_MERCHANTS`), จัดลำดับคู่มือเส้นทาง DACH (`FRA-BKK`, `MUC-HKT`, `ZRH-BKK`, `VIE-BKK`, `FRA-TYO`) ขึ้นก่อน และเชื่อม Footer ไปยัง `/de/impressum` และ `/de/datenschutz`

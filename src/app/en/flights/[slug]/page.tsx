@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SeoFlightGuideView } from "@/components/SeoFlightGuideView";
 import { buildFlightGuideMetadata } from "@/lib/blog-i18n";
+import { resolveServerCurrencyState } from "@/lib/currency-server";
 import { getDynamicRouteGuideBySlug } from "@/lib/route-guides-live";
 import { getSeoRouteBySlug } from "@/lib/seo-routes";
 
@@ -25,10 +26,17 @@ export default async function EnglishSeoFlightGuidePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const guide = await getDynamicRouteGuideBySlug(slug);
+  const resolvedCurr = await resolveServerCurrencyState({ routeLocale: "en" });
+  const guide = await getDynamicRouteGuideBySlug(slug, resolvedCurr.currency);
   if (!guide) {
     notFound();
   }
 
-  return <SeoFlightGuideView guide={guide} lang="en" />;
+  return (
+    <SeoFlightGuideView
+      guide={guide}
+      lang="en"
+      initialCurrency={resolvedCurr.currency}
+    />
+  );
 }

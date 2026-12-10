@@ -1,11 +1,13 @@
 import React from "react";
 import Link from "next/link";
+import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ArticleShareBar } from "@/components/ArticleShareBar";
 import { AdSlot } from "@/components/AdSlot";
 import { BlogArticleRenderer } from "@/components/BlogArticleRenderer";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
 import { EmailSubscribeWidget } from "@/components/EmailSubscribeWidget";
+import { SiteFooter } from "@/components/SiteFooter";
 import { TrackedSeoLink } from "@/components/TrackedLinks";
 import {
   BLOG_COPY,
@@ -18,12 +20,13 @@ import {
 } from "@/lib/blog-i18n";
 import { decodeHtmlEntities, extractTocFromBlocks, parseBlogMarkdown } from "@/lib/blog-markdown";
 import { extractAllFaqItems } from "@/lib/blog-seo-audit";
-import type { BlogPost } from "@/lib/blog-types";
+import type { BlogLangCode, BlogPost } from "@/lib/blog-types";
 
 function formatPublishDate(iso: string | null, lang: BlogLang): string {
   if (!iso) return "";
   try {
-    return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "th-TH", {
+    const loc = lang === "de" ? "de-DE" : lang === "en" ? "en-US" : "th-TH";
+    return new Intl.DateTimeFormat(loc, {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -37,15 +40,16 @@ export function BlogPostDetailView({
   lang,
   post,
   alternatePost,
+  alternates,
   relatedPosts,
 }: {
   lang: BlogLang;
   post: BlogPost;
   alternatePost: BlogPost | null;
+  alternates?: Partial<Record<BlogLangCode, BlogPost>>;
   relatedPosts: BlogPost[];
 }) {
   const copy = BLOG_COPY[lang];
-  const otherLang: BlogLang = lang === "en" ? "th" : "en";
   const blogIndexHref = getBlogIndexPath(lang);
   const homeHref = getHomeScanPath(lang);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://faretarget.com").replace(/\/+$/, "");
@@ -54,9 +58,14 @@ export function BlogPostDetailView({
   const blocks = parseBlogMarkdown(post.content_markdown);
   const toc = extractTocFromBlocks(blocks);
 
-  const switchHref = alternatePost
-    ? getBlogPostPath(otherLang, alternatePost.slug)
-    : getBlogIndexPath(otherLang);
+  const altMap: Partial<Record<BlogLangCode, BlogPost>> = {
+    ...(alternates || {}),
+    ...(alternatePost ? { [alternatePost.lang]: alternatePost } : {}),
+  };
+  const hasAnyAlternate = Boolean(altMap.th || altMap.en || altMap.de);
+  const thHref = lang === "th" ? postPath : altMap.th ? getBlogPostPath("th", altMap.th.slug) : getBlogIndexPath("th");
+  const enHref = lang === "en" ? postPath : altMap.en ? getBlogPostPath("en", altMap.en.slug) : getBlogIndexPath("en");
+  const deHref = lang === "de" ? postPath : altMap.de ? getBlogPostPath("de", altMap.de.slug) : getBlogIndexPath("de");
 
   const articleLd = {
     "@context": "https://schema.org",
@@ -128,11 +137,16 @@ export function BlogPostDetailView({
               </span>
             </Link>
             <div className="ta-topnav-right">
-              {alternatePost && (
+              <CurrencySwitcher />
+              {hasAnyAlternate && (
                 <LanguageSwitcher
-                  lang={lang === "en" ? "en" : "th"}
-                  thHref={lang === "en" ? switchHref : postPath}
-                  enHref={lang === "en" ? postPath : switchHref}
+                  lang={lang}
+                  thHref={thHref}
+                  enHref={enHref}
+                  deHref={deHref}
+                  showTh={lang === "th" || Boolean(altMap.th)}
+                  showEn={lang === "en" || Boolean(altMap.en)}
+                  showDe={lang === "de" || Boolean(altMap.de)}
                 />
               )}
               <Link
@@ -271,9 +285,11 @@ export function BlogPostDetailView({
                 </div>
                 <div style={{ fontSize: "0.98rem", fontWeight: 700, color: "#0A192F" }}>
                   {decodeHtmlEntities(post.cta_label || "") ||
-                    (lang === "en"
-                      ? `Scan ${ctaOriginLabel} ➔ ${ctaDestLabel} Fares`
-                      : `สแกนตั๋ว ${ctaOriginLabel} ➔ ${ctaDestLabel}`)}
+                    (lang === "de"
+                      ? `Flüge ${ctaOriginLabel} ➔ ${ctaDestLabel} vergleichen`
+                      : lang === "en"
+                        ? `Scan ${ctaOriginLabel} ➔ ${ctaDestLabel} Fares`
+                        : `สแกนตั๋ว ${ctaOriginLabel} ➔ ${ctaDestLabel}`)}
                 </div>
               </div>
               <TrackedSeoLink
@@ -304,7 +320,7 @@ export function BlogPostDetailView({
           {/* Minimal Social Share Bar */}
           <ArticleShareBar
             title={post.h1}
-            url={`https://faretarget.com${lang === "en" ? `/en/blog/${post.slug}` : `/blog/${post.slug}`}`}
+            url={`${siteUrl}${postPath}`}
             lang={lang}
           />
 
@@ -422,8 +438,10 @@ export function BlogPostDetailView({
         <EmailSubscribeWidget
           sourcePage="blog"
           defaultRegion="all"
-          locale={lang === "en" ? "en" : "th"}
+          locale={lang}
         />
+
+        <SiteFooter lang={lang} />
       </main>
     </div>
   );

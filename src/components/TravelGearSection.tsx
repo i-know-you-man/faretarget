@@ -10,6 +10,7 @@ import {
   findGearProvinceBySlug,
   GEAR_MERCHANT_META,
   GEAR_REGIONS,
+  getLocalizedGearText,
   resolveGearContextFromFlightCode,
   resolveWaterfallGearCards,
   searchGearProvinces,
@@ -22,11 +23,11 @@ import {
 import type { CurrencyCode, LangCode } from "@/lib/types";
 
 const COUNTRY_TABS = [
-  { id: "TH", code: "TH", th: "เที่ยวไทย", en: "Thailand" },
-  { id: "JP", code: "JP", th: "ญี่ปุ่น", en: "Japan" },
-  { id: "KR", code: "KR", th: "เกาหลี", en: "Korea" },
-  { id: "VN", code: "VN", th: "เวียดนาม", en: "Vietnam" },
-  { id: "OTHER", code: "", th: "อื่นๆ", en: "More" },
+  { id: "TH", code: "TH", th: "เที่ยวไทย", en: "Thailand", de: "Thailand" },
+  { id: "JP", code: "JP", th: "ญี่ปุ่น", en: "Japan", de: "Japan" },
+  { id: "KR", code: "KR", th: "เกาหลี", en: "Korea", de: "Korea" },
+  { id: "VN", code: "VN", th: "เวียดนาม", en: "Vietnam", de: "Vietnam" },
+  { id: "OTHER", code: "", th: "อื่นๆ", en: "More", de: "Weitere" },
 ];
 
 export function TravelGearSection({
@@ -43,6 +44,7 @@ export function TravelGearSection({
   rates?: Record<string, number>;
 }) {
   const isTh = lang === "th";
+  const isDe = lang === "de";
 
   const initialCtx = useMemo(
     () => resolveGearContextFromFlightCode(contextDestCode),
@@ -254,18 +256,26 @@ export function TravelGearSection({
   const sectionHeading = activeProvince
     ? isTh
       ? `แพ็กเกจท่องเที่ยวและบริการเสริม: ${activeProvince.nameTh} (${activeProvince.regionNameTh})`
-      : `Travel Packages & Essentials: ${activeProvince.nameEn} (${activeProvince.regionNameEn})`
+      : isDe
+        ? `Reise-Extras & Transfers: ${activeProvince.nameEn}`
+        : `Travel Packages & Essentials: ${activeProvince.nameEn} (${activeProvince.regionNameEn})`
     : isTh
       ? "แพ็กเกจท่องเที่ยวและบริการเสริมแยกตามภูมิภาค / จังหวัด"
-      : "Travel Packages & Essentials by Region";
+      : isDe
+        ? "Reise-Extras, eSIM & Transfers nach Zielregion"
+        : "Travel Packages & Essentials by Region";
 
   const contextPillText = activeProvince
     ? isTh
       ? `คัดเฉพาะ: ${activeProvince.nameTh} (${activeProvince.iata})`
-      : `Matched: ${activeProvince.nameEn} (${activeProvince.iata})`
+      : isDe
+        ? `Passend für: ${activeProvince.nameEn} (${activeProvince.iata})`
+        : `Matched: ${activeProvince.nameEn} (${activeProvince.iata})`
     : isTh
       ? "ปรับตามภูมิภาคอัตโนมัติ"
-      : "Region Auto-Match";
+      : isDe
+        ? "Automatisch nach Zielregion"
+        : "Region Auto-Match";
 
   return (
     <section className="ta-gear-section" aria-labelledby="ta-gear-heading">
@@ -326,7 +336,7 @@ export function TravelGearSection({
                   <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                 </svg>
               )}
-              <span>{isTh ? tab.th : tab.en}</span>
+              <span>{isTh ? tab.th : isDe ? tab.de : tab.en}</span>
             </button>
           ))}
         </div>
@@ -357,7 +367,9 @@ export function TravelGearSection({
             placeholder={
               isTh
                 ? "พิมพ์ชื่อจังหวัด/เมือง (เช่น น่าน, ตรัง, โตเกียว)..."
-                : "Search province or city (e.g. Phuket, Nan, Tokyo)..."
+                : isDe
+                  ? "Stadt oder Reiseziel suchen (z. B. Bangkok, Phuket, Tokio)..."
+                  : "Search province or city (e.g. Phuket, Nan, Tokyo)..."
             }
             onFocus={() => setDropdownOpen(true)}
             onBlur={() => setTimeout(() => setDropdownOpen(false), 180)}
@@ -365,7 +377,7 @@ export function TravelGearSection({
               setQuery(e.target.value);
               setDropdownOpen(true);
             }}
-            aria-label={isTh ? "ค้นหาจังหวัดหรือเมือง" : "Search province or city"}
+            aria-label={isTh ? "ค้นหาจังหวัดหรือเมือง" : isDe ? "Reiseziel suchen" : "Search province or city"}
           />
 
           {dropdownOpen && (
@@ -374,7 +386,9 @@ export function TravelGearSection({
                 <div style={{ padding: "10px 12px", fontSize: "0.78rem", color: "#64748B" }}>
                   {isTh
                     ? `ไม่พบ "${query}" ในรายการ — เลือกจังหวัดใกล้เคียงจากแถบด้านล่างได้`
-                    : `No exact match for "${query}"`}
+                    : isDe
+                      ? `Keine Treffer für „${query}“`
+                      : `No exact match for "${query}"`}
                 </div>
               ) : (
                 dropdownMatches.map((p) => {
@@ -440,13 +454,15 @@ export function TravelGearSection({
           <select
             value={regionSlug}
             onChange={(e) => handleSelectRegion(e.target.value)}
-            aria-label={isTh ? "เลือกภูมิภาค" : "Select region"}
+            aria-label={isTh ? "เลือกภูมิภาค" : isDe ? "Region wählen" : "Select region"}
             className="ta-gear-select"
           >
-            <option value="ALL">{isTh ? "ภูมิภาค: ทุกภูมิภาค" : "Region: All Regions"}</option>
+            <option value="ALL">
+              {isTh ? "ภูมิภาค: ทุกภูมิภาค" : isDe ? "Region: Alle Regionen" : "Region: All Regions"}
+            </option>
             {thRegions.map((r) => (
               <option key={r.slug} value={r.slug}>
-                {isTh ? `ภูมิภาค: ${r.nameTh}` : `Region: ${r.nameEn}`}
+                {isTh ? `ภูมิภาค: ${r.nameTh}` : isDe ? `Region: ${r.nameEn}` : `Region: ${r.nameEn}`}
               </option>
             ))}
           </select>
@@ -455,22 +471,21 @@ export function TravelGearSection({
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value as GearCategory | "all")}
-          aria-label={isTh ? "กรองหมวดหมู่บริการ" : "Filter service category"}
+          aria-label={isTh ? "กรองหมวดหมู่บริการ" : isDe ? "Kategorie filtern" : "Filter service category"}
           className="ta-gear-select"
         >
-          <option value="all">{isTh ? "หมวด: ทุกหมวดบริการ" : "Category: All"}</option>
-          <option value="klook">{isTh ? "ทัวร์ & กิจกรรม (Klook)" : "Tours & Passes (Klook)"}</option>
-          <option value="transfer">{isTh ? "รถรับส่ง / เรือ (12Go)" : "Transfers & Ferries (12Go)"}</option>
-          <option value="esim">{isTh ? "ซิม / eSIM (Airalo)" : "SIM / eSIM (Airalo)"}</option>
-          <option value="insurance">{isTh ? "ประกันเดินทาง (EKTA)" : "Travel Insurance (EKTA)"}</option>
-          <option value="gear">{isTh ? "อุปกรณ์เดินทาง & เลานจ์" : "Travel Gear & Lounges"}</option>
+          <option value="all">{isTh ? "หมวด: ทุกหมวดบริการ" : isDe ? "Kategorie: Alle" : "Category: All"}</option>
+          <option value="klook">{isTh ? "ทัวร์ & กิจกรรม (Klook)" : isDe ? "Touren & Pässe (Klook)" : "Tours & Passes (Klook)"}</option>
+          <option value="esim">{isTh ? "eSIM & เน็ตต่างประเทศ" : isDe ? "5G eSIM & Daten" : "Travel eSIM & Data"}</option>
+          <option value="transfer">{isTh ? "รถรับส่งสนามบิน & เรือ" : isDe ? "Transfers & Fähren" : "Transfers & Ferries"}</option>
+          <option value="gear">{isTh ? "อุปกรณ์เดินทาง & เลานจ์" : isDe ? "Reise-Extras & Lounges" : "Travel Gear & Lounges"}</option>
         </select>
       </div>
 
       {/* Row 3: Province Quick Chips */}
       <div className="ta-gear-chip-row" style={{ marginBottom: 14 }}>
         <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#64748B" }}>
-          {isTh ? "จังหวัด/เมือง:" : "City:"}
+          {isTh ? "จังหวัด/เมือง:" : isDe ? "Zielort:" : "City:"}
         </span>
         {visibleProvinces.map((p) => {
           const active = provinceSlug === p.slug;
@@ -511,32 +526,39 @@ export function TravelGearSection({
         >
           {isTh
             ? "ไม่พบรายการในหมวดหมู่นี้ ลองเลือก 'ทุกหมวดบริการ'"
-            : "No items in this category. Try selecting 'All Categories'."}
+            : isDe
+              ? "Keine Angebote in dieser Kategorie. Wähle „Kategorie: Alle“."
+              : "No items in this category. Try selecting 'All Categories'."}
         </div>
       ) : (
         <div className="ta-gear-grid">
           {resolvedCards.map((card) => {
-            const title = isTh ? card.title_th : card.title_en || card.title_th;
-            const rawSubtitle = isTh ? card.subtitle_th : card.subtitle_en || card.subtitle_th;
+            const locText = getLocalizedGearText(card, lang);
+            const title = locText.title;
+            const rawSubtitle = locText.subtitle;
             const subtitle =
-              card.slug === "klook-japan-shinkansen-usj"
+              card.slug === "klook-japan-shinkansen-usj" && !isDe
                 ? rawSubtitle
                     .replace(/\s*NRT\/KIX\s*/g, " ")
                     .replace(/\bat Narita\/Kansai airports/gi, "for airport express trains")
                     .replace(/\s{2,}/g, " ")
                     .trim()
                 : rawSubtitle;
-            const badge = isTh ? card.badge_th : card.badge_en || card.badge_th;
-            const rawCta = isTh ? card.cta_th : card.cta_en || card.cta_th;
+            const badge = locText.badge;
+            const rawCta = locText.cta;
             const cta =
-              card.slug === "klook-japan-shinkansen-usj"
+              card.slug === "klook-japan-shinkansen-usj" && !isDe
                 ? rawCta
                     .replace(/\s*Klook\s*/gi, " ")
                     .replace(/Explore on\s*↗/i, "View Packages ↗")
                     .replace(/\s{2,}/g, " ")
                     .trim()
                 : rawCta;
-            const matchLabel = isTh ? card.matchLabelTh : card.matchLabelEn;
+            const matchLabel = isTh
+              ? card.matchLabelTh
+              : isDe
+                ? card.matchLabelDe || card.matchLabelEn
+                : card.matchLabelEn;
             const href = buildCardHref(card);
             const showPrice =
               card.merchant !== "amazon" &&
@@ -633,10 +655,14 @@ export function TravelGearSection({
                       {showPrice
                         ? isTh
                           ? `เริ่มต้น ~${formatPrice(card.price_hint_thb, currency, lang, rates)}`
-                          : `From ~${formatPrice(card.price_hint_thb, currency, lang, rates)}`
+                          : isDe
+                            ? `Ab ca. ${formatPrice(card.price_hint_thb, currency, lang, rates)}`
+                            : `From ~${formatPrice(card.price_hint_thb, currency, lang, rates)}`
                         : isTh
                           ? "เช็กราคาล่าสุด"
-                          : "Check live price"}
+                          : isDe
+                            ? "Live-Preis prüfen"
+                            : "Check live price"}
                     </span>
                   </div>
 
@@ -674,13 +700,19 @@ export function TravelGearSection({
         <span>
           {isTh
             ? "ลิงก์พันธมิตร (Affiliate): FareTarget อาจได้รับค่าคอมมิชชันเมื่อจองผ่านพาร์ทเนอร์โดยไม่เพิ่มราคาของคุณ"
-            : "Affiliate disclosure: FareTarget may earn a commission from partner bookings at no extra cost to you."}
+            : isDe
+              ? "Affiliate-Hinweis: Bei Buchung über Partnerlinks erhält FareTarget ggf. eine Provision ohne Aufpreis für dich."
+              : "Affiliate disclosure: FareTarget may earn a commission from partner bookings at no extra cost to you."}
         </span>
         <Link
-          href="/affiliate-disclosure"
+          href={isDe ? "/de/impressum" : "/affiliate-disclosure"}
           style={{ color: "#0284C7", fontWeight: 700, textDecoration: "none" }}
         >
-          {isTh ? "รายละเอียด Affiliate Disclosure →" : "Affiliate Disclosure →"}
+          {isTh
+            ? "รายละเอียด Affiliate Disclosure →"
+            : isDe
+              ? "Impressum & Partner-Hinweis →"
+              : "Affiliate Disclosure →"}
         </Link>
       </div>
     </section>

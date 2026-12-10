@@ -132,7 +132,8 @@ function buildFallbackInfographic(params: {
   benchmarks: FlightBenchmarkSummary;
 }): InfographicSpec {
   const { benchmarks, category, topic } = params;
-  const lang: VisualLang = params.lang === "en" ? "en" : "th";
+  const lang: VisualLang =
+    params.lang === "en" ? "en" : params.lang === "de" ? "de" : "th";
   const offers = benchmarks.topOffers || [];
   const origName = localizePlaceLabel(benchmarks.origin, lang) || benchmarks.origin;
   const destName = localizePlaceLabel(benchmarks.dest, lang) || benchmarks.dest;
@@ -162,21 +163,29 @@ function buildFallbackInfographic(params: {
             ? `Flight Price Comparison: ${origName} → ${destName}`
             : `เทียบราคาตั๋ว ${origName} → ${destName}`,
         subtitle:
-          lang === "en"
-            ? `Lowest fares around ${depDateHuman} (±3 days)`
-            : `สำรวจราคาเริ่มต้นช่วง ${depDateHuman} (±3 วัน)`,
+          lang === "de"
+            ? `Günstigste Tarife rund um ${depDateHuman} (±3 Tage)`
+            : lang === "en"
+              ? `Lowest fares around ${depDateHuman} (±3 days)`
+              : `สำรวจราคาเริ่มต้นช่วง ${depDateHuman} (±3 วัน)`,
         altText:
-          lang === "en"
-            ? `Flight price comparison chart from ${origName} to ${destName} starting from ${minP.toLocaleString("en-US")} THB`
-            : `อินโฟกราฟิกเปรียบเทียบราคาตั๋วเครื่องบิน ${origName} ไป ${destName} เริ่มต้น ${minP.toLocaleString("en-US")} บาท`,
+          lang === "de"
+            ? `Flugpreisvergleich von ${origName} nach ${destName} ab ca. ${(minP >= 2500 ? Math.round(minP * 0.027) : minP).toLocaleString("de-DE")} EUR`
+            : lang === "en"
+              ? `Flight price comparison chart from ${origName} to ${destName} starting from ${minP.toLocaleString("en-US")} THB`
+              : `อินโฟกราฟิกเปรียบเทียบราคาตั๋วเครื่องบิน ${origName} ไป ${destName} เริ่มต้น ${minP.toLocaleString("en-US")} บาท`,
         verdictLabel:
-          lang === "en"
+          lang === "de"
             ? diff > 0
-              ? `Top option saves up to ${diff.toLocaleString("en-US")} THB/pax`
-              : `Best starting fare at ${minP.toLocaleString("en-US")} THB`
-            : diff > 0
-              ? `ตัวเลือกอันดับ 1 ประหยัดสูงสุด ${diff.toLocaleString("en-US")} บาท/ท่าน`
-              : `ราคาเริ่มต้นคุ้มที่สุด ${minP.toLocaleString("en-US")} บาท`,
+              ? `Top-Option spart bis zu ${(diff >= 2500 ? Math.round(diff * 0.027) : Math.max(10, Math.round(diff * 0.027))).toLocaleString("de-DE")} EUR pro Person`
+              : `Bestpreis ab ca. ${(minP >= 2500 ? Math.round(minP * 0.027) : minP).toLocaleString("de-DE")} EUR`
+            : lang === "en"
+              ? diff > 0
+                ? `Top option saves up to ${diff.toLocaleString("en-US")} THB/pax`
+                : `Best starting fare at ${minP.toLocaleString("en-US")} THB`
+              : diff > 0
+                ? `ตัวเลือกอันดับ 1 ประหยัดสูงสุด ${diff.toLocaleString("en-US")} บาท/ท่าน`
+                : `ราคาเริ่มต้นคุ้มที่สุด ${minP.toLocaleString("en-US")} บาท`,
         footerNote: "faretarget.com",
         bars,
       },
@@ -193,20 +202,28 @@ function buildFallbackInfographic(params: {
         eyebrow: "ROUTE COMPARISON",
         title: topic.slice(0, 92),
         subtitle:
-          lang === "en"
-            ? `Compare airports, transit times, and estimated fares (${depDateHuman})`
-            : `เทียบจุดเด่น สนามบินต้นทาง-ปลายทาง และราคาประมาณการ (${depDateHuman})`,
+          lang === "de"
+            ? `Flughäfen, Flugzeiten und Richtpreise im Vergleich (${depDateHuman})`
+            : lang === "en"
+              ? `Compare airports, transit times, and estimated fares (${depDateHuman})`
+              : `เทียบจุดเด่น สนามบินต้นทาง-ปลายทาง และราคาประมาณการ (${depDateHuman})`,
         altText:
-          lang === "en"
-            ? `Flight route comparison infographic for ${origName} to ${destName}`
-            : `อินโฟกราฟิกเปรียบเทียบทางเลือกการบิน ${origName} ไป ${destName}`,
+          lang === "de"
+            ? `Routen- und Preisvergleichs-Infografik für ${origName} nach ${destName}`
+            : lang === "en"
+              ? `Flight route comparison infographic for ${origName} to ${destName}`
+              : `อินโฟกราฟิกเปรียบเทียบทางเลือกการบิน ${origName} ไป ${destName}`,
         verdictLabel: first?.priceThb
-          ? lang === "en"
-            ? `Best value right now: ${localizePlaceLabel(first.origin, lang)} → ${localizePlaceLabel(first.destIata, lang, { includeCode: true })} ~${first.priceThb.toLocaleString("en-US")} THB`
-            : `คุ้มค่าสุดตอนนี้: ${localizePlaceLabel(first.origin, lang)} → ${localizePlaceLabel(first.destIata, lang, { includeCode: true })} ~${first.priceThb.toLocaleString("en-US")} บาท`
-          : lang === "en"
-            ? "Scan 2 rows simultaneously on FareTarget for live fare gaps"
-            : "สแกน 2 แถวพร้อมกันบน FareTarget เพื่อดูส่วนต่างเรียลไทม์",
+          ? lang === "de"
+            ? `Aktueller Bestpreis: ${localizePlaceLabel(first.origin, lang)} → ${localizePlaceLabel(first.destIata, lang, { includeCode: true })} ca. ${(first.priceThb >= 2500 ? Math.round(first.priceThb * 0.027) : first.priceThb).toLocaleString("de-DE")} EUR`
+            : lang === "en"
+              ? `Best value right now: ${localizePlaceLabel(first.origin, lang)} → ${localizePlaceLabel(first.destIata, lang, { includeCode: true })} ~${first.priceThb.toLocaleString("en-US")} THB`
+              : `คุ้มค่าสุดตอนนี้: ${localizePlaceLabel(first.origin, lang)} → ${localizePlaceLabel(first.destIata, lang, { includeCode: true })} ~${first.priceThb.toLocaleString("en-US")} บาท`
+          : lang === "de"
+            ? "Auf FareTarget 2 Routen gleichzeitig im ±3-Tage-Radar vergleichen"
+            : lang === "en"
+              ? "Scan 2 rows simultaneously on FareTarget for live fare gaps"
+              : "สแกน 2 แถวพร้อมกันบน FareTarget เพื่อดูส่วนต่างเรียลไทม์",
         footerNote: "faretarget.com",
         leftColumn: {
           badge: "OPTION A • BEST VALUE",
@@ -215,14 +232,25 @@ function buildFallbackInfographic(params: {
             : lang === "en"
               ? "Bangkok → Main Hub"
               : "กรุงเทพฯ → ฮับหลัก",
-          subtitle: first ? `${first.city} • ${first.airline}` : lang === "en" ? "Lowest fare focus" : "เน้นราคาประหยัดสุด",
+          subtitle:
+            first
+              ? `${first.city} • ${first.airline}`
+              : lang === "de"
+                ? "Fokus auf den Bestpreis"
+                : lang === "en"
+                  ? "Lowest fare focus"
+                  : "เน้นราคาประหยัดสุด",
           priceTag: first?.priceThb
-            ? lang === "en"
-              ? `~${first.priceThb.toLocaleString("en-US")} THB`
-              : `~${first.priceThb.toLocaleString("en-US")} บาท`
-            : lang === "en"
-              ? "Best Value"
-              : "ประหยัดงบ",
+            ? lang === "de"
+              ? `ca. ${(first.priceThb >= 2500 ? Math.round(first.priceThb * 0.027) : first.priceThb).toLocaleString("de-DE")} EUR`
+              : lang === "en"
+                ? `~${first.priceThb.toLocaleString("en-US")} THB`
+                : `~${first.priceThb.toLocaleString("en-US")} บาท`
+            : lang === "de"
+              ? "Bestpreis"
+              : lang === "en"
+                ? "Best Value"
+                : "ประหยัดงบ",
           accentColor: "emerald",
           points:
             lang === "en"
@@ -244,14 +272,25 @@ function buildFallbackInfographic(params: {
             : lang === "en"
               ? "Suvarnabhumi Direct"
               : "สุวรรณภูมิ บินตรง",
-          subtitle: second ? `${second.city} • ${second.airline}` : lang === "en" ? "Full-Service & Convenience" : "เน้นความสะดวกสบาย & Full-Service",
+          subtitle:
+            second
+              ? `${second.city} • ${second.airline}`
+              : lang === "de"
+                ? "Full-Service & Komfort"
+                : lang === "en"
+                  ? "Full-Service & Convenience"
+                  : "เน้นความสะดวกสบาย & Full-Service",
           priceTag: second?.priceThb
-            ? lang === "en"
-              ? `~${second.priceThb.toLocaleString("en-US")} THB`
-              : `~${second.priceThb.toLocaleString("en-US")} บาท`
-            : lang === "en"
-              ? "Convenient"
-              : "เวลาสวย",
+            ? lang === "de"
+              ? `ca. ${(second.priceThb >= 2500 ? Math.round(second.priceThb * 0.027) : second.priceThb).toLocaleString("de-DE")} EUR`
+              : lang === "en"
+                ? `~${second.priceThb.toLocaleString("en-US")} THB`
+                : `~${second.priceThb.toLocaleString("en-US")} บาท`
+            : lang === "de"
+              ? "Komfort"
+              : lang === "en"
+                ? "Convenient"
+                : "เวลาสวย",
           accentColor: "blue",
           points:
             lang === "en"
@@ -277,20 +316,33 @@ function buildFallbackInfographic(params: {
       eyebrow: "SMART CHECKLIST",
       title: topic.slice(0, 92),
       subtitle:
-        lang === "en"
-          ? "4-step smart flight booking strategy for maximum savings"
-          : "สรุป 4 ขั้นตอนวางแผนจองตั๋วให้คุ้มค่าที่สุดสำหรับนักเดินทางไทย",
+        lang === "de"
+          ? "4-Schritte-Buchungsstrategie für maximale Ersparnis ab DACH"
+          : lang === "en"
+            ? "4-step smart flight booking strategy for maximum savings"
+            : "สรุป 4 ขั้นตอนวางแผนจองตั๋วให้คุ้มค่าที่สุดสำหรับนักเดินทางไทย",
       altText:
-        lang === "en"
-          ? `4-step smart flight booking checklist infographic for ${origName} to ${destName}`
-          : `อินโฟกราฟิก 4 ขั้นตอนสรุปทริคการจองตั๋ว ${origName} ไป ${destName}`,
+        lang === "de"
+          ? `4-Schritte Flugbuchungs-Checkliste für ${origName} nach ${destName}`
+          : lang === "en"
+            ? `4-step smart flight booking checklist infographic for ${origName} to ${destName}`
+            : `อินโฟกราฟิก 4 ขั้นตอนสรุปทริคการจองตั๋ว ${origName} ไป ${destName}`,
       verdictLabel:
-        lang === "en"
-          ? "Verify all 4 steps before booking on Aviasales or Google Flights"
-          : "เช็กครบ 4 ข้อ ก่อนกดปุ่มจองบน Aviasales หรือ Google Flights",
+        lang === "de"
+          ? "Alle 4 Punkte vor der Buchung auf Aviasales oder Google Flights prüfen"
+          : lang === "en"
+            ? "Verify all 4 steps before booking on Aviasales or Google Flights"
+            : "เช็กครบ 4 ข้อ ก่อนกดปุ่มจองบน Aviasales หรือ Google Flights",
       footerNote: "faretarget.com",
       steps:
-        lang === "en"
+        lang === "de"
+          ? [
+              { title: "DACH-Hubs vergleichen", detail: "FRA, MUC, ZRH & VIE parallel scannen für versteckte Preisvorteile" },
+              { title: "±3 Tage Flex-Scan nutzen", detail: "Abflüge unter der Woche sparen oft 15–35% gegenüber Wochenenden" },
+              { title: "20–30 kg Gepäck einrechnen", detail: "Tarife inklusive Aufgabegepäck direkt mit Basistarifen vergleichen" },
+              { title: "Umsteige- & Ankunftszeit prüfen", detail: "Rail&Fly-Anschlüsse und Expresszüge am Zielort einkalkulieren" },
+            ]
+          : lang === "en"
           ? [
               { title: "Compare BKK & DMK together", detail: "Scan multiple gateways to uncover hidden budget vs full-service gaps" },
               { title: "Enable ±3 days flex scan", detail: "Shifting off peak Fri–Sun departures often saves 15–35%" },
@@ -339,8 +391,9 @@ function synthesizeLocalDraft(params: {
     extracts,
     benchmarks,
   } = params;
-  const lang: VisualLang = params.lang === "en" ? "en" : "th";
-  const destCode = dest || benchmarks.routeGuide?.destCode || "METRO_TYO";
+  const lang: VisualLang =
+    params.lang === "en" ? "en" : params.lang === "de" ? "de" : "th";
+  const destCode = dest || benchmarks.routeGuide?.destCode || (lang === "de" ? "BKK" : "METRO_TYO");
 
   const cleanSlug =
     sanitizeSlug(targetSlug || "") ||
@@ -352,6 +405,127 @@ function synthesizeLocalDraft(params: {
   const offers = benchmarks.topOffers;
   const origName = localizePlaceLabel(origin, lang) || origin;
   const destName = localizePlaceLabel(destCode, lang) || destCode;
+
+  if (lang === "de") {
+    const deRefs: BlogReferenceItem[] = extracts
+      .filter((e) => e.sourceKind !== "blocked")
+      .map((e) => ({
+        title: e.authorName ? `${e.title} (${e.authorName})` : e.title || e.domain,
+        url: e.url,
+      }));
+    if (deRefs.length === 0) {
+      deRefs.push({
+        title: "FareTarget Live Price Comparison Methodology",
+        url: "https://faretarget.com/de/datenschutz",
+      });
+    }
+    const approxMinEur =
+      benchmarks.lowestPriceThb != null
+        ? benchmarks.lowestPriceThb >= 2500
+          ? Math.round(benchmarks.lowestPriceThb * 0.027)
+          : Math.round(benchmarks.lowestPriceThb)
+        : null;
+    const lowestDeLine =
+      approxMinEur != null
+        ? `Im aktuellen Scan für **${origName} → ${destName}** (${benchmarks.surveyDateRange}) liegen die Tarife ab ca. **${approxMinEur.toLocaleString("de-DE")} EUR pro Person** (Hin- und Rückflug, inkl. Steuern/Gebühren).`
+        : `Der gleichzeitige Vergleich mehrerer DACH-Abflughäfen auf der Strecke **${origName} → ${destName}** (${benchmarks.surveyDateRange}) macht den Preisunterschied zwischen Nonstop- und 1-Stopp-Verbindungen sowie Hinflug-, Rückflug- und Kombi-Tarifen transparent.`;
+
+    const deOfferRows =
+      offers.length > 0
+        ? offers
+            .slice(0, 4)
+            .map((o) => {
+              const pEur = o.bundledRoundTripPriceThb || o.priceThb || 0;
+              const eurNum = pEur >= 2500 ? Math.round(pEur * 0.027) : Math.round(pEur);
+              const fareStr = eurNum > 0 ? `ca. ${eurNum.toLocaleString("de-DE")} EUR` : "Live prüfen";
+              return `| ${o.origin} → ${o.destIata} (${o.city}) | ${o.airline} (${localizeStopsLabel(o.stops, "de")}) | Hinflug & Rückflug auf Anfrage | ${fareStr} (${o.tripType === "One-way" ? "Hinflug Oneway" : "Hin- & Rückflug"}) | Aufgabegepäck je nach Tarif prüfen |`;
+            })
+            .join("\n")
+        : `| ${origName} → ${destName} | Haupt-Airlines im Vergleich | Live prüfen | Richtpreis laut Radar | 20–30 kg Aufgabegepäck im Tarif prüfen |`;
+
+    const deInfographic = buildFallbackInfographic({
+      topic: h1,
+      category,
+      lang: "de",
+      benchmarks,
+    });
+    const deTips =
+      guide?.tipsDe && guide.tipsDe.length > 0
+        ? guide.tipsDe.map((t) => `- ${t}`).join("\n")
+        : `- Vergleiche Frankfurt (FRA), München (MUC), Zürich (ZRH) und Wien (VIE) im ±3-Tage-Flex-Scan.\n- Prüfe vor der Buchung, ob Aufgabegepäck (20–30 kg) und Rail&Fly enthalten sind.`;
+
+    const deMarkdown = `## Kurzzusammenfassung & wichtigste Erkenntnisse (Executive Summary)
+
+- **Analysierte Route:** ${origName} → ${destName} (${benchmarks.surveyDateRange})
+- **Preis-Orientierung:** ${lowestDeLine}
+- **Tarifstruktur:** Vergleiche neben dem Basistarif stets Kerosinzuschlag (YQ/YR), Flughafensteuern sowie Gebühren für 20–30 kg Aufgabegepäck.
+
+> **Häufiger Irrtum (Myth Busting):** Direktflüge sind nicht automatisch teurer als Umsteigeverbindungen – wer Abflughäfen in DACH und ±3 Reisetage kombiniert, findet oft Nonstop-Aktionen auf dem gleichen Preisniveau.
+
+## 1. Routenüberblick & beste Reisezeit ab DACH
+
+${guide ? `- **Beste Monate für günstige Flüge:** ${guide.bestMonthsDe || guide.bestMonthsEn}\n- **Flugzeit (ca.):** ${guide.flightTimeStr}\n- **Wichtige Airlines:** ${guide.airlines.join(", ")}` : `Mit flexiblem Reisedatum und dem parallelen Scan mehrerer Abflughäfen im deutschsprachigen Raum lassen sich auf Langstrecken nach Asien häufig 15–30% sparen.`}
+
+## 2. Preisvergleich nach Strecken & Tarifdetails
+
+| Strecke (Abflug → Ziel) | Airline & Verbindung | Oneway-Optionen | Hin- und Rückflug | Steuern & Gepäck |
+| --- | --- | --- | --- | --- |
+${deOfferRows}
+
+[ad]
+
+## 3. Buchungs-Checkliste & Empfehlung
+
+${deTips}
+- Weiterführende Analysen findest du in unserem [Flug-Guide für DACH → Asien](/de/flights/frankfurt-bangkok) sowie in weiteren Ratgebern im [FareTarget Reise-Blog](/de/blog).
+
+[scan origin="${origin}" dest="${destCode}" label="Live-Preise ${origName} → ${destName} (±3 Tage) scannen"]
+
+## 4. Methodik & Datenbasis
+
+Dieser Guide basiert auf gecachten und Live-Scan-Daten von FareTarget (${benchmarks.surveyDateRange}) sowie Referenzangaben der jeweiligen Airlines und Flughäfen. Preise können je nach Buchungsklasse und Saison dynamisch schwanken.`;
+
+    const deMetaDesc = `${h1}: Flugpreise ${origName} → ${destName} im Check mit Tipps zu Reisezeit, Gepäck & ±3-Tage-Scan auf FareTarget.`.slice(0, 158);
+    const deOgTitle = `${h1} — Preisvergleich & Buchungs-Tipps ${origName} → ${destName}`.slice(0, 88);
+    const deOgDesc = `${deMetaDesc} Finde passende Abflüge ab Frankfurt, München, Zürich oder Wien in EUR & CHF.`.slice(0, 195);
+
+    return {
+      slug: cleanSlug,
+      h1,
+      meta_title: `${h1.slice(0, 44)} | FareTarget`,
+      meta_description: deMetaDesc,
+      og_title: deOgTitle,
+      og_description: deOgDesc,
+      excerpt: deMetaDesc,
+      category,
+      tags: [destCode, "Flugdeals", "Preisvergleich", "FareTarget"],
+      content_markdown: deMarkdown,
+      faqs_json: [
+        {
+          question: `Wann bucht man ${origName} → ${destName} am günstigsten?`,
+          answer:
+            guide?.bestMonthsDe ||
+            "Ideal ist ein Buchungsvorlauf von 2–4 Monaten kombiniert mit dem ±3-Tage-Flex-Scan außerhalb deutscher Schulferien.",
+        },
+        {
+          question: "Sind Flughafensteuern und Aufgabegepäck in den Richtpreisen enthalten?",
+          answer:
+            "Richtpreise zeigen den Endpreis pro Erwachsenen inklusive gesetzlicher Steuern; ob 20–30 kg Aufgabegepäck enthalten sind, hängt vom jeweiligen Tarif ab.",
+        },
+      ],
+      references_json: deRefs,
+      cover_image_alt: deInfographic.altText,
+      cover_image_prompt: `Clean modern editorial travel photography representing flight routes from Europe DACH hubs to ${destCode}, vibrant dusk horizon above clouds and stylized aircraft wing silhouette, deep navy indigo and warm sunset glow, minimalist magazine style, strictly no text, no letters, no words, no watermarks`,
+      infographic_spec: deInfographic,
+      cta_origin: origin,
+      cta_dest: destCode,
+      cta_label: `Preise ${origName} → ${destName} scannen (±3 Tage)`,
+      aiProviderMode: "local_synthesizer",
+      modelUsed: "local-research-synthesizer",
+      mediaAnalyzedUrls: [],
+      admin_notes: `[Local Synthesizer Mode • DE] Entwurf basierend auf Reference URLs & FareTarget Benchmarks (GEMINI_API_KEY nicht konfiguriert).`,
+    };
+  }
 
   const fetchedRefs: BlogReferenceItem[] = extracts
     .filter((e) => e.sourceKind !== "blocked")
@@ -536,7 +710,8 @@ export async function generateBlogDraftPipeline(params: {
   benchmarks: FlightBenchmarkSummary;
 }): Promise<GeneratedDraftResult> {
   const { apiKey, textModel } = getGeminiConfig();
-  const lang: VisualLang = params.lang === "en" ? "en" : "th";
+  const lang: VisualLang =
+    params.lang === "en" ? "en" : params.lang === "de" ? "de" : "th";
   const fallback = synthesizeLocalDraft(params);
 
   if (!apiKey) {
@@ -581,46 +756,70 @@ export async function generateBlogDraftPipeline(params: {
   );
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const systemPrompt = `You are a Principal Aviation Market Analyst & Senior ${lang === "en" ? "English" : "Thai"} Travel Research Editor writing authoritative, citation-worthy **Industry Research Briefs** for FareTarget (faretarget.com). Today is ${todayIso}.
+  const langLabel = lang === "en" ? "English" : lang === "de" ? "German (Deutsch)" : "Thai";
+  const execSummaryTitle =
+    lang === "de"
+      ? "Kurzzusammenfassung & wichtigste Erkenntnisse (Executive Summary)"
+      : lang === "en"
+        ? "Executive Summary & Key Takeaways"
+        : "สรุปผู้บริหาร (Executive Summary & Key Takeaways)";
+  const methodologyTitle =
+    lang === "de"
+      ? "Methodik & Datenbasis"
+      : lang === "en"
+        ? "Methodology & Data Scope"
+        : "ระเบียบวิธีเก็บข้อมูลและขอบเขตข้อมูล (Methodology & Data Scope)";
+  const unannouncedLabel =
+    lang === "de"
+      ? "Noch nicht offiziell bekannt gegeben"
+      : lang === "en"
+        ? "Pending official announcement"
+        : "รอประกาศทางการ";
+  const audienceGuidance =
+    lang === "de"
+      ? "\n- Target DACH travelers (Germany, Austria, Switzerland): prioritize departure airports such as FRA, MUC, ZRH, VIE, quote fares naturally in EUR or CHF where appropriate, and include German internal links such as `/de/flights/frankfurt-bangkok`, `/de/blog`, `/de`."
+      : "";
+
+  const systemPrompt = `You are a Principal Aviation Market Analyst & Senior ${langLabel} Travel Research Editor writing authoritative, citation-worthy **Industry Research Briefs** for FareTarget (faretarget.com). Today is ${todayIso}.
 
 Strictly follow EVERY rule below:
 1. **Price Context Precision (MANDATORY):**
    - Whenever ANY ticket price appears in Executive Summary, prose, Markdown tables, or FAQs, you MUST explicitly label whether it is:
-     - **ราคาเที่ยวเดียว (ขาไป)** / *one-way outbound*
-     - **ราคาเที่ยวเดียว (ขากลับ)** / *one-way return*
-     - **ราคาไป-กลับ (ทั้งสองขา)** / *round-trip (both ways)*
-   - Also explicitly include the tax/baggage scope (e.g., รวมภาษีสนามบินแล้ว / ยังไม่รวมกระเป๋าโหลด 20 กก. สำหรับ Low-Cost) and the survey date scope (${params.benchmarks.surveyDateRange}). NEVER write a bare ambiguous price.
+     - **ราคาเที่ยวเดียว (ขาไป)** / *one-way outbound* / *Hinflug (Oneway)*
+     - **ราคาเที่ยวเดียว (ขากลับ)** / *one-way return* / *Rückflug (Oneway)*
+     - **ราคาไป-กลับ (ทั้งสองขา)** / *round-trip (both ways)* / *Hin- und Rückflug*
+   - Also explicitly include the tax/baggage scope (e.g., inklusive Flughafensteuern / 20–30 kg Aufgabegepäck separat bei Basistarifen) and the survey date scope (${params.benchmarks.surveyDateRange}). NEVER write a bare ambiguous price.
 2. **Professional Research Structure (MANDATORY — No Generic Filler):**
    - Never repeat H1 inside \`content_markdown\` (use only \`## H2\` and \`### H3\`).
-   - Open directly with **\`## ${lang === "en" ? "Executive Summary & Key Takeaways" : "สรุปผู้บริหาร (Executive Summary & Key Takeaways)"}\`**: concise bullet summary with verified data suitable for media/public citation.
+   - Open directly with **\`## ${execSummaryTitle}\`**: concise bullet summary with verified data suitable for media/public citation.
    - Include 2–3 deep-dive analytical \`## H2\` sections featuring concrete cost anatomy (**Base Fare vs. Fuel Surcharge YQ/YR vs. Airport Tax / PSC**), structured Markdown comparison tables comparing outbound/return/round-trip fares & airlines/airports, and actionable traveler decision scenarios.
-   - Conclude with **\`## ${lang === "en" ? "Methodology & Data Scope" : "ระเบียบวิธีเก็บข้อมูลและขอบเขตข้อมูล (Methodology & Data Scope)"}\`** explaining data sources, survey dates, baggage/tax baseline, and dynamic pricing caveats.
+   - Conclude with **\`## ${methodologyTitle}\`** explaining data sources, survey dates, baggage/tax baseline, and dynamic pricing caveats.
    - **REI / Runners Need Editorial Framework (MANDATORY):**
-     - Target **>= 800 words** (use natural phrasing + Intl.Segmenter readable Thai/English prose).
+     - Target **>= 800 words** (use natural phrasing in ${langLabel}).
      - Open the Executive Summary with a **Problem-Outcome Executive Roadmap** clarifying who this guide is for and what decision it unlocks.
      - Use **3–8 clear user-intent \`## H2\` headings** and supporting **\`### H3\` benchmark buckets** (never skip straight from content to H3 before an H2).
-     - Include **1–2 Myth-Busting callouts** formatted as Markdown blockquotes (e.g. \`> **เข้าใจผิดกันบ่อย (Myth Busting):** ...\`) challenging a common booking myth with factual fare logic.
+     - Include **1–2 Myth-Busting callouts** formatted as Markdown blockquotes (e.g. \`> **${lang === "de" ? "Häufiger Irrtum (Myth Busting):" : lang === "en" ? "Myth Busting:" : "เข้าใจผิดกันบ่อย (Myth Busting):"}** ...\`) challenging a common booking myth with factual fare logic.
      - Include an **Actionable Pre-Booking Checklist** section with concise bullet points.
-     - Include **>= 2 contextual internal links** in Markdown linking to relevant FareTarget pages (e.g. \`/flights/bkk-tyo\`, \`/blog\`, \`/en/blog\`, or \`/#search\`).
+     - Include **>= 2 contextual internal links** in Markdown linking to relevant FareTarget pages (e.g. \`${lang === "de" ? "/de/flights/frankfurt-bangkok" : "/flights/bkk-tyo"}\`, \`${lang === "de" ? "/de/blog" : "/blog"}\`, \`/en/blog\`, or \`${lang === "de" ? "/de" : "/#search"}\`).${audienceGuidance}
      - Provide **>= 2 high-value FAQs** in the \`faqs\` JSON field (and optionally an \`## FAQ\` section).
    - Place \`[ad]\` once on its own line in the middle, and place exactly one \`[scan origin="..." dest="..." label="..."]\` CTA shortcode on its OWN standalone line with blank lines above and below (NEVER inline inside a sentence; use localized human-readable city/country names in \`label="..."\`, never raw codes like \`BKK,DMK\` or \`COUNTRY_JP\`).
    - If a public YouTube video is attached, summarize actionable facts accurately and include \`[youtube id="VIDEO_ID" title="..."]\` if relevant.
    - **Zero Raw Emojis Rule (STRICT):** NEVER emit Unicode emojis or pictographs anywhere in titles, headings, prose, FAQs, tags, or infographic fields.
 3. **SEO & Separate Open Graph Metadata Rules:**
-   - \`meta_title\`: ${lang === "en" ? "50-60 chars" : "50-65 chars"} ending cleanly with \`| FareTarget\`.
+   - \`meta_title\`: ${lang === "th" ? "50-65 chars" : "50-60 chars"} ending cleanly with \`| FareTarget\`.
    - \`meta_description\`: 140–160 chars concise value proposition with primary search keyword.
    - \`og_title\`: **60–90 chars**, distinct from \`meta_title\` — write a curiosity/outcome-driven social headline tailored for Facebook/X feeds.
    - \`og_description\`: **100–200 chars**, distinct from \`meta_description\` — write an engaging 2-sentence social narrative teasing key fare/strategy insights.
 4. **Anti-Hallucination & Grounded Verification:**
    - Ground facts strictly in Reference Extracts, attached YouTube video(s), \`pastedSourceText\`, FareTarget Benchmarks, and verified Google Search results.
-   - If official figures for a future period (e.g., 2027 fuel surcharge / airport tax schedules) are not yet officially announced, explicitly write **"${lang === "en" ? "Pending official announcement" : "รอประกาศทางการ"}"** in tables/prose—NEVER fabricate or guess unannounced figures.
-   - Populate authoritative E-E-A-T sources (e.g., IATA, CAAT / กพท., AOT / ทอท., official airline fee schedules) in \`references\`.
+   - If official figures for a future period (e.g., 2027 fuel surcharge / airport tax schedules) are not yet officially announced, explicitly write **"${unannouncedLabel}"** in tables/prose—NEVER fabricate or guess unannounced figures.
+   - Populate authoritative E-E-A-T sources (e.g., IATA, CAAT / LBA / EASA, AOT / Fraport / Airport authorities, official airline fee schedules) in \`references\`.
 5. **Output Format:** Output strictly a single JSON object matching \`requiredJsonShape\` — NO conversational commentary outside JSON.
 6. \`cover_image_prompt\` MUST be in English, describing clean travel/aviation visual photography with NO text, NO words, NO letters.
-7. \`infographic_spec\` & 3 Visual Concept Briefs: \`infographic_spec\` MUST use natural localized ${lang === "en" ? "English" : "Thai"} city/country names (NEVER raw codes like \`BKK,DMK\`, \`COUNTRY_JP\`, \`METRO_TYO\`), set \`eyebrow\` cleanly, set \`footerNote\` to \`"faretarget.com"\`, and in \`infographic_briefs\` provide 3 short 1200x630 visual concept specs using the FareTarget palette (#0a192f Deep Navy, #36ce66 Bright Emerald, #e6f7ed Soft Tint, zero emojis): Comparison Grid, Decision Flowchart, and Checklist Card.`;
+7. \`infographic_spec\` & 3 Visual Concept Briefs: \`infographic_spec\` MUST use natural localized ${langLabel} city/country names (NEVER raw codes like \`BKK,DMK\`, \`COUNTRY_JP\`, \`METRO_TYO\`), set \`eyebrow\` cleanly, set \`footerNote\` to \`"faretarget.com"\`, and in \`infographic_briefs\` provide 3 short 1200x630 visual concept specs using the FareTarget palette (#0a192f Deep Navy, #36ce66 Bright Emerald, #e6f7ed Soft Tint, zero emojis): Comparison Grid, Decision Flowchart, and Checklist Card.`;
 
   const userPrompt = JSON.stringify({
-    task: `Research and draft 1 citation-worthy ${lang === "en" ? "English" : "Thai"} Industry Research Brief + InfographicSpec for Admin Review Queue`,
+    task: `Research and draft 1 citation-worthy ${langLabel} Industry Research Brief + InfographicSpec for Admin Review Queue`,
     topic: params.topic,
     preferredSlug: params.targetSlug || fallback.slug,
     category: params.category,

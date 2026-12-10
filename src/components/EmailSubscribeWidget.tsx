@@ -15,20 +15,21 @@ export type SubscribeSourcePage = "home" | "route_guide" | "blog";
 interface EmailSubscribeWidgetProps {
   sourcePage: SubscribeSourcePage;
   defaultRegion?: SubscribeRegion;
-  locale?: "th" | "en";
+  locale?: "th" | "en" | "de";
 }
 
 const REGION_OPTIONS: Array<{
   value: SubscribeRegion;
   labelTh: string;
   labelEn: string;
+  labelDe: string;
 }> = [
-  { value: "all", labelTh: "ทุกโซน (All Regions)", labelEn: "All Regions" },
-  { value: "jp", labelTh: "ญี่ปุ่น (Japan)", labelEn: "Japan" },
-  { value: "kr", labelTh: "เกาหลีใต้ (South Korea)", labelEn: "South Korea" },
-  { value: "vn", labelTh: "เวียดนาม (Vietnam)", labelEn: "Vietnam" },
-  { value: "th", labelTh: "เที่ยวไทย (Domestic Thailand)", labelEn: "Domestic Thailand" },
-  { value: "eu_other", labelTh: "ยุโรป / อื่นๆ (Europe & Others)", labelEn: "Europe & Others" },
+  { value: "all", labelTh: "ทุกโซน (All Regions)", labelEn: "All Regions", labelDe: "Alle Regionen" },
+  { value: "jp", labelTh: "ญี่ปุ่น (Japan)", labelEn: "Japan", labelDe: "Japan" },
+  { value: "kr", labelTh: "เกาหลีใต้ (South Korea)", labelEn: "South Korea", labelDe: "Südkorea" },
+  { value: "vn", labelTh: "เวียดนาม (Vietnam)", labelEn: "Vietnam", labelDe: "Vietnam" },
+  { value: "th", labelTh: "เที่ยวไทย (Domestic Thailand)", labelEn: "Domestic Thailand", labelDe: "Thailand" },
+  { value: "eu_other", labelTh: "ยุโรป / อื่นๆ (Europe & Others)", labelEn: "Europe & Others", labelDe: "Europa & Weitere" },
 ];
 
 const COPY = {
@@ -58,6 +59,20 @@ const COPY = {
     successNew: "You're subscribed! Watch your inbox for curated fare drops.",
     successUpdated: "Updated your preferred region for this email!",
     linePrefix: "Or get faster deal alerts via",
+    lineCta: "LINE OA",
+  },
+  de: {
+    title: "Flug-Preisalarme nach Zielregion erhalten",
+    subtitle: "Wähle deine Wunschregion und erhalte kuratierte Tarif-Drops bequem per E-Mail.",
+    regionAria: "Bevorzugte Reiseregion auswählen",
+    emailPlaceholder: "E-Mail-Adresse eingeben...",
+    cta: "Preisalarm aktivieren ↗",
+    submitting: "Wird gespeichert...",
+    invalidEmail: "Bitte eine gültige E-Mail-Adresse eingeben.",
+    networkError: "Netzwerkfehler. Bitte erneut versuchen.",
+    successNew: "Erfolgreich angemeldet! Wir informieren dich über starke Tarif-Drops.",
+    successUpdated: "Deine bevorzugte Zielregion wurde aktualisiert!",
+    linePrefix: "Oder über LINE OA folgen:",
     lineCta: "LINE OA",
   },
 } as const;
@@ -122,7 +137,8 @@ export function EmailSubscribeWidget({
   locale = "th",
 }: EmailSubscribeWidgetProps) {
   const pathname = usePathname() || "/";
-  const lang: "th" | "en" = locale === "en" ? "en" : "th";
+  const lang: "th" | "en" | "de" =
+    locale === "de" ? "de" : locale === "en" ? "en" : "th";
   const copy = COPY[lang];
 
   const [region, setRegion] = useState<SubscribeRegion>(defaultRegion);
@@ -172,7 +188,7 @@ export function EmailSubscribeWidget({
         preferredRegion: region,
         sourcePage,
         pagePath: pathname,
-        language: lang,
+        language: lang === "th" ? "th" : "en",
         errorReason: "invalid_email_client",
       });
       return;
@@ -185,7 +201,7 @@ export function EmailSubscribeWidget({
       preferredRegion: region,
       sourcePage,
       pagePath: pathname,
-      language: lang,
+      language: lang === "th" ? "th" : "en",
       trigger: "smart_deal_alert",
     });
 
@@ -230,7 +246,7 @@ export function EmailSubscribeWidget({
           preferredRegion: region,
           sourcePage,
           pagePath: pathname,
-          language: lang,
+          language: lang === "th" ? "th" : "en",
           errorReason: `api_${resp.status}`,
         });
         return;
@@ -253,7 +269,7 @@ export function EmailSubscribeWidget({
         preferredRegion: region,
         sourcePage,
         pagePath: pathname,
-        language: lang,
+        language: lang === "th" ? "th" : "en",
         alreadySubscribed: isUpdated,
       });
     } catch {
@@ -263,7 +279,7 @@ export function EmailSubscribeWidget({
         preferredRegion: region,
         sourcePage,
         pagePath: pathname,
-        language: lang,
+        language: lang === "th" ? "th" : "en",
         errorReason: "network_error",
       });
     }
@@ -470,7 +486,7 @@ export function EmailSubscribeWidget({
             >
               {REGION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {lang === "th" ? opt.labelTh : opt.labelEn}
+                  {lang === "de" ? opt.labelDe : lang === "en" ? opt.labelEn : opt.labelTh}
                 </option>
               ))}
             </select>

@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
     sectionMarkdown?: string;
     history?: ChatTurn[];
     useGrounding?: boolean;
-    lang?: "th" | "en";
+    lang?: "th" | "en" | "de";
     origin?: string;
     dest?: string;
   } = {};
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
   }
 
   const defaultModel = resolveGeminiTextModels()[0];
-  const lang = body.lang === "en" ? "en" : "th";
+  const lang = body.lang === "en" ? "en" : body.lang === "de" ? "de" : "th";
   const todayIso = new Date().toISOString().slice(0, 10);
 
   if (action === "og_draft") {
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ogPrompt = `You are a Senior Social Media & Growth Copywriter for FareTarget (faretarget.com).
-Language: ${lang === "en" ? "English" : "Thai"}
+Language: ${lang === "en" ? "English" : lang === "de" ? "German (Deutsch for DACH travelers in EUR/CHF)" : "Thai"}
 
 Generate distinct Open Graph social sharing metadata for this travel/flight research article:
 - H1: ${h1Text || "-"}
@@ -246,7 +246,7 @@ STRICT RULES:
 
 กฎสำคัญ:
 1. "imagePrompt" ต้องเป็นภาษาอังกฤษล้วน 45–85 คำ ระบุมุมกล้อง แสงธรรมชาติ บรรยากาศสถานที่จริง สัดส่วน "16:9 wide landscape editorial travel photography, crisp natural lighting, DSLR quality" และลงท้ายด้วย "Strictly NO text, NO words, NO letters, NO logos, NO watermarks."
-2. "altText" ต้องเป็นภาษาไทยสำหรับ SEO (60–110 ตัวอักษร)
+2. "altText" ต้องเป็นภาษา${lang === "de" ? "เยอรมัน (Deutsch)" : lang === "en" ? "อังกฤษ (English)" : "ไทย"}สำหรับ SEO (60–110 ตัวอักษร)
 3. ตอบเป็น JSON เท่านั้น: {"imagePrompt":"...","altText":"..."}`;
 
     const aiResp = await callGeminiGenerateContent({
@@ -306,11 +306,16 @@ STRICT RULES:
       : "เรียบเรียงภาษาให้แม่นยำระดับงานวิจัย ระบุราคาขาไป/ขากลับ/ไป-กลับ ให้ชัดเจนทุกจุด และตรวจสอบข้อเท็จจริงล่าสุด");
 
   const useGrounding = body.useGrounding !== false;
-  const pendingOfficialPhrase = lang === "en" ? "Pending official announcement" : "รอประกาศทางการ";
+  const pendingOfficialPhrase =
+    lang === "de"
+      ? "Noch nicht offiziell bekannt gegeben"
+      : lang === "en"
+        ? "Pending official announcement"
+        : "รอประกาศทางการ";
 
   const systemInstruction = `You are a Principal Aviation Market Research Editor for FareTarget (faretarget.com). Today's date is ${todayIso}.
 Mandatory Rules for EVERY rewrite:
-1. **Price Context Precision:** Every ticket price mentioned in prose or tables MUST explicitly specify whether it is **ราคาเที่ยวเดียว (ขาไป)**, **ราคาเที่ยวเดียว (ขากลับ)**, or **ราคาไป-กลับ (ทั้งสองขา)** (or EN equivalent: one-way outbound, one-way return, or round-trip both ways), along with tax/baggage status and date period.
+1. **Price Context Precision:** Every ticket price mentioned in prose or tables MUST explicitly specify whether it is **ราคาเที่ยวเดียว (ขาไป)**, **ราคาเที่ยวเดียว (ขากลับ)**, or **ราคาไป-กลับ (ทั้งสองขา)** (EN: one-way outbound, one-way return, round-trip both ways; DE: Hinflug Oneway, Rückflug Oneway, Hin- und Rückflug in EUR/CHF), along with tax/baggage status and date period.
 2. **REI / Runners Need Editorial Structure (MANDATORY for full rewrites):**
    - Open with a **Problem-Outcome Executive Roadmap** defining who this guide is for and what decision it solves.
    - Organize **3–8 user-intent \`## H2\` sections** with scannable **\`### H3\` benchmark buckets** (never insert an H3 before the first H2).
@@ -325,7 +330,7 @@ Mandatory Rules for EVERY rewrite:
 5. **Output JSON:** Return strictly ONE JSON object matching:
 {
   "h1": "Updated H1 or original H1",
-  "meta_title": "SEO Title (${lang === "en" ? "50-60" : "50-65"} chars) | FareTarget",
+  "meta_title": "SEO Title (${lang === "th" ? "50-65" : "50-60"} chars) | FareTarget",
   "meta_description": "Action-oriented Meta Description (140-160 chars) or original",
   "og_title": "Distinct social feed headline (60-90 chars, separate angle from meta_title)",
   "og_description": "Distinct 2-sentence social narrative teaser (100-200 chars, separate from meta_description)",
@@ -346,7 +351,7 @@ Mandatory Rules for EVERY rewrite:
   const currentUserMessage = `บริบทบทความปัจจุบัน:
 - H1: ${body.h1 || "-"}
 - Meta Description: ${body.meta_description || "-"}
-- ภาษา: ${lang === "en" ? "English" : "Thai"}
+- ภาษา: ${lang === "de" ? "German (Deutsch — natural DACH market style, EUR/CHF prices where relevant)" : lang === "en" ? "English" : "Thai"}
 - เส้นทางหลัก: ${body.origin || "BKK,DMK"} -> ${body.dest || "-"}
 - โหมดแก้ไข (Scope): ${scope === "section" ? `เฉพาะหัวข้อ H2 (${body.sectionHeading || ""})` : "ทั้งบทความ (Full Article)"}
 ${scope === "section" && body.content_markdown ? `\nสารบัญ H2 อื่นในบทความ (อ้างอิงบริบทเท่านั้น ห้ามเขียนซ้ำ):\n${(body.content_markdown.match(/^##\s+.+$/gm) || []).join(" | ")}` : ""}

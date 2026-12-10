@@ -103,6 +103,7 @@ export function validateSearchRows(
       field: "general",
       messageTh: "กรุณาเพิ่มอย่างน้อย 1 เส้นทางเพื่อค้นหา",
       messageEn: "Please add at least 1 flight route.",
+      messageDe: "Bitte mindestens 1 Flugstrecke hinzufügen.",
     });
     return { errors, specs, totalTasks: 0 };
   }
@@ -117,6 +118,7 @@ export function validateSearchRows(
         field: "origin",
         messageTh: `ไม่พบต้นทาง "${row.originUnmatchedText.trim()}" กรุณาเลือกจากรายการ`,
         messageEn: `Origin "${row.originUnmatchedText.trim()}" not found — please pick from the dropdown.`,
+        messageDe: `Abflughafen „${row.originUnmatchedText.trim()}“ nicht gefunden — bitte aus der Liste wählen.`,
       });
       continue;
     }
@@ -127,6 +129,7 @@ export function validateSearchRows(
         field: "dest",
         messageTh: `ไม่พบปลายทาง "${row.destUnmatchedText.trim()}" กรุณาเลือกจากรายการ`,
         messageEn: `Destination "${row.destUnmatchedText.trim()}" not found — please pick from the dropdown.`,
+        messageDe: `Reiseziel „${row.destUnmatchedText.trim()}“ nicht gefunden — bitte aus der Liste wählen.`,
       });
       continue;
     }
@@ -137,6 +140,7 @@ export function validateSearchRows(
         field: "dest",
         messageTh: "โปรดเลือกปลายทาง",
         messageEn: "Please select a destination",
+        messageDe: "Bitte ein Reiseziel auswählen",
       });
       continue;
     }
@@ -150,6 +154,7 @@ export function validateSearchRows(
         field: "subAirports",
         messageTh: "กรุณาเลือกสนามบินต้นทางอย่างน้อย 1 แห่ง",
         messageEn: "Please select at least 1 origin airport.",
+        messageDe: "Bitte mindestens 1 Abflughafen auswählen.",
       });
       continue;
     }
@@ -160,6 +165,7 @@ export function validateSearchRows(
         field: "subAirports",
         messageTh: "กรุณาเลือกสนามบินปลายทางอย่างน้อย 1 แห่ง",
         messageEn: "Please select at least 1 destination airport.",
+        messageDe: "Bitte mindestens 1 Zielflughafen auswählen.",
       });
       continue;
     }
@@ -172,6 +178,7 @@ export function validateSearchRows(
         field: "origin",
         messageTh: `ไม่พบรหัสสนามบินต้นทาง ${badOrig}`,
         messageEn: `Unknown origin airport code ${badOrig}`,
+        messageDe: `Unbekannter Abflughafen-Code ${badOrig}`,
       });
       continue;
     }
@@ -182,6 +189,7 @@ export function validateSearchRows(
         field: "dest",
         messageTh: `ไม่พบรหัสสนามบินปลายทาง ${badDest}`,
         messageEn: `Unknown destination airport code ${badDest}`,
+        messageDe: `Unbekannter Zielflughafen-Code ${badDest}`,
       });
       continue;
     }
@@ -194,6 +202,7 @@ export function validateSearchRows(
         field: "dest",
         messageTh: "สนามบินต้นทางและปลายทางต้องไม่ซ้ำกัน",
         messageEn: "Origin and destination airports cannot be the same.",
+        messageDe: "Abflug- und Zielflughafen dürfen nicht identisch sein.",
       });
       continue;
     }
@@ -204,6 +213,7 @@ export function validateSearchRows(
         field: "depDate",
         messageTh: "วันออกเดินทางต้องไม่เป็นวันที่ผ่านมาแล้ว",
         messageEn: "Departure date cannot be in the past.",
+        messageDe: "Das Abflugdatum darf nicht in der Vergangenheit liegen.",
       });
       continue;
     }
@@ -215,6 +225,7 @@ export function validateSearchRows(
           field: "retDate",
           messageTh: "วันเดินทางกลับต้องอยู่หลังหรือตรงกับวันออกเดินทาง",
           messageEn: "Return date must be on or after departure date.",
+          messageDe: "Das Rückflugdatum muss nach oder am Abflugdatum liegen.",
         });
         continue;
       }

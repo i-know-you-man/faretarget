@@ -33,7 +33,11 @@ export function AnalyticsTags({ gtmId = "", gaId = "" }: AnalyticsTagsProps) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     document.documentElement.lang =
-      pathname === "/en" || pathname.startsWith("/en/") ? "en" : "th";
+      pathname === "/en" || pathname.startsWith("/en/")
+        ? "en"
+        : pathname === "/de" || pathname.startsWith("/de/")
+          ? "de"
+          : "th";
     window.__FT_ANALYTICS_MODE__ = mode;
 
     if (mode === "none") return;

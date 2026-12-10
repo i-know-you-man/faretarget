@@ -13,6 +13,9 @@ export type GearMerchant =
   | "travelpayouts"
   | "other";
 
+/** Merchants temporarily disabled until affiliate program approval is active. */
+export const DISABLED_GEAR_MERCHANTS = new Set<GearMerchant>(["12go", "airalo", "ekta"]);
+
 export type GearRouteMode = "redirect" | "direct_beacon";
 
 export type GearPlacement = "home" | "route_guide" | "blog";
@@ -25,12 +28,16 @@ export interface GearProduct {
   route_mode: GearRouteMode;
   title_th: string;
   title_en: string;
+  title_de?: string;
   subtitle_th: string;
   subtitle_en: string;
+  subtitle_de?: string;
   badge_th: string;
   badge_en: string;
+  badge_de?: string;
   cta_th: string;
   cta_en: string;
+  cta_de?: string;
   image_url: string;
   affiliate_url: string;
   fallback_url: string;
@@ -39,7 +46,7 @@ export interface GearProduct {
   region_slug: string;
   province_slugs: string[];
   airport_codes: string[];
-  target_lang: "th" | "en" | "all";
+  target_lang: "th" | "en" | "de" | "all";
   placements: string[];
   priority: number;
   is_active: boolean;
@@ -52,6 +59,7 @@ export interface GearResolvedCard extends GearProduct {
   matchTier: "province" | "dynamic_fallback" | "region" | "global";
   matchLabelTh: string;
   matchLabelEn: string;
+  matchLabelDe?: string;
   isDynamicFallback: boolean;
   dynamicMerchant?: "klook" | "12go";
   dynamicQuery?: string;
@@ -879,7 +887,165 @@ export const DEFAULT_GEAR_PRODUCTS: GearProduct[] = [
     is_active: true,
     click_count: 0,
   },
+  {
+    slug: "klook-dach-thailand-esim",
+    category: "esim",
+    merchant: "klook",
+    route_mode: "redirect",
+    title_th: "eSIM ไทย & เอเชีย 5G (Klook QR พร้อมใช้ทันที)",
+    title_en: "Thailand & Asia 5G eSIM (Klook Instant QR)",
+    title_de: "Thailand & Asien 5G eSIM (Sofort-QR)",
+    subtitle_th: "สแกน QR ก่อนขึ้นเครื่อง ใช้งานได้ทันทีเมื่อลงสนามบินสุวรรณภูมิหรือภูเก็ต ไม่เสียค่าโรมมิ่ง",
+    subtitle_en: "Instant high-speed 5G data on landing at BKK or Phuket without EU/Swiss roaming fees.",
+    subtitle_de:
+      "Sofort Highspeed-5G nach Landung in Bangkok oder Phuket – ohne teure EU-/Schweizer Roaming-Gebühren.",
+    badge_th: "eSIM ยอดนิยม",
+    badge_en: "Top eSIM",
+    badge_de: "eSIM Bestseller",
+    cta_th: "ดูแพ็กเกจ eSIM ↗",
+    cta_en: "View eSIM Plans ↗",
+    cta_de: "eSIM-Tarife prüfen ↗",
+    image_url: "/images/gear/airalo-esim.jpg",
+    affiliate_url: "https://www.klook.com/search/result/?query=Thailand%20eSIM",
+    fallback_url: "https://www.klook.com/wifi-sim-card/",
+    price_hint_thb: 180,
+    country_code: "GLOBAL",
+    region_slug: "GLOBAL",
+    province_slugs: ["GLOBAL"],
+    airport_codes: ["BKK", "DMK", "HKT"],
+    target_lang: "de",
+    placements: ["home", "route_guide", "blog"],
+    priority: 4,
+    is_active: true,
+    click_count: 0,
+  },
+  {
+    slug: "klook-dach-thailand-transfers",
+    category: "transfer",
+    merchant: "klook",
+    route_mode: "redirect",
+    title_th: "รถรับส่งสนามบิน BKK/HKT และเรือเฟอร์รี่ข้ามเกาะไทย",
+    title_en: "Thailand Airport Transfers & Island Ferries (BKK / HKT)",
+    title_de: "Flughafen-Transfer & Insel-Fähren Thailand",
+    subtitle_th: "จองรถรับส่งส่วนตัวหรือ Airport Rail Link และเรือเฟอร์รี่ไปเกาะสมุย/พีพีล่วงหน้าราคาคงที่",
+    subtitle_en: "Pre-book fixed-price private transfers from Suvarnabhumi & Phuket airports plus island ferries.",
+    subtitle_de:
+      "Privater Flughafentransfer (BKK, Phuket) sowie Schnellboote & Fähren nach Koh Samui oder Koh Phi Phi zum Festpreis.",
+    badge_th: "รับส่ง & เฟอร์รี่",
+    badge_en: "Transfer & Ferry",
+    badge_de: "Transfer & Fähre",
+    cta_th: "เช็กราคารับส่ง ↗",
+    cta_en: "Check Transfers ↗",
+    cta_de: "Transfers ansehen ↗",
+    image_url: "/images/gear/12go-transfer.jpg",
+    affiliate_url: "https://www.klook.com/search/result/?query=Bangkok%20Airport%20Transfer",
+    fallback_url: "https://www.klook.com/city/4-bangkok-things-to-do/",
+    price_hint_thb: 450,
+    country_code: "GLOBAL",
+    region_slug: "GLOBAL",
+    province_slugs: ["GLOBAL"],
+    airport_codes: ["BKK", "HKT", "USM", "KBV"],
+    target_lang: "de",
+    placements: ["home", "route_guide", "blog"],
+    priority: 5,
+    is_active: true,
+    click_count: 0,
+  },
+  {
+    slug: "klook-dach-bkk-lounge-fasttrack",
+    category: "klook",
+    merchant: "klook",
+    route_mode: "redirect",
+    title_th: "บัตร Fast-Track ด่านตรวจคนเข้าเมือง BKK & Miracle/Coral Lounge",
+    title_en: "Bangkok Airport VIP Fast-Track & Lounge Access",
+    title_de: "Thailand Lounge-Zugang & Reise-Schutz-Extras",
+    subtitle_th: "เข้าเลานจ์สนามบิน BKK/HKT และบริการ VIP Fast-Track หลังบินยาว 11 ชม. จากยุโรป",
+    subtitle_en: "Skip immigration queues after an 11-hour flight and relax in BKK or Phuket airport lounges.",
+    subtitle_de:
+      "Entspannt nach 11 Stunden Langstrecke: VIP-Fast-Track, Lounge-Zugang (BKK/HKT) und Reiseschutz-Extras vorab sichern.",
+    badge_th: "VIP สนามบิน",
+    badge_en: "Lounge & VIP",
+    badge_de: "Komfort & Schutz",
+    cta_th: "ดูบัตรเลานจ์ ↗",
+    cta_en: "View Passes ↗",
+    cta_de: "Vorteile ansehen ↗",
+    image_url: "/images/gear/ekta-insurance.jpg",
+    affiliate_url: "https://www.klook.com/search/result/?query=Bangkok%20Airport%20Lounge%20Fast%20Track",
+    fallback_url: "https://www.klook.com/city/4-bangkok-things-to-do/",
+    price_hint_thb: 650,
+    country_code: "GLOBAL",
+    region_slug: "GLOBAL",
+    province_slugs: ["GLOBAL"],
+    airport_codes: ["BKK", "HKT"],
+    target_lang: "de",
+    placements: ["home", "route_guide", "blog"],
+    priority: 6,
+    is_active: true,
+    click_count: 0,
+  },
 ];
+
+export const GEAR_DE_COPY_FALLBACKS: Record<
+  string,
+  { titleDe: string; subtitleDe: string; badgeDe: string; ctaDe: string }
+> = {
+  "klook-phuket-phi-phi": {
+    titleDe: "Phi Phi & Maya Bay Schnellboot-Tagestour",
+    subtitleDe: "Inklusive Hoteltransfer ab Phuket/Krabi, Mittagessen & Schnorchel-Stopps mit Sofortticket.",
+    badgeDe: "Top in Südthailand",
+    ctaDe: "Tour auf Klook ansehen ↗",
+  },
+  "klook-chiang-mai-doi-inthanon": {
+    titleDe: "Doi Inthanon & Chiang Rai Tagestouren (CNX)",
+    subtitleDe: "Geführte Ausflüge ab Chiang Mai mit Hotelabholung und englischsprachigem Guide.",
+    badgeDe: "Nordthailand-Favorit",
+    ctaDe: "Touren entdecken ↗",
+  },
+  "klook-bkk-pattaya-attractions": {
+    titleDe: "Bangkok Chao Phraya Bootstour & Highlights",
+    subtitleDe: "Kombi-Tickets für Königspalast, Dinner-Cruises und Sehenswürdigkeiten in Bangkok.",
+    badgeDe: "Bangkok Highlights",
+    ctaDe: "Tickets ansehen ↗",
+  },
+  "klook-japan-shinkansen-usj": {
+    titleDe: "Shinkansen, JR Pass, Skyliner & Freizeitparks",
+    subtitleDe: "Zugtickets ab Narita/Haneda sowie Pässe für Universal Studios & Disney vorab buchen.",
+    badgeDe: "Bahn & Parks",
+    ctaDe: "Pakete prüfen ↗",
+  },
+  "gear-universal-gan-adapter": {
+    titleDe: "Asien Pocket-WiFi, Reiseadapter & Airport-Lounges",
+    subtitleDe: "Weltweite Reiseadapter, mobile WLAN-Router und Lounge-Pässe bequem für die Reise sichern.",
+    badgeDe: "Reise-Essentials",
+    ctaDe: "Essentials ansehen ↗",
+  },
+};
+
+export function getLocalizedGearText(card: GearProduct, lang: LangCode) {
+  if (lang === "th") {
+    return {
+      title: card.title_th,
+      subtitle: card.subtitle_th,
+      badge: card.badge_th,
+      cta: card.cta_th,
+    };
+  }
+  if (lang === "de") {
+    const deFb = GEAR_DE_COPY_FALLBACKS[card.slug];
+    return {
+      title: card.title_de || deFb?.titleDe || card.title_en || card.title_th,
+      subtitle: card.subtitle_de || deFb?.subtitleDe || card.subtitle_en || card.subtitle_th,
+      badge: card.badge_de || deFb?.badgeDe || card.badge_en || card.badge_th,
+      cta: card.cta_de || deFb?.ctaDe || card.cta_en || card.cta_th,
+    };
+  }
+  return {
+    title: card.title_en || card.title_th,
+    subtitle: card.subtitle_en || card.subtitle_th,
+    badge: card.badge_en || card.badge_th,
+    cta: card.cta_en || card.cta_th,
+  };
+}
 
 export function findGearProvinceBySlug(slug?: string | null): GearProvinceOption | null {
   const clean = (slug || "").trim().toLowerCase();
@@ -1011,8 +1177,12 @@ export function buildDynamicFallbackCards(
     subtitle_en: `Browse curated day trips, attraction tickets & experiences in ${prov.nameEn}.`,
     badge_th: "Auto • 77 จังหวัด",
     badge_en: "Auto Destination",
+    badge_de: "Klook Ziel-Guide",
     cta_th: `ค้นหา ${prov.nameTh} บน Klook ↗`,
     cta_en: `Explore ${prov.nameEn} ↗`,
+    cta_de: `${prov.nameEn} auf Klook entdecken ↗`,
+    title_de: `Touren & Aktivitäten in ${prov.nameEn}`,
+    subtitle_de: `Ausflüge, Transfers und Erlebnisse in ${prov.nameEn} direkt auf Klook vergleichen.`,
     image_url: heroImg,
     affiliate_url: `https://www.klook.com/search/result/?query=${encodeURIComponent(prov.nameEn)}`,
     fallback_url: "",
@@ -1029,6 +1199,7 @@ export function buildDynamicFallbackCards(
     matchTier: "dynamic_fallback",
     matchLabelTh: `ค้นหาตรงพื้นที่ • ${prov.nameTh}`,
     matchLabelEn: `Direct Search • ${prov.nameEn}`,
+    matchLabelDe: `Passend für • ${prov.nameEn}`,
     isDynamicFallback: true,
     dynamicMerchant: "klook",
     dynamicQuery: prov.nameEn,
@@ -1068,8 +1239,8 @@ export function buildDynamicFallbackCards(
     dynamicQuery: prov.slug,
   };
 
-  // Only include 12Go transfer fallback for Thailand / neighboring ASEAN routes
-  if (prov.countryCode === "TH" || prov.countryCode === "VN") {
+  // Only include 12Go transfer fallback when 12Go affiliate is enabled
+  if (!DISABLED_GEAR_MERCHANTS.has("12go") && (prov.countryCode === "TH" || prov.countryCode === "VN")) {
     return isTh ? [klookCard, transferCard] : [klookCard, transferCard];
   }
   return [klookCard];
@@ -1099,6 +1270,7 @@ export function resolveWaterfallGearCards(params: {
   const provObj = findGearProvinceBySlug(provinceSlug);
   const activeList = products
     .filter((p) => p.is_active)
+    .filter((p) => !DISABLED_GEAR_MERCHANTS.has(p.merchant))
     .filter((p) => p.target_lang === "all" || p.target_lang === lang)
     .filter((p) => !p.placements?.length || p.placements.includes(placement))
     .sort((a, b) => (a.priority || 100) - (b.priority || 100));
@@ -1110,7 +1282,8 @@ export function resolveWaterfallGearCards(params: {
     p: GearProduct,
     tier: GearResolvedCard["matchTier"],
     labelTh: string,
-    labelEn: string
+    labelEn: string,
+    labelDe: string
   ) => {
     if (seen.has(p.slug)) return;
     if (category !== "all" && p.category !== category) return;
@@ -1120,6 +1293,7 @@ export function resolveWaterfallGearCards(params: {
       matchTier: tier,
       matchLabelTh: labelTh,
       matchLabelEn: labelEn,
+      matchLabelDe: labelDe,
       isDynamicFallback: false,
     });
   };
@@ -1134,7 +1308,8 @@ export function resolveWaterfallGearCards(params: {
           p,
           "province",
           `ตรงพื้นที่ • ${provObj.nameTh}`,
-          `Matched • ${provObj.nameEn}`
+          `Matched • ${provObj.nameEn}`,
+          `Passend • ${provObj.nameEn}`
         );
       }
     }
@@ -1167,7 +1342,8 @@ export function resolveWaterfallGearCards(params: {
         p,
         "region",
         `ใกล้เคียงใน${provObj ? provObj.regionNameTh : "ภูมิภาค"}`,
-        "Nearby in Region"
+        "Nearby in Region",
+        "Beliebt in der Region"
       );
     }
   }
@@ -1175,8 +1351,14 @@ export function resolveWaterfallGearCards(params: {
   if (targetCountry) {
     for (const p of activeList) {
       if (out.length >= limit) break;
-      if (p.country_code === targetCountry) {
-        pushProduct(p, "region", "ยอดนิยมในประเทศนี้", "Popular in Country");
+      const sameOrWildcardRegion =
+        !targetRegion ||
+        targetRegion === "ALL" ||
+        p.region_slug === targetRegion ||
+        p.region_slug === "ALL" ||
+        p.region_slug === "GLOBAL";
+      if (p.country_code === targetCountry && sameOrWildcardRegion) {
+        pushProduct(p, "region", "ยอดนิยมในประเทศนี้", "Popular in Country", "Top im Zielland");
       }
     }
   }
@@ -1185,7 +1367,7 @@ export function resolveWaterfallGearCards(params: {
   for (const p of activeList) {
     if (out.length >= limit) break;
     if (p.country_code === "GLOBAL" || p.region_slug === "GLOBAL") {
-      pushProduct(p, "global", "บริการเสริมทุกเส้นทาง", "Trip Essential");
+      pushProduct(p, "global", "บริการเสริมทุกเส้นทาง", "Trip Essential", "Reise-Essential");
     }
   }
 

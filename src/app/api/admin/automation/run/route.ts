@@ -31,7 +31,7 @@ interface RunAutomationPayload {
   useNextQueued?: boolean;
   topic?: string;
   targetSlug?: string;
-  lang?: "th" | "en";
+  lang?: "th" | "en" | "de";
   translationGroupId?: string;
   category?: string;
   origin?: string;
@@ -122,8 +122,12 @@ export async function POST(req: NextRequest) {
 
   const topic = String(body.topic || queueItem?.topic || "").trim();
   const targetSlug = sanitizeSlug(body.targetSlug || queueItem?.target_slug || "");
-  const postLang: "th" | "en" =
-    (body.lang || queueItem?.lang) === "en" ? "en" : "th";
+  const postLang: "th" | "en" | "de" =
+    (body.lang || queueItem?.lang) === "en"
+      ? "en"
+      : (body.lang || queueItem?.lang) === "de"
+        ? "de"
+        : "th";
   const translationGroupId =
     body.translationGroupId ?? queueItem?.translation_group_id ?? null;
   const category = String(body.category || queueItem?.category || "guides").trim();
@@ -240,9 +244,11 @@ export async function POST(req: NextRequest) {
     const destHuman = localizePlaceLabel(dest || draft.cta_dest, postLang);
     const naturalCoverAlt =
       savedPost.cover_image_alt ||
-      (postLang === "en"
-        ? `FareTarget flight price comparison and route guide from ${origHuman} to ${destHuman}`
-        : `ภาพหน้าปกคู่มือเดินทางและเทียบราคาตั๋วเครื่องบิน ${origHuman} ไป ${destHuman} จาก FareTarget`);
+      (postLang === "de"
+        ? `FareTarget Flugpreisvergleich und Routen-Guide von ${origHuman} nach ${destHuman}`
+        : postLang === "en"
+          ? `FareTarget flight price comparison and route guide from ${origHuman} to ${destHuman}`
+          : `ภาพหน้าปกคู่มือเดินทางและเทียบราคาตั๋วเครื่องบิน ${origHuman} ไป ${destHuman} จาก FareTarget`);
 
     if (!updatedCoverUrl) {
       updatedCoverUrl = `/api/blog-cover/${savedPost.id}.svg`;

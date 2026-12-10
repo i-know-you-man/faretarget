@@ -1,5 +1,9 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useCurrency } from "@/components/CurrencyContext";
+import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AdSlot } from "@/components/AdSlot";
 import { TargetAirLogo } from "@/components/BrandIcons";
@@ -15,25 +19,32 @@ import {
   getHomeScanPath,
   type BlogLang,
 } from "@/lib/blog-i18n";
+import { convertCurrency, formatPrice } from "@/lib/currency";
 import { formatThaiShortDateCe, formatTimeAgo } from "@/lib/i18n";
 import {
+  getLocalizedRouteSubtitle,
+  getLocalizedRouteTitle,
   SEO_ROUTE_GUIDES,
+  sortRouteGuidesForLocale,
   toStaticDynamicGuide,
   type DynamicSeoRouteGuide,
   type SeoRouteGuide,
 } from "@/lib/seo-routes";
+import type { CurrencyCode } from "@/lib/types";
 
 const MONTHS_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_DE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
-function extractShortRoutePair(title: string, isEn: boolean): string {
+function extractShortRoutePair(title: string, lang: BlogLang): string {
   let clean = title
     .replace(/^ตั๋วเครื่องบิน\s*/i, "")
     .replace(/^Flights from\s*/i, "")
+    .replace(/^Flüge\s*/i, "")
     .replace(/\s*\([^)]*\)\s*/g, " ")
     .trim();
 
-  if (isEn) {
+  if (lang === "en") {
     clean = clean.replace(/\s+to\s+/i, " – ");
   } else {
     clean = clean.replace(/\s*(?:→|➔|->)\s*/g, " – ");
@@ -45,7 +56,6 @@ function parseRecommendedMonthIndices(bestMonthsTh: string, slug: string): Set<n
   const recommended = new Set<number>();
   const normalized = bestMonthsTh || "";
 
-  // Detect explicit ranges like "พ.ค. – ก.ย." or "ต.ค. – เม.ย."
   const monthPairs: Array<[number, string]> = MONTHS_TH.map((m, i) => [i, m]);
   const rangeRegex = /(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*[–\-]\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)/g;
   let match: RegExpExecArray | null;
@@ -69,11 +79,9 @@ function parseRecommendedMonthIndices(bestMonthsTh: string, slug: string): Set<n
   }
 
   if (recommended.size === 0 || normalized.includes("ตลอดทั้งปี")) {
-    // Default off-peak shoulder months for routes with year-round promos
     [4, 5, 6, 7, 8].forEach((m) => recommended.add(m));
   }
 
-  // Ensure a clean subset (4-6 highlighted months) if nearly all 12 got matched
   if (recommended.size >= 10) {
     const seed = slug.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
     return new Set([4, 5, 6, 8, (seed % 3) + 1].map((n) => n % 12));
@@ -81,43 +89,69 @@ function parseRecommendedMonthIndices(bestMonthsTh: string, slug: string): Set<n
   return recommended;
 }
 
-function buildMonthlyPriceBars(guide: DynamicSeoRouteGuide, isEn: boolean) {
+function buildMonthlyPriceBars(
+  guide: DynamicSeoRouteGuide,
+  lang: BlogLang,
+  displayCurr: CurrencyCode,
+  rates: Record<CurrencyCode, number>
+) {
   const recSet = parseRecommendedMonthIndices(guide.bestMonthsTh, guide.slug);
-  const base = Math.max(1500, guide.avgRoundTripThb || 8000);
+  const srcCurr: CurrencyCode = guide.currency || "THB";
+  const convertedBase =
+    convertCurrency(guide.avgRoundTripThb || 8000, srcCurr, displayCurr, rates) ?? 8000;
+  const minFloor = displayCurr === "THB" ? 1500 : 80;
+  const base = Math.max(minFloor, convertedBase);
+  const stepRound = displayCurr === "THB" ? 50 : 5;
   const peakCurve = [1.06, 0.98, 1.02, 1.14, 0.86, 0.84, 0.88, 0.9, 0.85, 0.96, 1.04, 1.24];
 
   const rawPrices = MONTHS_TH.map((_, idx) => {
     const isBest = recSet.has(idx);
     const mult = isBest ? Math.min(peakCurve[idx], 0.86) : Math.max(peakCurve[idx], 1.02);
-    return Math.round((base * mult) / 50) * 50;
+    return Math.round((base * mult) / stepRound) * stepRound;
   });
 
   const minP = Math.min(...rawPrices);
   const maxP = Math.max(...rawPrices);
   const span = Math.max(1, maxP - minP);
+  const labels = lang === "de" ? MONTHS_DE : lang === "en" ? MONTHS_EN : MONTHS_TH;
 
   return rawPrices.map((price, idx) => {
     const ratio = (price - minP) / span;
     const heightPct = Math.round(32 + ratio * 64);
+    const compactLabel =
+      displayCurr === "THB" && price >= 1000
+        ? `${(price / 1000).toFixed(1)}k`
+        : formatPrice(price, displayCurr, lang, rates, displayCurr);
     return {
       monthIdx: idx,
-      label: isEn ? MONTHS_EN[idx] : MONTHS_TH[idx],
+      label: labels[idx],
       price,
+      compactLabel,
       heightPct,
       isCheapest: recSet.has(idx) || price === minP,
     };
   });
 }
 
-function formatFlightTime(raw: string, isEn: boolean): string {
-  if (!isEn) return raw;
+function formatFlightTime(raw: string, lang: BlogLang): string {
+  if (lang === "th") return raw;
   const cleaned = raw.trim();
   const match = /^(\d+)\s*ชม\.\s*(\d+)?\s*(?:นาที)?(\+?)$/.exec(cleaned);
   if (match) {
     const hrs = Number(match[1]);
     const mins = match[2] ? Number(match[2]) : null;
     const plus = match[3] || "";
+    if (lang === "de") {
+      return mins !== null ? `${hrs} Std. ${mins} Min.${plus}` : `${hrs} Std.${plus}`;
+    }
     return mins !== null ? `${hrs}h ${mins}m${plus}` : `${hrs}h${plus}`;
+  }
+  if (lang === "de") {
+    return cleaned
+      .replace(/\s*ชม\.\s*/g, " Std. ")
+      .replace(/\s*นาที\s*/g, " Min.")
+      .replace(/\s+\+/g, "+")
+      .trim();
   }
   return cleaned
     .replace(/\s*ชม\.\s*/g, "h ")
@@ -126,12 +160,14 @@ function formatFlightTime(raw: string, isEn: boolean): string {
     .trim();
 }
 
-function getRelatedRoutes(current: DynamicSeoRouteGuide): SeoRouteGuide[] {
-  const sameRegion = SEO_ROUTE_GUIDES.filter(
-    (g) => g.slug !== current.slug && g.region && g.region === current.region
+function getRelatedRoutes(current: DynamicSeoRouteGuide, lang: BlogLang): SeoRouteGuide[] {
+  const ordered = sortRouteGuidesForLocale(SEO_ROUTE_GUIDES, lang).filter(
+    (g) => g.slug !== current.slug
   );
-  const others = SEO_ROUTE_GUIDES.filter(
-    (g) => g.slug !== current.slug && g.region !== current.region
+  const samePriority = ordered.filter((g) => g.localePriority === current.localePriority);
+  const sameRegion = samePriority.filter((g) => g.region && g.region === current.region);
+  const others = ordered.filter(
+    (g) => !(g.localePriority === current.localePriority && g.region === current.region)
   );
   return [...sameRegion, ...others].slice(0, 4);
 }
@@ -139,13 +175,46 @@ function getRelatedRoutes(current: DynamicSeoRouteGuide): SeoRouteGuide[] {
 export function SeoFlightGuideView({
   guide,
   lang,
+  initialCurrency,
 }: {
   guide: DynamicSeoRouteGuide | SeoRouteGuide;
   lang: BlogLang;
+  initialCurrency?: CurrencyCode;
 }) {
-  const dynGuide: DynamicSeoRouteGuide =
+  const initialDyn: DynamicSeoRouteGuide =
     "priceSource" in guide ? guide : toStaticDynamicGuide(guide);
+  const [dynGuide, setDynGuide] = useState<DynamicSeoRouteGuide>(initialDyn);
+  const { currency, rates, applyRouteLocaleDefault } = useCurrency();
+
+  useEffect(() => {
+    applyRouteLocaleDefault(lang);
+  }, [lang, applyRouteLocaleDefault]);
+
+  const activeCurrency: CurrencyCode = currency || initialCurrency || initialDyn.currency || "THB";
+
+  useEffect(() => {
+    let alive = true;
+    const currentGuideCurr = dynGuide.currency || "THB";
+    if (currentGuideCurr === activeCurrency && dynGuide.priceSource !== "static") {
+      return;
+    }
+    fetch(`/api/route-guides?currency=${encodeURIComponent(activeCurrency)}`)
+      .then((r) => r.json() as Promise<{ guides?: DynamicSeoRouteGuide[] }>)
+      .then((data) => {
+        if (!alive || !Array.isArray(data?.guides)) return;
+        const hit = data.guides.find((g) => g.slug === initialDyn.slug);
+        if (hit) setDynGuide(hit);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [activeCurrency, initialDyn.slug, dynGuide.currency, dynGuide.priceSource]);
+
   const isEn = lang === "en";
+  const isDe = lang === "de";
+  const isTh = lang === "th";
+  const guideCurr: CurrencyCode = dynGuide.currency || "THB";
   const isLive = dynGuide.priceSource !== "static";
   const updatedAgo = dynGuide.updatedAt ? formatTimeAgo(dynGuide.updatedAt, lang) : "";
   const homeHref = getHomeScanPath(lang);
@@ -154,18 +223,30 @@ export function SeoFlightGuideView({
     medium: "guide_cta",
     campaign: dynGuide.slug,
   });
-  const switchHref = getFlightGuidePath(isEn ? "th" : "en", dynGuide.slug);
-  const title = isEn ? dynGuide.titleEn : dynGuide.titleTh;
-  const subtitle = isEn ? dynGuide.subtitleEn : dynGuide.subtitleTh;
-  const bestMonths = isEn ? dynGuide.bestMonthsEn : dynGuide.bestMonthsTh;
-  const tips = isEn ? dynGuide.tipsEn : dynGuide.tipsTh;
-  const unit = isEn ? "THB" : "บาท";
-  const shortPair = extractShortRoutePair(title, isEn);
+
+  const title = getLocalizedRouteTitle(dynGuide, lang);
+  const subtitle = getLocalizedRouteSubtitle(dynGuide, lang);
+  const bestMonths = isDe
+    ? dynGuide.bestMonthsDe || dynGuide.bestMonthsEn
+    : isEn
+      ? dynGuide.bestMonthsEn
+      : dynGuide.bestMonthsTh;
+  const tips = isDe
+    ? dynGuide.tipsDe || dynGuide.tipsEn
+    : isEn
+      ? dynGuide.tipsEn
+      : dynGuide.tipsTh;
+
+  const shortPair = extractShortRoutePair(title, lang);
   const formattedSampleDate = dynGuide.sampleDepDate
     ? formatThaiShortDateCe(dynGuide.sampleDepDate, lang)
     : "";
-  const monthlyBars = buildMonthlyPriceBars(dynGuide, isEn);
-  const relatedRoutes = getRelatedRoutes(dynGuide);
+  const monthlyBars = buildMonthlyPriceBars(dynGuide, lang, activeCurrency, rates);
+  const relatedRoutes = getRelatedRoutes(dynGuide, lang);
+
+  const thPath = getFlightGuidePath("th", guide.slug);
+  const enPath = getFlightGuidePath("en", guide.slug);
+  const dePath = getFlightGuidePath("de", guide.slug);
 
   return (
     <div style={{ minHeight: "100vh", background: "#F4F6F8" }}>
@@ -179,17 +260,18 @@ export function SeoFlightGuideView({
               </span>
             </Link>
             <div className="ta-topnav-right ta-rg-nav-actions">
+              <CurrencySwitcher />
               <LanguageSwitcher
-                lang={isEn ? "en" : "th"}
-                thHref={isEn ? switchHref : `/flights/${guide.slug}`}
-                enHref={isEn ? `/en/flights/${guide.slug}` : switchHref}
+                lang={lang}
+                thHref={thPath}
+                enHref={enPath}
+                deHref={dePath}
                 className="ta-rg-lang-desktop-only"
               />
               <Link
-                href={switchHref}
+                href={isDe ? enPath : isEn ? thPath : enPath}
                 className="ta-rg-lang-pill ta-rg-lang-mobile-only"
-                aria-label={isEn ? "Switch to Thai" : "เปลี่ยนเป็นภาษาอังกฤษ"}
-                title={isEn ? "ภาษาไทย (TH)" : "English (EN)"}
+                aria-label={isDe ? "Switch to English" : isEn ? "Switch to Thai" : "Switch to English"}
               >
                 <svg
                   className="ta-rg-lang-globe"
@@ -208,7 +290,7 @@ export function SeoFlightGuideView({
                   <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                 </svg>
                 <span className="ta-rg-lang-text-desktop">
-                  {isEn ? "ภาษาไทย (TH)" : "English (EN)"}
+                  {isDe ? "EN" : isEn ? "TH" : "EN"}
                 </span>
               </Link>
               <TrackedSeoLink
@@ -234,10 +316,10 @@ export function SeoFlightGuideView({
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
                 <span className="ta-rg-cta-text-desktop">
-                  {isEn ? "Scan Live Fares" : "สแกนราคาวันจริงทันที"}
+                  {isDe ? "Live-Tarife scannen" : isEn ? "Scan Live Fares" : "สแกนราคาวันจริงทันที"}
                 </span>
                 <span className="ta-rg-cta-text-mobile">
-                  {isEn ? "Scan" : "สแกน"}
+                  {isDe ? "Scan" : isEn ? "Scan" : "สแกน"}
                 </span>
               </TrackedSeoLink>
             </div>
@@ -256,14 +338,16 @@ export function SeoFlightGuideView({
           <div className="ta-rg-status-bar">
             <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
               <span className="ta-rg-status-dot" aria-hidden="true" />
-              {isEn
-                ? `Live Market & Scan Radar${updatedAgo ? ` • Updated ${updatedAgo}` : ""}`
-                : `อัปเดตจากเรดาร์ราคาตลาดและประวัติสแกนจริง${updatedAgo ? ` • ${updatedAgo}` : ""}`}
+              {isDe
+                ? `Live-Markt & Flug-Radar${updatedAgo ? ` • Aktualisiert ${updatedAgo}` : ""}`
+                : isEn
+                  ? `Live Market & Scan Radar${updatedAgo ? ` • Updated ${updatedAgo}` : ""}`
+                  : `อัปเดตจากเรดาร์ราคาตลาดและประวัติสแกนจริง${updatedAgo ? ` • ${updatedAgo}` : ""}`}
             </span>
             {typeof dynGuide.minRoundTripThb === "number" && dynGuide.minRoundTripThb > 0 && (
               <span style={{ fontWeight: 700, color: "#047857" }}>
-                {isEn ? "Lowest RT Seen: " : "ต่ำสุดที่พบ (ไป-กลับ): "}~
-                {dynGuide.minRoundTripThb.toLocaleString("en-US")} {unit}
+                {isDe ? "Bestpreis gesichtet (Hin & Rück): " : isEn ? "Lowest RT Seen: " : "ต่ำสุดที่พบ (ไป-กลับ): "}~
+                {formatPrice(dynGuide.minRoundTripThb, activeCurrency, lang, rates, guideCurr)}
                 {dynGuide.sampleOriginIata && dynGuide.sampleDestIata
                   ? ` (${dynGuide.sampleOriginIata} – ${dynGuide.sampleDestIata}${
                       formattedSampleDate ? ` • ${formattedSampleDate}` : ""
@@ -276,23 +360,31 @@ export function SeoFlightGuideView({
 
         <section className="ta-kpi-grid">
           <div className="ta-kpi-card">
-            <div className="ta-kpi-label">{isEn ? "Avg One-Way Fare" : "ราคาเที่ยวเดียวเฉลี่ย"}</div>
+            <div className="ta-kpi-label">
+              {isDe ? "Ø Hinflug-Tarif" : isEn ? "Avg One-Way Fare" : "ราคาเที่ยวเดียวเฉลี่ย"}
+            </div>
             <div className="ta-kpi-value">
-              ~{dynGuide.avgOneWayThb.toLocaleString("en-US")} {unit}
+              ~{formatPrice(dynGuide.avgOneWayThb, activeCurrency, lang, rates, guideCurr)}
             </div>
           </div>
           <div className="ta-kpi-card">
-            <div className="ta-kpi-label">{isEn ? "Avg Round-Trip Fare" : "ราคาไป-กลับเฉลี่ย"}</div>
+            <div className="ta-kpi-label">
+              {isDe ? "Ø Hin & Zurück" : isEn ? "Avg Round-Trip Fare" : "ราคาไป-กลับเฉลี่ย"}
+            </div>
             <div className="ta-kpi-value" style={{ color: "#059669" }}>
-              ~{dynGuide.avgRoundTripThb.toLocaleString("en-US")} {unit}
+              ~{formatPrice(dynGuide.avgRoundTripThb, activeCurrency, lang, rates, guideCurr)}
             </div>
           </div>
           <div className="ta-kpi-card">
-            <div className="ta-kpi-label">{isEn ? "Approx. Flight Time" : "เวลาบินโดยประมาณ"}</div>
-            <div className="ta-kpi-value">{formatFlightTime(dynGuide.flightTimeStr, isEn)}</div>
+            <div className="ta-kpi-label">
+              {isDe ? "Ungefähre Flugzeit" : isEn ? "Approx. Flight Time" : "เวลาบินโดยประมาณ"}
+            </div>
+            <div className="ta-kpi-value">{formatFlightTime(dynGuide.flightTimeStr, lang)}</div>
           </div>
           <div className="ta-kpi-card">
-            <div className="ta-kpi-label">{isEn ? "Major Airlines" : "สายการบินหลัก"}</div>
+            <div className="ta-kpi-label">
+              {isDe ? "Wichtige Airlines" : isEn ? "Major Airlines" : "สายการบินหลัก"}
+            </div>
             <div className="ta-kpi-value" style={{ fontSize: "0.95rem" }}>
               {dynGuide.airlines.slice(0, 3).join(", ")}
             </div>
@@ -301,15 +393,20 @@ export function SeoFlightGuideView({
 
         <article className="ta-rg-article-card">
           <h2 style={{ marginTop: 0, color: "#0A192F", fontSize: "1.15rem" }}>
-            {isEn
-              ? "Best Booking Windows & Airline Overview"
-              : "ช่วงเวลาที่ตั๋วราคาดีที่สุด & คำแนะนำการจอง"}
+            {isDe
+              ? "Beste Reisezeiten, Airlines & Buchungs-Tipps"
+              : isEn
+                ? "Best Booking Windows & Airline Overview"
+                : "ช่วงเวลาที่ตั๋วราคาดีที่สุด & คำแนะนำการจอง"}
           </h2>
           <p>
-            <strong>{isEn ? "Best months:" : "เดือนแนะนำ:"}</strong> {bestMonths}
+            <strong>{isDe ? "Günstigste Monate:" : isEn ? "Best months:" : "เดือนแนะนำ:"}</strong>{" "}
+            {bestMonths}
           </p>
           <p>
-            <strong>{isEn ? "Airlines operating:" : "สายการบินที่ให้บริการ:"}</strong>{" "}
+            <strong>
+              {isDe ? "Airlines auf dieser Strecke:" : isEn ? "Airlines operating:" : "สายการบินที่ให้บริการ:"}
+            </strong>{" "}
             {guide.airlines.join(" • ")}
           </p>
 
@@ -317,13 +414,21 @@ export function SeoFlightGuideView({
           <div className="ta-rg-chart-box">
             <div className="ta-rg-chart-head">
               <span className="ta-rg-chart-title">
-                {isEn
-                  ? "12-Month Round-Trip Price Trend (Click a month to scan)"
-                  : "แนวโน้มราคาตั๋วไป-กลับเฉลี่ย 12 เดือน (คลิกที่แท่งเพื่อสแกนเดือนนั้น)"}
+                {isDe
+                  ? "12-Monats-Preistrend Hin & Rück (Monat zum Scannen anklicken)"
+                  : isEn
+                    ? "12-Month Round-Trip Price Trend (Click a month to scan)"
+                    : "แนวโน้มราคาตั๋วไป-กลับเฉลี่ย 12 เดือน (คลิกที่แท่งเพื่อสแกนเดือนนั้น)"}
               </span>
               <span className="ta-rg-chart-legend">
                 <span className="ta-rg-legend-dot best" aria-hidden="true" />
-                <span>{isEn ? "Cheapest / Recommended" : "ช่วงราคาถูก / แนะนำ"}</span>
+                <span>
+                  {isDe
+                    ? "Besonders günstig / Nebensaison"
+                    : isEn
+                      ? "Cheapest / Recommended"
+                      : "ช่วงราคาถูก / แนะนำ"}
+                </span>
               </span>
             </div>
             <div className="ta-rg-chart-bars" role="list">
@@ -337,15 +442,15 @@ export function SeoFlightGuideView({
                   href={scanHref}
                   className="ta-rg-bar-col"
                 >
-                  <span className="ta-rg-bar-price">
-                    {(bar.price / 1000).toFixed(1)}k
-                  </span>
+                  <span className="ta-rg-bar-price">{bar.compactLabel}</span>
                   <span
                     className="ta-rg-bar-track"
                     title={
-                      isEn
-                        ? `${bar.label}: ~${bar.price.toLocaleString("en-US")} ${unit} — Scan now`
-                        : `${bar.label}: ~${bar.price.toLocaleString("en-US")} ${unit} — คลิกเพื่อสแกน`
+                      isDe
+                        ? `${bar.label}: ~${formatPrice(bar.price, activeCurrency, lang, rates, activeCurrency)} — Jetzt scannen`
+                        : isEn
+                          ? `${bar.label}: ~${formatPrice(bar.price, activeCurrency, lang, rates, activeCurrency)} — Scan now`
+                          : `${bar.label}: ~${formatPrice(bar.price, activeCurrency, lang, rates, activeCurrency)} — คลิกเพื่อสแกน`
                     }
                   >
                     <span
@@ -362,9 +467,11 @@ export function SeoFlightGuideView({
           </div>
 
           <h3 style={{ color: "#0A192F", fontSize: "1.02rem", marginTop: 22 }}>
-            {isEn
-              ? "How to Find Lower Fares on FareTarget"
-              : "เทคนิคสแกนให้ได้ราคาคุ้มที่สุดบน FareTarget"}
+            {isDe
+              ? "So sparst du auf dieser Strecke mit FareTarget"
+              : isEn
+                ? "How to Find Lower Fares on FareTarget"
+                : "เทคนิคสแกนให้ได้ราคาคุ้มที่สุดบน FareTarget"}
           </h3>
           <ul className="ta-rg-tips-list">
             {tips.map((tip, idx) => (
@@ -398,9 +505,11 @@ export function SeoFlightGuideView({
               className="ta-rg-main-cta"
             >
               <span>
-                {isEn
-                  ? `Scan ${shortPair} Fares Now`
-                  : `สแกนราคา ${shortPair} ทันที`}
+                {isDe
+                  ? `Flüge ${shortPair} jetzt scannen`
+                  : isEn
+                    ? `Scan ${shortPair} Fares Now`
+                    : `สแกนราคา ${shortPair} ทันที`}
               </span>
               <svg
                 width="16"
@@ -423,22 +532,31 @@ export function SeoFlightGuideView({
         <AdSlot />
 
         <TravelGearSection
-          lang={isEn ? "en" : "th"}
+          lang={lang}
           placement="route_guide"
           contextDestCode={guide.destCode}
+          currency={activeCurrency}
+          rates={rates}
         />
 
         <EmailSubscribeWidget
           sourcePage="route_guide"
           defaultRegion={mapDestinationToSubscribeRegion(guide.destCode, guide.slug)}
-          locale={isEn ? "en" : "th"}
+          locale={lang}
         />
 
         {/* Related Route Guides Strip */}
         {relatedRoutes.length > 0 && (
-          <section className="ta-rg-related-strip" aria-label={isEn ? "Related routes" : "เส้นทางยอดนิยมที่เกี่ยวข้อง"}>
+          <section
+            className="ta-rg-related-strip"
+            aria-label={isDe ? "Beliebte Flugstrecken" : isEn ? "Related routes" : "เส้นทางยอดนิยมที่เกี่ยวข้อง"}
+          >
             <div className="ta-rg-related-label">
-              {isEn ? "Related Popular Routes:" : "เส้นทางยอดนิยมที่เกี่ยวข้อง:"}
+              {isDe
+                ? "Weitere beliebte Flugstrecken:"
+                : isEn
+                  ? "Related Popular Routes:"
+                  : "เส้นทางยอดนิยมที่เกี่ยวข้อง:"}
             </div>
             <div className="ta-rg-related-links">
               {relatedRoutes.map((rel) => (
@@ -447,9 +565,9 @@ export function SeoFlightGuideView({
                   href={getFlightGuidePath(lang, rel.slug)}
                   className="ta-rg-related-pill"
                 >
-                  <span>{extractShortRoutePair(isEn ? rel.titleEn : rel.titleTh, isEn)}</span>
+                  <span>{extractShortRoutePair(getLocalizedRouteTitle(rel, lang), lang)}</span>
                   <span className="ta-rg-related-price">
-                    ~{rel.avgRoundTripThb.toLocaleString("en-US")} {unit}
+                    ~{formatPrice(rel.avgRoundTripThb, activeCurrency, lang, rates, "THB")}
                   </span>
                 </Link>
               ))}
@@ -474,14 +592,18 @@ export function SeoFlightGuideView({
               <polyline points="12 19 5 12 12 5" />
             </svg>
             <span>
-              {isEn
-                ? "Back to FareTarget Multi-City Search"
-                : "กลับหน้าค้นหาตั๋วหลายเมือง FareTarget"}
+              {isDe
+                ? "Zurück zur FareTarget Multi-Airport-Suche"
+                : isEn
+                  ? "Back to FareTarget Multi-City Search"
+                  : isTh
+                    ? "กลับหน้าค้นหาตั๋วหลายเมือง FareTarget"
+                    : "Back to Search"}
             </span>
           </Link>
         </div>
 
-        <SiteFooter lang={isEn ? "en" : "th"} />
+        <SiteFooter lang={lang} />
       </main>
     </div>
   );

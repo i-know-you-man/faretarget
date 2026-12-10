@@ -1,7 +1,7 @@
 import type { InfographicSpec } from "@/lib/blog-types";
 import { formatThaiShortDateCe } from "@/lib/i18n";
 
-export type VisualLang = "th" | "en";
+export type VisualLang = "th" | "en" | "de";
 
 interface LocalizedPlace {
   th: string;
@@ -133,6 +133,59 @@ export function stripVisualEmojis(text: string): string {
     .trim();
 }
 
+const DE_PLACE_NAMES: Record<string, string> = {
+  "BKK,DMK": "Bangkok",
+  "BKK, DMK": "Bangkok",
+  METRO_BKK: "Bangkok",
+  BKK: "Suvarnabhumi",
+  DMK: "Don Mueang",
+  HKT: "Phuket",
+  CNX: "Chiang Mai",
+  TYO: "Tokio",
+  METRO_TYO: "Tokio",
+  NRT: "Tokio-Narita",
+  HND: "Tokio-Haneda",
+  METRO_OSA: "Osaka",
+  KIX: "Osaka-Kansai",
+  ICN: "Seoul-Incheon",
+  SIN: "Singapur",
+  HKG: "Hongkong",
+  TPE: "Taipei",
+  FRA: "Frankfurt",
+  MUC: "München",
+  ZRH: "Zürich",
+  VIE: "Wien",
+  BER: "Berlin",
+  HAM: "Hamburg",
+  DUS: "Düsseldorf",
+  MXP: "Mailand",
+  FCO: "Rom",
+  IST: "Istanbul",
+  DXB: "Dubai",
+  DOH: "Doha",
+  COUNTRY_TH: "Thailand",
+  COUNTRY_JP: "Japan",
+  COUNTRY_SG: "Singapur",
+  COUNTRY_KR: "Südkorea",
+  COUNTRY_TW: "Taiwan",
+  COUNTRY_VN: "Vietnam",
+  COUNTRY_HK: "Hongkong",
+  COUNTRY_CN: "China",
+  COUNTRY_DE: "Deutschland",
+  COUNTRY_CH: "Schweiz",
+  COUNTRY_AT: "Österreich",
+  COUNTRY_FR: "Frankreich",
+  COUNTRY_GB: "Vereinigtes Königreich",
+  COUNTRY_UK: "Vereinigtes Königreich",
+};
+
+export function normalizeVisualLang(raw?: string | null): VisualLang {
+  const clean = (raw || "").trim().toLowerCase();
+  if (clean === "en") return "en";
+  if (clean === "de") return "de";
+  return "th";
+}
+
 export function localizePlaceLabel(
   rawCode: string,
   lang: VisualLang,
@@ -143,7 +196,8 @@ export function localizePlaceLabel(
 
   const exact = VISUAL_PLACE_MAP[clean];
   if (exact) {
-    const name = lang === "en" ? exact.en : exact.th;
+    const name =
+      lang === "en" ? exact.en : lang === "de" ? DE_PLACE_NAMES[clean] || exact.en : exact.th;
     if (opts?.includeCode && !exact.isMacroOrCountry && /^[A-Z]{3}$/.test(clean)) {
       return `${name} (${clean})`;
     }
@@ -154,32 +208,32 @@ export function localizePlaceLabel(
   if (clean.includes(",")) {
     const parts = clean.split(",").map((s) => s.trim()).filter(Boolean);
     if (parts.every((p) => p === "BKK" || p === "DMK")) {
-      return lang === "en" ? "Bangkok" : "กรุงเทพฯ";
+      return lang === "th" ? "กรุงเทพฯ" : "Bangkok";
     }
     if (parts.length > 0) {
       return parts.map((p) => localizePlaceLabel(p, lang)).join(" / ");
     }
   }
 
-  return clean;
+  return DE_PLACE_NAMES[clean] && lang === "de" ? DE_PLACE_NAMES[clean] : clean;
 }
 
 export function localizeStopsLabel(rawStops: string, lang: VisualLang): string {
   const s = stripVisualEmojis(rawStops).trim();
   const low = s.toLowerCase();
 
-  if (!low) return lang === "en" ? "Direct" : "บินตรง";
+  if (!low) return lang === "en" ? "Direct" : lang === "de" ? "Direkt" : "บินตรง";
   if (low.includes("nonstop") || low.includes("direct") || s.includes("บินตรง")) {
-    return lang === "en" ? "Nonstop" : "บินตรง";
+    return lang === "th" ? "บินตรง" : "Nonstop";
   }
   if (/\b1\b/.test(low) || low.includes("1 stop") || s.includes("1 ครั้ง")) {
-    return lang === "en" ? "1 stop" : "ต่อเครื่อง 1 ครั้ง";
+    return lang === "en" ? "1 stop" : lang === "de" ? "1 Stopp" : "ต่อเครื่อง 1 ครั้ง";
   }
   if (/\b2\b/.test(low) || low.includes("2 stop") || low.includes("2+") || s.includes("2 ครั้ง")) {
-    return lang === "en" ? "2+ stops" : "ต่อเครื่อง 2+ ครั้ง";
+    return lang === "en" ? "2+ stops" : lang === "de" ? "2+ Stopps" : "ต่อเครื่อง 2+ ครั้ง";
   }
   if (low.includes("transit") || s.includes("ต่อเครื่อง") || s.includes("แวะพัก")) {
-    return lang === "en" ? "1+ stop" : "ต่อเครื่อง";
+    return lang === "en" ? "1+ stop" : lang === "de" ? "Umstieg" : "ต่อเครื่อง";
   }
   return s;
 }
@@ -193,7 +247,7 @@ export function formatVisualDate(isoDate: string, lang: VisualLang): string {
 /**
  * Replaces raw internal system codes (BKK,DMK, COUNTRY_JP, METRO_TYO, Transit 1 stop, ISO dates,
  * Travelpayouts attribution, and emojis) in visual text so both newly generated and legacy saved
- * specs render natural, clean TH/EN copy.
+ * specs render natural, clean TH/EN/DE copy.
  */
 export function sanitizeVisualCopy(input: string, lang: VisualLang): string {
   let out = stripVisualEmojis(input || "");
@@ -205,8 +259,8 @@ export function sanitizeVisualCopy(input: string, lang: VisualLang): string {
   }
 
   // Replace raw system codes anywhere in copy
-  out = out.replace(/\bBKK\s*[,/]\s*DMK\b/gi, lang === "en" ? "Bangkok" : "กรุงเทพฯ");
-  out = out.replace(/\bMETRO_BKK\b/gi, lang === "en" ? "Bangkok" : "กรุงเทพฯ");
+  out = out.replace(/\bBKK\s*[,/]\s*DMK\b/gi, lang === "th" ? "กรุงเทพฯ" : "Bangkok");
+  out = out.replace(/\bMETRO_BKK\b/gi, lang === "th" ? "กรุงเทพฯ" : "Bangkok");
   out = out.replace(/\b(COUNTRY_[A-Z]{2}|METRO_[A-Z]{3})\b/gi, (m) =>
     localizePlaceLabel(m, lang)
   );
@@ -215,10 +269,22 @@ export function sanitizeVisualCopy(input: string, lang: VisualLang): string {
   out = out.replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (m) => formatVisualDate(m, lang));
 
   // Normalize Transit / Direct strings inside sublabels
-  out = out.replace(/\(?(?:Transit\s*\(?\s*1\s*Stop\s*\)?|1\s*Stop)\)?/gi, lang === "en" ? "1 stop" : "ต่อเครื่อง 1 ครั้ง");
-  out = out.replace(/\(?(?:Transit\s*\(?\s*2\+?\s*Stops?\s*\)?|2\+?\s*Stops?)\)?/gi, lang === "en" ? "2+ stops" : "ต่อเครื่อง 2+ ครั้ง");
-  out = out.replace(/\(?(?:Direct\s*\(Nonstop\)|Nonstop|Direct\s*Flight)\)?/gi, lang === "en" ? "Nonstop" : "บินตรง");
-  out = out.replace(/\bTransit\b/gi, lang === "en" ? "1+ stop" : "ต่อเครื่อง");
+  out = out.replace(
+    /\(?(?:Transit\s*\(?\s*1\s*Stop\s*\)?|1\s*Stop)\)?/gi,
+    lang === "en" ? "1 stop" : lang === "de" ? "1 Stopp" : "ต่อเครื่อง 1 ครั้ง"
+  );
+  out = out.replace(
+    /\(?(?:Transit\s*\(?\s*2\+?\s*Stops?\s*\)?|2\+?\s*Stops?)\)?/gi,
+    lang === "en" ? "2+ stops" : lang === "de" ? "2+ Stopps" : "ต่อเครื่อง 2+ ครั้ง"
+  );
+  out = out.replace(
+    /\(?(?:Direct\s*\(Nonstop\)|Nonstop|Direct\s*Flight)\)?/gi,
+    lang === "th" ? "บินตรง" : "Nonstop"
+  );
+  out = out.replace(
+    /\bTransit\b/gi,
+    lang === "en" ? "1+ stop" : lang === "de" ? "Umstieg" : "ต่อเครื่อง"
+  );
 
   return out.replace(/\s{2,}/g, " ").trim();
 }
@@ -227,13 +293,13 @@ function normalizePlaceSegment(seg: string, lang: VisualLang): string {
   const clean = stripVisualEmojis(seg).trim();
   const upper = clean.toUpperCase();
   if (upper === "DMK" || /\(DMK\)$/i.test(clean)) {
-    return lang === "en" ? "Bangkok (DMK)" : "ดอนเมือง (DMK)";
+    return lang === "en" ? "Bangkok (DMK)" : lang === "de" ? "Don Mueang (DMK)" : "ดอนเมือง (DMK)";
   }
   if (upper === "BKK" || /\(BKK\)$/i.test(clean)) {
-    return lang === "en" ? "Bangkok (BKK)" : "สุวรรณภูมิ (BKK)";
+    return lang === "en" ? "Bangkok (BKK)" : lang === "de" ? "Suvarnabhumi (BKK)" : "สุวรรณภูมิ (BKK)";
   }
   if (upper === "BKK,DMK" || upper === "BKK, DMK" || upper === "METRO_BKK") {
-    return lang === "en" ? "Bangkok" : "กรุงเทพฯ";
+    return lang === "th" ? "กรุงเทพฯ" : "Bangkok";
   }
   if (/^[A-Z0-9_,]+$/.test(upper)) {
     return localizePlaceLabel(upper, lang, { includeCode: true });
@@ -243,8 +309,8 @@ function normalizePlaceSegment(seg: string, lang: VisualLang): string {
 
 function normalizeBarLabel(rawLabel: string, lang: VisualLang): string {
   const clean = stripVisualEmojis(rawLabel).trim();
-  // Match route separators across system codes or localized Thai/English text
-  const sepMatch = /^(.+?)\s*(?:→|->|➔|=>|—|–|\s+-\s+|\s+ไป\s+|\s+to\s+)\s*(.+)$/i.exec(clean);
+  // Match route separators across system codes or localized Thai/English/German text
+  const sepMatch = /^(.+?)\s*(?:→|->|➔|=>|—|–|\s+-\s+|\s+ไป\s+|\s+to\s+|\s+nach\s+)\s*(.+)$/i.exec(clean);
   if (sepMatch) {
     const leftClean = normalizePlaceSegment(sepMatch[1], lang);
     const rightClean = normalizePlaceSegment(sepMatch[2], lang);
@@ -276,9 +342,13 @@ export function buildInfographicSummaryCaption(params: {
   lowestPriceThb?: number | null;
   lang?: VisualLang;
 }): string {
-  const lang: VisualLang = params.lang === "en" ? "en" : "th";
-  const origLabel = localizePlaceLabel(params.origin || "BKK,DMK", lang) || (lang === "en" ? "Bangkok" : "กรุงเทพฯ");
-  const destLabel = localizePlaceLabel(params.dest || "", lang) || (lang === "en" ? "Destination" : "ปลายทาง");
+  const lang: VisualLang = normalizeVisualLang(params.lang);
+  const origLabel =
+    localizePlaceLabel(params.origin || "BKK,DMK", lang) ||
+    (lang === "th" ? "กรุงเทพฯ" : "Bangkok");
+  const destLabel =
+    localizePlaceLabel(params.dest || "", lang) ||
+    (lang === "en" ? "Destination" : lang === "de" ? "Reiseziel" : "ปลายทาง");
 
   const barPrices = Array.isArray(params.spec?.bars)
     ? params.spec!.bars.map((b) => Number(b.priceThb || 0)).filter((n) => n > 0)
@@ -292,17 +362,30 @@ export function buildInfographicSummaryCaption(params: {
   const priceStr = rawMinPrice ? Math.round(rawMinPrice).toLocaleString("en-US") : "";
 
   if (params.spec?.template === "booking_checklist") {
+    if (lang === "de") {
+      return `Smarte Buchungs-Checkliste & Flugtipps für ${origLabel} → ${destLabel} auf faretarget.com`;
+    }
     return lang === "en"
       ? `Smart booking checklist & flight planning tips for ${origLabel} → ${destLabel} from faretarget.com`
       : `สรุปเช็กลิสต์เตรียมตัวและทริคจองตั๋วเครื่องบิน ${origLabel} → ${destLabel} จาก faretarget.com`;
   }
 
   if (priceStr) {
+    if (lang === "de") {
+      const approxEur =
+        rawMinPrice && rawMinPrice >= 2500
+          ? Math.round(rawMinPrice * 0.027).toLocaleString("de-DE")
+          : priceStr;
+      return `Flugpreisvergleich ${origLabel} → ${destLabel} ab ca. ${approxEur} € auf faretarget.com`;
+    }
     return lang === "en"
       ? `Flight fare comparison ${origLabel} → ${destLabel} starting from ${priceStr} THB on faretarget.com`
       : `สรุปเปรียบเทียบราคาตั๋วเครื่องบิน ${origLabel} → ${destLabel} เริ่มต้น ${priceStr} บาท จาก faretarget.com`;
   }
 
+  if (lang === "de") {
+    return `Routen- und Flughafen-Guide für ${origLabel} → ${destLabel} auf faretarget.com`;
+  }
   return lang === "en"
     ? `Route & airport comparison guide for ${origLabel} → ${destLabel} on faretarget.com`
     : `สรุปเปรียบเทียบเส้นทางบินและสนามบิน ${origLabel} → ${destLabel} จาก faretarget.com`;

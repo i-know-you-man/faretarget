@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Open_Sans, Prompt, Noto_Sans_Thai } from "next/font/google";
 import { AnalyticsTags } from "@/components/AnalyticsTags";
+import { CurrencyProvider } from "@/components/CurrencyContext";
 import { IdleSubscribeModal } from "@/components/IdleSubscribeModal";
+import { resolveServerCurrencyState } from "@/lib/currency-server";
 import "./globals.css";
 
 const openSans = Open_Sans({
@@ -47,7 +49,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -55,6 +57,7 @@ export default function RootLayout({
   const adsenseId = (process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || "").trim();
   const gtmId = (process.env.NEXT_PUBLIC_GTM_ID || "").trim();
   const gaId = (process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "").trim();
+  const resolvedCurr = await resolveServerCurrencyState({ routeLocale: "th" });
 
   return (
     <html
@@ -75,8 +78,14 @@ export default function RootLayout({
       </head>
       <body>
         <AnalyticsTags gtmId={gtmId} gaId={gaId} />
-        {children}
-        <IdleSubscribeModal />
+        <CurrencyProvider
+          initialCurrency={resolvedCurr.currency}
+          hasServerCookie={resolvedCurr.hasCookie}
+          initialCountryCode={resolvedCurr.countryCode}
+        >
+          {children}
+          <IdleSubscribeModal />
+        </CurrencyProvider>
       </body>
     </html>
   );

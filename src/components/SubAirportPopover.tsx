@@ -34,6 +34,7 @@ export function SubAirportPopover({
   onChange,
 }: SubAirportPopoverProps) {
   const isTh = lang === "th";
+  const isDe = lang === "de";
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -127,8 +128,8 @@ export function SubAirportPopover({
   };
 
   const triggerLabel = compact
-    ? `${isTh ? "ย่อย" : "Sub"} (${selected.length}/${allHubs.length})`
-    : `${isTh ? "สนามบินย่อย" : "Airports"} (${selected.length}/${allHubs.length})`;
+    ? `${isTh ? "ย่อย" : isDe ? "Wahl" : "Sub"} (${selected.length}/${allHubs.length})`
+    : `${isTh ? "สนามบินย่อย" : isDe ? "Flughäfen" : "Airports"} (${selected.length}/${allHubs.length})`;
 
   const isBangkok =
     macroKey.toUpperCase() === ORIGIN_MULTI_BANGKOK ||
@@ -196,9 +197,17 @@ export function SubAirportPopover({
           type="button"
           className={`ta-sub-split-btn${selected.length === 0 ? " empty" : ""}`}
           onClick={() => setOpen((o) => !o)}
-          aria-label={isTh ? `เลือกสนามบินย่อย (${selected.length}/${allHubs.length})` : `Select sub-airports (${selected.length}/${allHubs.length})`}
+          aria-label={
+            isTh
+              ? `เลือกสนามบินย่อย (${selected.length}/${allHubs.length})`
+              : isDe
+                ? `Flughäfen auswählen (${selected.length}/${allHubs.length})`
+                : `Select sub-airports (${selected.length}/${allHubs.length})`
+          }
         >
-          <span className="ta-sub-split-label">{isTh ? "สนามบิน" : "Airports"}</span>
+          <span className="ta-sub-split-label">
+            {isTh ? "สนามบิน" : isDe ? "Flughäfen" : "Airports"}
+          </span>
           <span className="ta-sub-split-count">
             <span>{selected.length}/{allHubs.length}</span>
             <DropdownChevron size={11} />
@@ -239,7 +248,7 @@ export function SubAirportPopover({
               <button
                 type="button"
                 className="ta-mobile-modal-close"
-                aria-label={isTh ? "ปิด" : "Close"}
+                aria-label={isTh ? "ปิด" : isDe ? "Schließen" : "Close"}
                 onClick={() => setOpen(false)}
               >
                 <svg
@@ -284,15 +293,17 @@ export function SubAirportPopover({
                   placeholder={
                     isTh
                       ? "พิมพ์ชื่อสนามบินหรือรหัส IATA เช่น KIX, NRT..."
-                      : "Search airport name or IATA code..."
+                      : isDe
+                        ? "Flughafenname oder IATA-Code suchen..."
+                        : "Search airport name or IATA code..."
                   }
-                  aria-label={isTh ? "ค้นหาสนามบิน" : "Search airports"}
+                  aria-label={isTh ? "ค้นหาสนามบิน" : isDe ? "Flughäfen suchen" : "Search airports"}
                 />
                 {search.length > 0 && (
                   <button
                     type="button"
                     className="ta-mobile-pill-search-clear"
-                    aria-label={isTh ? "ล้างข้อความ" : "Clear search"}
+                    aria-label={isTh ? "ล้างข้อความ" : isDe ? "Leeren" : "Clear search"}
                     onClick={() => setSearch("")}
                   >
                     <svg
@@ -324,10 +335,14 @@ export function SubAirportPopover({
                   {isBangkok && side === "orig"
                     ? isTh
                       ? "เฉพาะ กทม. (2)"
-                      : "Bangkok Only (2)"
+                      : isDe
+                        ? "Nur Bangkok (2)"
+                        : "Bangkok Only (2)"
                     : isTh
                       ? `เฉพาะฮับหลัก (${primaryHubs.length})`
-                      : `Main Hubs (${primaryHubs.length})`}
+                      : isDe
+                        ? `Haupt-Hubs (${primaryHubs.length})`
+                        : `Main Hubs (${primaryHubs.length})`}
                 </button>
               )}
               <button
@@ -335,14 +350,22 @@ export function SubAirportPopover({
                 className="ta-mobile-sub-action-btn"
                 onClick={() => onChange([...allHubs])}
               >
-                {isTh ? `เลือกทั้งหมด (${allHubs.length})` : `Select All (${allHubs.length})`}
+                {isTh
+                  ? `เลือกทั้งหมด (${allHubs.length})`
+                  : isDe
+                    ? `Alle (${allHubs.length})`
+                    : `Select All (${allHubs.length})`}
               </button>
             </div>
 
             <div className="ta-mobile-modal-body ta-mobile-sub-list">
               {filteredHubs.length === 0 ? (
                 <div style={{ padding: 24, textAlign: "center", color: "#94A3B8", fontSize: "0.86rem" }}>
-                  {isTh ? "ไม่พบสนามบินที่ค้นหา" : "No matching airports found"}
+                  {isTh
+                    ? "ไม่พบสนามบินที่ค้นหา"
+                    : isDe
+                      ? "Keine passenden Flughäfen gefunden"
+                      : "No matching airports found"}
                 </div>
               ) : (
                 filteredHubs.map((code) => {
@@ -393,7 +416,9 @@ export function SubAirportPopover({
               >
                 {isTh
                   ? `ยืนยัน (${selected.length} สนามบิน)`
-                  : `Confirm (${selected.length} Airports)`}
+                  : isDe
+                    ? `Übernehmen (${selected.length} Flughäfen)`
+                    : `Confirm (${selected.length} Airports)`}
               </button>
             </div>
           </div>,
@@ -433,7 +458,9 @@ export function SubAirportPopover({
               >
                 {isTh
                   ? `เลือก ${selected.length}/${allHubs.length} สนามบิน`
-                  : `Selected ${selected.length}/${allHubs.length}`}
+                  : isDe
+                    ? `Ausgewählt ${selected.length}/${allHubs.length}`
+                    : `Selected ${selected.length}/${allHubs.length}`}
               </span>
             </div>
 
@@ -462,15 +489,17 @@ export function SubAirportPopover({
                   placeholder={
                     isTh
                       ? "พิมพ์ชื่อสนามบินหรือรหัส IATA เช่น KIX, NRT..."
-                      : "Search airport name or IATA code..."
+                      : isDe
+                        ? "Flughafenname oder IATA-Code suchen..."
+                        : "Search airport name or IATA code..."
                   }
-                  aria-label={isTh ? "ค้นหาสนามบิน" : "Search airports"}
+                  aria-label={isTh ? "ค้นหาสนามบิน" : isDe ? "Flughäfen suchen" : "Search airports"}
                 />
                 {search.length > 0 && (
                   <button
                     type="button"
                     className="ta-mobile-pill-search-clear"
-                    aria-label={isTh ? "ล้างข้อความ" : "Clear search"}
+                    aria-label={isTh ? "ล้างข้อความ" : isDe ? "Leeren" : "Clear search"}
                     onClick={() => setSearch("")}
                   >
                     <svg
@@ -528,10 +557,14 @@ export function SubAirportPopover({
                     {isBangkok && side === "orig"
                       ? isTh
                         ? "เฉพาะ กทม. (2)"
-                        : "Bangkok Only (2)"
+                        : isDe
+                          ? "Nur Bangkok (2)"
+                          : "Bangkok Only (2)"
                       : isTh
                         ? `เฉพาะฮับหลัก (${primaryHubs.length})`
-                        : `Main Hubs (${primaryHubs.length})`}
+                        : isDe
+                          ? `Haupt-Hubs (${primaryHubs.length})`
+                          : `Main Hubs (${primaryHubs.length})`}
                   </span>
                 </button>
               )}
@@ -568,7 +601,9 @@ export function SubAirportPopover({
                 <span>
                   {isTh
                     ? `เลือกทั้งหมด (${allHubs.length})`
-                    : `Select All (${allHubs.length})`}
+                    : isDe
+                      ? `Alle wählen (${allHubs.length})`
+                      : `Select All (${allHubs.length})`}
                 </span>
               </button>
               <button
@@ -602,7 +637,7 @@ export function SubAirportPopover({
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
-                <span>{isTh ? "ล้างทั้งหมด" : "Clear All"}</span>
+                <span>{isTh ? "ล้างทั้งหมด" : isDe ? "Auswahl aufheben" : "Clear All"}</span>
               </button>
             </div>
 
@@ -618,7 +653,7 @@ export function SubAirportPopover({
             >
               {filteredHubs.length === 0 ? (
                 <div style={{ padding: 20, textAlign: "center", color: "#94A3B8", fontSize: "0.85rem" }}>
-                  {isTh ? "ไม่พบสนามบินที่ค้นหา" : "No matching airports found"}
+                  {isTh ? "ไม่พบสนามบินที่ค้นหา" : isDe ? "Keine Flughäfen gefunden" : "No matching airports found"}
                 </div>
               ) : hasPrimary && !search.trim() ? (
                 <>
@@ -651,10 +686,14 @@ export function SubAirportPopover({
                           {isBangkok && side === "orig"
                             ? isTh
                               ? `สนามบินหลัก กรุงเทพฯ (${primList.length} แห่ง)`
-                              : `Bangkok Main Airports (${primList.length})`
+                              : isDe
+                                ? `Hauptflughäfen Bangkok (${primList.length})`
+                                : `Bangkok Main Airports (${primList.length})`
                             : isTh
                               ? `สนามบินหลักยอดนิยม (${primList.length} แห่ง)`
-                              : `Top Primary Hubs (${primList.length})`}
+                              : isDe
+                                ? `Wichtigste Hubs (${primList.length})`
+                                : `Top Primary Hubs (${primList.length})`}
                         </span>
                       </div>
                       {renderGrid(primList)}
@@ -691,7 +730,9 @@ export function SubAirportPopover({
                         <span>
                           {isTh
                             ? `สนามบินนานาชาติภูมิภาค (${secList.length} แห่ง)`
-                            : `Regional Airports (${secList.length})`}
+                            : isDe
+                              ? `Regionale Flughäfen (${secList.length})`
+                              : `Regional Airports (${secList.length})`}
                         </span>
                       </div>
                       {renderGrid(secList)}
@@ -717,11 +758,15 @@ export function SubAirportPopover({
                 {selected.length === allHubs.length
                   ? isTh
                     ? `รวม ${selected.length} จาก ${allHubs.length} สนามบิน`
-                    : `All ${allHubs.length} airports selected`
+                    : isDe
+                      ? `Alle ${allHubs.length} Flughäfen gewählt`
+                      : `All ${allHubs.length} airports selected`
                   : selected.length === 0
                     ? isTh
                       ? "ยังไม่ได้เลือกสนามบินใดเลย"
-                      : "No airports selected"
+                      : isDe
+                        ? "Keine Flughäfen ausgewählt"
+                        : "No airports selected"
                     : `${selected.slice(0, 4).join(", ")}${selected.length > 4 ? ` +${selected.length - 4}` : ""}`}
               </div>
             </div>

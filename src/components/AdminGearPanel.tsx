@@ -34,7 +34,7 @@ interface GearFormState {
   region_slug: string;
   province_slugs_text: string;
   airport_codes_text: string;
-  target_lang: "th" | "en" | "all";
+  target_lang: "th" | "en" | "de" | "all";
   priority: number;
   is_active: boolean;
 }
@@ -1078,12 +1078,13 @@ export function AdminGearPanel() {
               <span>ภาษาเป้าหมาย</span>
               <select
                 value={form.target_lang}
-                onChange={(e) => setForm((prev) => ({ ...prev, target_lang: e.target.value as "th" | "en" | "all" }))}
+                onChange={(e) => setForm((prev) => ({ ...prev, target_lang: e.target.value as "th" | "en" | "de" | "all" }))}
                 style={{ border: "1px solid #CBD5E1", borderRadius: 8, padding: "8px 10px" }}
               >
-                <option value="all">ทั้งไทยและอังกฤษ (all)</option>
+                <option value="all">ทุกภาษา / ทั้งไทยและอังกฤษ (all)</option>
                 <option value="th">เฉพาะภาษาไทย (th)</option>
                 <option value="en">เฉพาะภาษาอังกฤษ (en)</option>
+                <option value="de">เฉพาะภาษาเยอรมัน (de)</option>
               </select>
             </label>
           </div>

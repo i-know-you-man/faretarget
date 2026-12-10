@@ -1,5 +1,6 @@
 import {
   localizePlaceLabel,
+  normalizeVisualLang,
   sanitizeVisualCopy,
   stripVisualEmojis,
   type VisualLang,
@@ -48,10 +49,10 @@ function wrapCoverHeadline(text: string, maxChars: number, maxLines: number): st
 
 function getCoverCategoryBadge(category: string | undefined, lang: VisualLang): string {
   const c = (category || "").trim().toLowerCase();
-  if (c === "airport-compare") return lang === "en" ? "AIRPORT GUIDE" : "AIRPORT GUIDE";
-  if (c === "deals-tips") return lang === "en" ? "FARE STRATEGY" : "PRICE RADAR";
-  if (c === "news") return lang === "en" ? "TRAVEL UPDATE" : "TRAVEL UPDATE";
-  return lang === "en" ? "ROUTE GUIDE" : "ROUTE GUIDE";
+  if (c === "airport-compare") return "AIRPORT GUIDE";
+  if (c === "deals-tips") return lang === "en" ? "FARE STRATEGY" : lang === "de" ? "PREIS-RADAR" : "PRICE RADAR";
+  if (c === "news") return "TRAVEL UPDATE";
+  return lang === "de" ? "ROUTEN-GUIDE" : "ROUTE GUIDE";
 }
 
 /**
@@ -78,11 +79,11 @@ export function buildBrandLogoSvgGroup(x: number, y: number): string {
 }
 
 export function buildBlogCoverSvg(input: BlogCoverSvgInput): string {
-  const lang: VisualLang = input.lang === "en" ? "en" : "th";
+  const lang: VisualLang = normalizeVisualLang(input.lang);
   const fontStack = `'Noto Sans Thai', 'Prompt', 'Leelawadee UI', 'Segoe UI', sans-serif`;
 
   const headline = sanitizeVisualCopy(input.h1 || "FareTarget Travel Guide", lang);
-  const lines = wrapCoverHeadline(headline, lang === "en" ? 34 : 30, 3);
+  const lines = wrapCoverHeadline(headline, lang === "th" ? 30 : 34, 3);
   const badgeText = getCoverCategoryBadge(input.category, lang);
 
   const originName = localizePlaceLabel(input.ctaOrigin || "BKK,DMK", lang);
@@ -90,18 +91,31 @@ export function buildBlogCoverSvg(input: BlogCoverSvgInput): string {
   const routeLabel =
     originName && destName
       ? `${originName} → ${destName}`
-      : lang === "en"
-        ? "Multi-City Smart Fare Comparison"
-        : "เรดาร์เทียบราคาตั๋วเครื่องบินหลายเมือง";
+      : lang === "de"
+        ? "Multi-City Flugpreis-Vergleich"
+        : lang === "en"
+          ? "Multi-City Smart Fare Comparison"
+          : "เรดาร์เทียบราคาตั๋วเครื่องบินหลายเมือง";
+
+  const priceHintApproxEur =
+    typeof input.priceHintThb === "number" && input.priceHintThb > 0
+      ? input.priceHintThb >= 2500
+        ? Math.round(input.priceHintThb * 0.027)
+        : Math.round(input.priceHintThb)
+      : null;
 
   const priceText =
     typeof input.priceHintThb === "number" && input.priceHintThb > 0
-      ? lang === "en"
-        ? `From ${input.priceHintThb.toLocaleString("en-US")} THB`
-        : `เริ่มต้น ~${input.priceHintThb.toLocaleString("en-US")} บาท`
-      : lang === "en"
-        ? "±3 Days Flex Scan"
-        : "สแกนส่วนต่าง ±3 วัน";
+      ? lang === "de"
+        ? `Ab ca. ${(priceHintApproxEur || 0).toLocaleString("de-DE")} €`
+        : lang === "en"
+          ? `From ${input.priceHintThb.toLocaleString("en-US")} THB`
+          : `เริ่มต้น ~${input.priceHintThb.toLocaleString("en-US")} บาท`
+      : lang === "de"
+        ? "±3 Tage Flex-Scan"
+        : lang === "en"
+          ? "±3 Days Flex Scan"
+          : "สแกนส่วนต่าง ±3 วัน";
 
   const titleStartY = lines.length === 1 ? 268 : lines.length === 2 ? 236 : 210;
   const lineSpacing = 62;

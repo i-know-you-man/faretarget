@@ -1,7 +1,14 @@
-export const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-2.5-flash";
-export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
+export const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
+export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3-flash-preview";
+export const DEFAULT_GEMINI_FALLBACK_MODELS = [
+  "gemini-3-flash-preview",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
+  "gemini-3.7-flash",
+  "gemini-3.1-flash-lite",
+] as const;
 
-const DEPRECATED_OR_INVALID_MODELS = /^(?:gemini-1\.|gemini-3\.5-flash-lite)/i;
+const DEPRECATED_OR_INVALID_MODELS = /^(?:gemini-1\.|gemini-2\.|gemini-3\.5-flash-lite)/i;
 
 export function resolveGeminiTextModels(): string[] {
   const envModel = (process.env.GEMINI_TEXT_MODEL || "").trim();
@@ -9,7 +16,7 @@ export function resolveGeminiTextModels(): string[] {
   if (envModel && !DEPRECATED_OR_INVALID_MODELS.test(envModel)) {
     candidates.push(envModel);
   }
-  candidates.push(DEFAULT_GEMINI_PRIMARY_MODEL, DEFAULT_GEMINI_FALLBACK_MODEL);
+  candidates.push(DEFAULT_GEMINI_PRIMARY_MODEL, ...DEFAULT_GEMINI_FALLBACK_MODELS);
   return Array.from(new Set(candidates.filter(Boolean)));
 }
 
@@ -73,7 +80,7 @@ export async function callGeminiGenerateContent(params: {
   }
 
   const models = resolveGeminiTextModels();
-  const timeoutMs = params.timeoutMs ?? 30_000;
+  const timeoutMs = Math.min(params.timeoutMs ?? 25_000, 20_000);
   let lastStatus = 502;
   let lastError = "Gemini API request failed";
   let lastModel = models[0] || DEFAULT_GEMINI_PRIMARY_MODEL;
@@ -122,8 +129,17 @@ export async function callGeminiGenerateContent(params: {
       lastStatus = resp.status;
       lastError = sanitizeGoogleError(rawErr, resp.status);
 
-      // Retry next fallback model automatically on HTTP 404 or 400
-      if ((resp.status === 404 || resp.status === 400) && i < models.length - 1) {
+      // Retry next fallback model automatically on HTTP 404, 400, 429, or 503
+      if (
+        (resp.status === 404 ||
+          resp.status === 400 ||
+          resp.status === 429 ||
+          resp.status === 503) &&
+        i < models.length - 1
+      ) {
+        if ((resp.status === 429 || resp.status === 503) && !params.signal?.aborted) {
+          await new Promise((r) => setTimeout(r, 500));
+        }
         continue;
       }
 

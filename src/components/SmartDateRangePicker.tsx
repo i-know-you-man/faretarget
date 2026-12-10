@@ -28,6 +28,7 @@ interface SmartDateRangePickerProps {
 
 const WEEKDAYS_TH = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 const WEEKDAYS_EN = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const WEEKDAYS_DE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 function toIsoDate(year: number, monthIndex0: number, day: number): string {
   const m = String(monthIndex0 + 1).padStart(2, "0");
@@ -202,17 +203,20 @@ export function SmartDateRangePicker({
     onChangeDates(depDate, iso);
   };
 
-  const weekdays = isTh ? WEEKDAYS_TH : WEEKDAYS_EN;
+  const weekdays = isTh ? WEEKDAYS_TH : lang === "de" ? WEEKDAYS_DE : WEEKDAYS_EN;
+  const isDe = lang === "de";
 
   const summaryText = (() => {
     if (tripType === "One-way") {
       if (plusDays === 0) {
         return isTh
           ? `สแกนราคาวันที่ ${formatThaiShortDateCe(depDate, "th")} (ตรงเป๊ะ)`
-          : `Scanning ${formatThaiShortDateCe(depDate, "en")} (Exact)`;
+          : isDe
+            ? `Suche am ${formatThaiShortDateCe(depDate, "de")} (Exakt)`
+            : `Scanning ${formatThaiShortDateCe(depDate, "en")} (Exact)`;
       }
       const rangeStr = formatEstimatedDateRange(depDate, plusDays, lang);
-      return isTh ? `สแกนราคาช่วง ${rangeStr}` : `Scanning ${rangeStr}`;
+      return isTh ? `สแกนราคาช่วง ${rangeStr}` : isDe ? `Suche im Zeitraum ${rangeStr}` : `Scanning ${rangeStr}`;
     }
 
     const outSpan = formatShortMonthSpan(depDate, plusDays, lang);
@@ -220,12 +224,16 @@ export function SmartDateRangePicker({
     if (plusDays === 0) {
       return isTh
         ? `สแกนวันตรงเป๊ะ ทั้งขาไป (${outSpan}) และขากลับ (${retSpan})`
-        : `Exact dates for outbound (${outSpan}) & return (${retSpan})`;
+        : isDe
+          ? `Exakte Daten: Hinflug (${outSpan}) & Rückflug (${retSpan})`
+          : `Exact dates for outbound (${outSpan}) & return (${retSpan})`;
     }
     const badge = formatFlexBadgeLabel(plusDays, lang);
     return isTh
       ? `ใช้ ${badge} ทั้งขาไป (${outSpan}) และขากลับ (${retSpan})`
-      : `Using ${badge} for outbound (${outSpan}) & return (${retSpan})`;
+      : isDe
+        ? `${badge} für Hinflug (${outSpan}) & Rückflug (${retSpan})`
+        : `Using ${badge} for outbound (${outSpan}) & return (${retSpan})`;
   })();
 
   const renderMonthPanel = (
@@ -245,7 +253,7 @@ export function SmartDateRangePicker({
             className="ta-cal-nav-btn"
             disabled={!canGoPrev}
             onClick={() => shiftMonth(-1)}
-            aria-label={isTh ? "เดือนก่อนหน้า" : "Previous month"}
+            aria-label={isTh ? "เดือนก่อนหน้า" : isDe ? "Vorheriger Monat" : "Previous month"}
           >
             <svg
               width="16"
@@ -273,7 +281,7 @@ export function SmartDateRangePicker({
           type="button"
           className={`ta-cal-nav-btn${panelIdx === 0 ? " is-mobile-only-nav" : ""}`}
           onClick={() => shiftMonth(1)}
-          aria-label={isTh ? "เดือนถัดไป" : "Next month"}
+          aria-label={isTh ? "เดือนถัดไป" : isDe ? "Nächster Monat" : "Next month"}
         >
           <svg
             width="16"
@@ -402,7 +410,7 @@ export function SmartDateRangePicker({
               onClick={() => onChangeActiveField("dep")}
             >
               <span className="ta-cal-field-tab-lbl">
-                {isTh ? "ขาไป" : "Outbound"}
+                {isTh ? "ขาไป" : isDe ? "Hinflug" : "Outbound"}
               </span>
               <span className="ta-cal-field-tab-val">
                 {formatEstimatedDateRange(depDate, plusDays, lang)}
@@ -414,7 +422,7 @@ export function SmartDateRangePicker({
               onClick={() => onChangeActiveField("ret")}
             >
               <span className="ta-cal-field-tab-lbl">
-                {isTh ? "ขากลับ" : "Return"}
+                {isTh ? "ขากลับ" : isDe ? "Rückflug" : "Return"}
               </span>
               <span className="ta-cal-field-tab-val">
                 {formatEstimatedDateRange(retDate, plusDays, lang)}
@@ -434,18 +442,24 @@ export function SmartDateRangePicker({
           <div className="ta-cal-legend-row">
             <div className="ta-cal-legend-item">
               <span className="ta-cal-swatch is-primary" aria-hidden="true" />
-              <span>{isTh ? "วันที่หลัก" : "Selected date"}</span>
+              <span>{isTh ? "วันที่หลัก" : isDe ? "Reisedatum" : "Selected date"}</span>
             </div>
             <div className="ta-cal-legend-item">
               <span className="ta-cal-swatch is-flex" aria-hidden="true" />
-              <span>{isTh ? "สแกนเพิ่มล่วงหน้า (+1 ถึง +3 วัน)" : "Forward flex scan (+1 to +3d)"}</span>
+              <span>
+                {isTh
+                  ? "สแกนเพิ่มล่วงหน้า (+1 ถึง +3 วัน)"
+                  : isDe
+                    ? "Flexibler Zeitraum (+1 bis +3 Tage)"
+                    : "Forward flex scan (+1 to +3d)"}
+              </span>
             </div>
           </div>
 
           <div
             className="ta-cal-flex-bar"
             role="group"
-            aria-label={isTh ? "ช่วงวันยืดหยุ่นแบบเดินหน้า" : "Forward flexible days"}
+            aria-label={isTh ? "ช่วงวันยืดหยุ่นแบบเดินหน้า" : isDe ? "Flexible Reisetage" : "Forward flexible days"}
           >
             {([0, 1, 2, 3] as SmartPlusDays[]).map((d) => (
               <button
@@ -485,7 +499,7 @@ export function SmartDateRangePicker({
               className="ta-cal-done-btn"
               onClick={onClose}
             >
-              {isTh ? "ยืนยัน" : "Done"}
+              {isTh ? "ยืนยัน" : isDe ? "Übernehmen" : "Done"}
             </button>
           </div>
         </div>

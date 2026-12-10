@@ -203,6 +203,107 @@ export const TRANSLATIONS = {
     emptyInitialTip:
       "Choose your origin, destination, and travel date above or click a popular route preset to scan fares.",
   },
+  de: {
+    brandTagline: "MULTI-AIRPORT FLUGSUCHE • PREIS-RADAR",
+    heroTitle: "Günstige Multi-City-Flüge mit FareTarget finden",
+    heroSubtitle:
+      "Mehrere Abflug- und Zielflughäfen gleichzeitig scannen, flexible Reisedaten vergleichen und den günstigsten Flugtarif entdecken",
+    smartSearchTitle: "Multi-City-Flugsuche (bis zu 2 Strecken vergleichen)",
+    smartSearchLabel: "Flexible Tage:",
+    hideSearch: "Suche ausblenden ▲",
+    editSearch: "Suche bearbeiten",
+    rescan: "Erneut scannen",
+    fromOrigin: "VON (ABFLUG) *",
+    toDest: "NACH (ZIEL) *",
+    originPlaceholder: "Land, Stadt oder Flughafencode eingeben...",
+    destPlaceholder: "Zielstadt oder Flughafen wählen",
+    depDate: "HINFLUG",
+    retDate: "RÜCKFLUG",
+    swapTooltip: "Abflug und Ziel tauschen",
+    addFlight: "+ Weitere Strecke hinzufügen",
+    maxFlightsReached: "Maximale Streckenanzahl erreicht",
+    rowsUnit: "Strecken",
+    oneWay: "Nur Hinflug",
+    roundTrip: "Hin & Zurück",
+    allFlights: "Alle Flüge",
+    directOnly: "Nur Direktflüge",
+    upToOneStop: "Max. 1 Zwischenstopp",
+    transitOnly: "Mit Zwischenstopp",
+    notifyLabel: "Benachrichtigen",
+    notifyHelp:
+      "Signalton abspielen und Browser-Benachrichtigung senden, sobald der Scan fertig ist",
+    searchCta: "Flüge scannen",
+    searchingCta: "Scanne Tarife...",
+    cancelScan: "Scan stoppen",
+    adults: "Erwachsene",
+    adultsSub: "Ab 12 Jahren",
+    children: "Kinder",
+    childrenSub: "2–11 Jahre",
+    paxConfirm: "Übernehmen",
+    paxHint: "Passagiere anpassen und bestätigen",
+    paxSummaryPrefix: "Reisende:",
+    adultUnit: "Erw.",
+    paxUnit: "Pers.",
+    subAirportsBtn: "Flughäfen",
+    subAirportsCompact: "Wahl",
+    resultsHeader: "Suchergebnisse (nach niedrigstem Preis sortiert)",
+    destinationsFound: "Ziele gefunden",
+    budgetLabel: "Budget:",
+    metricCheapestRoute: "#1 Günstigste Strecke",
+    metricRefPrice: "Richtpreis / Erw.",
+    metricTotalPax: "Gesamtpreis ca.",
+    metricAirline: "Airline & Flugzeiten",
+    badgeBestValue: "Top-Angebot",
+    badgeDirect: "Direktflug",
+    badgeTransit: "Mit Stopp",
+    badgeNoDirect: "Kein Direktflug",
+    rankCheapestSingle: "Günstigstes Ergebnis im Scan",
+    rankCheapestSavePrefix: "Top-Preis (Ersparnis vs. #2:",
+    rankNthPrefix: "Preis-Ranking #",
+    shareBtn: "Teilen",
+    shareSuccessToast: "Deal-Zusammenfassung in die Zwischenablage kopiert!",
+    separateLegs: "Getrennte Oneways",
+    bundledRt: "Kombi-Hin&Rück",
+    compareCallout: "Richtpreise aus aktuellem Cache — Live-Verfügbarkeit prüfen auf:",
+    aviasalesDealCta: "Live-Preise & Angebote auf Aviasales prüfen",
+    shareDealBtn: "Deal teilen",
+    previewShareMessage: "Textvorschau",
+    tableTitle: "Tarifvergleichstabelle",
+    liveFilteredBadge: "Live gefiltert",
+    sortByCol: "Sortieren nach",
+    sortOrder: "Reihenfolge",
+    sortAsc: "Aufsteigend",
+    sortDesc: "Absteigend",
+    colRank: "Rang",
+    colStatus: "Status",
+    colRoute: "Strecke",
+    colDestCity: "Zielstadt",
+    colBestDate: "Günstigstes Datum",
+    colStops: "Stopps",
+    colAirline: "Airline",
+    colTimes: "Flugzeiten",
+    statusPriced: "✓ Verfügbar",
+    statusNoDirect: "⊘ Kein Direktflug",
+    statusNoFlights: "⊘ Keine Flüge",
+    statusFailed: "✕ Fehler",
+    selectedCountPrefix: "Ausgewählt",
+    tripsUnit: "Flüge",
+    lowestFrom: "Ab",
+    perPaxShort: "/ Pers.",
+    previewAllSummary: "Zusammenfassung",
+    shareLine: "Auf LINE teilen",
+    copyText: "Text kopieren",
+    copiedSummaryToast: "Zusammenfassung in die Zwischenablage kopiert!",
+    saveCardImage: "Boarding Pass speichern",
+    zoomProof: "Deal-Karte vergrößern",
+    priceDisclaimer:
+      "* Richtpreis pro Erwachsenem aus dem aktuellen Such-Cache — klicke auf Aviasales oder Google Flights für tagesaktuelle Endpreise.",
+    demoBanner:
+      "Lokaler Testmodus (Demo): Zeigt simulierte Flugpreise zur UI-Prüfung. Mit TRAVELPAYOUTS_API_TOKEN werden Live-Tarife geladen.",
+    emptyBudgetWarning: "Keine Flugziele im ausgewählten Budgetbereich gefunden.",
+    emptyInitialTip:
+      "Wähle Abflug, Reiseziel und Datum oder starte direkt über eine beliebte DACH-Strecke.",
+  },
 } as const;
 
 export function getT(lang: LangCode) {
@@ -256,6 +357,22 @@ const SHORT_MONTHS_EN = [
   "Dec",
 ];
 
+const SHORT_MONTHS_DE = [
+  "",
+  "Jan.",
+  "Feb.",
+  "Mär.",
+  "Apr.",
+  "Mai",
+  "Jun.",
+  "Jul.",
+  "Aug.",
+  "Sep.",
+  "Okt.",
+  "Nov.",
+  "Dez.",
+];
+
 const FULL_MONTHS_TH = [
   "มกราคม",
   "กุมภาพันธ์",
@@ -286,6 +403,33 @@ const FULL_MONTHS_EN = [
   "December",
 ];
 
+const FULL_MONTHS_DE = [
+  "Januar",
+  "Februar",
+  "März",
+  "April",
+  "Mai",
+  "Juni",
+  "Juli",
+  "August",
+  "September",
+  "Oktober",
+  "November",
+  "Dezember",
+];
+
+function getShortMonths(lang: LangCode): string[] {
+  if (lang === "th") return SHORT_MONTHS_TH;
+  if (lang === "de") return SHORT_MONTHS_DE;
+  return SHORT_MONTHS_EN;
+}
+
+function getFullMonths(lang: LangCode): string[] {
+  if (lang === "th") return FULL_MONTHS_TH;
+  if (lang === "de") return FULL_MONTHS_DE;
+  return FULL_MONTHS_EN;
+}
+
 function parseIsoParts(isoDate: string): { year: number; month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((isoDate || "").trim());
   if (!m) return null;
@@ -307,9 +451,10 @@ function shiftIsoDays(isoDate: string, days: number): string {
 export function formatThaiShortDateCe(isoDate: string, lang: LangCode): string {
   const parts = parseIsoParts(isoDate);
   if (!parts) return isoDate;
-  const label =
-    (lang === "th" ? SHORT_MONTHS_TH : SHORT_MONTHS_EN)[parts.month] ||
-    String(parts.month);
+  const label = getShortMonths(lang)[parts.month] || String(parts.month);
+  if (lang === "de") {
+    return `${parts.day}. ${label} ${parts.year}`;
+  }
   return `${parts.day} ${label} ${parts.year}`;
 }
 
@@ -318,18 +463,21 @@ export function formatMonthYearHeader(
   monthIndex0: number,
   lang: LangCode
 ): string {
-  const name =
-    (lang === "th" ? FULL_MONTHS_TH : FULL_MONTHS_EN)[monthIndex0] ||
-    String(monthIndex0 + 1);
+  const name = getFullMonths(lang)[monthIndex0] || String(monthIndex0 + 1);
   return `${name} ${year}`;
 }
 
 export function formatFlexBadgeLabel(plusDays: SmartPlusDays, lang: LangCode): string {
   if (plusDays <= 0) {
-    return lang === "th" ? "ตรงเป๊ะ" : "Exact";
+    if (lang === "th") return "ตรงเป๊ะ";
+    if (lang === "de") return "Exakt";
+    return "Exact";
   }
   if (lang === "th") {
     return `+${plusDays} วัน`;
+  }
+  if (lang === "de") {
+    return plusDays === 1 ? "+1 Tag" : `+${plusDays} Tage`;
   }
   return plusDays === 1 ? "+1 day" : `+${plusDays} days`;
 }
@@ -348,7 +496,7 @@ export function formatEstimatedDateRange(
   const end = parseIsoParts(endIso);
   if (!end) return formatThaiShortDateCe(startIso, lang);
 
-  const months = lang === "th" ? SHORT_MONTHS_TH : SHORT_MONTHS_EN;
+  const months = getShortMonths(lang);
   const m1 = months[start.month] || String(start.month);
   const m2 = months[end.month] || String(end.month);
 
@@ -368,7 +516,7 @@ export function formatShortMonthSpan(
 ): string {
   const start = parseIsoParts(startIso);
   if (!start) return startIso;
-  const months = lang === "th" ? SHORT_MONTHS_TH : SHORT_MONTHS_EN;
+  const months = getShortMonths(lang);
   const m1 = months[start.month] || String(start.month);
   if (plusDays <= 0) {
     return `${start.day} ${m1}`;
@@ -390,9 +538,19 @@ export function formatTimeAgo(isoOrDateTime: string, lang: LangCode): string {
   const seconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
   if (seconds < 60) return "";
   const mins = Math.floor(seconds / 60);
-  if (mins < 60) return lang === "th" ? `${mins} นาทีที่แล้ว` : `${mins} mins ago`;
+  if (mins < 60) {
+    if (lang === "th") return `${mins} นาทีที่แล้ว`;
+    if (lang === "de") return `vor ${mins} Min.`;
+    return `${mins} mins ago`;
+  }
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return lang === "th" ? `${hrs} ชั่วโมงที่แล้ว` : `${hrs} hrs ago`;
+  if (hrs < 24) {
+    if (lang === "th") return `${hrs} ชั่วโมงที่แล้ว`;
+    if (lang === "de") return `vor ${hrs} Std.`;
+    return `${hrs} hrs ago`;
+  }
   const days = Math.floor(hrs / 24);
-  return lang === "th" ? `${days} วันที่แล้ว` : `${days} days ago`;
+  if (lang === "th") return `${days} วันที่แล้ว`;
+  if (lang === "de") return days === 1 ? "vor 1 Tag" : `vor ${days} Tagen`;
+  return `${days} days ago`;
 }

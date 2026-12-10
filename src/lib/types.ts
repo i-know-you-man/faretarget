@@ -1,6 +1,6 @@
-export type LangCode = "th" | "en";
+export type LangCode = "th" | "en" | "de";
 
-export type CurrencyCode = "THB" | "USD" | "CNY" | "JPY" | "EUR" | "SGD";
+export type CurrencyCode = "THB" | "EUR" | "CHF" | "USD";
 
 export type TripType = "One-way" | "Round-trip";
 
@@ -101,6 +101,7 @@ export interface FlightResultItem {
   bundled_price: number;
   reference_price: number | null;
   family_total_price: number | null;
+  currency?: CurrencyCode;
   price_source:
     | "Aviasales API"
     | "Google Flights (Browser Run)"
@@ -176,4 +177,5 @@ export interface RowValidationError {
   field: "origin" | "dest" | "depDate" | "retDate" | "subAirports" | "general";
   messageTh: string;
   messageEn: string;
+  messageDe?: string;
 }

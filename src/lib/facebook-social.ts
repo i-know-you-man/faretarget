@@ -1141,23 +1141,29 @@ export function normalizePublicFacebookImageUrl(rawUrl: string, siteBaseUrl?: st
 
 export function buildBlogUtmUrl(params: {
   slug: string;
-  lang?: "th" | "en";
+  lang?: "th" | "en" | "de";
   siteBaseUrl?: string;
 }): string {
   const base = (params.siteBaseUrl || process.env.NEXT_PUBLIC_SITE_URL || "https://faretarget.com")
     .trim()
     .replace(/\/+$/, "");
   const effectiveBase = base.includes("localhost") ? "https://faretarget.com" : base;
-  const prefix = params.lang === "en" ? "/en/blog" : "/blog";
+  const prefix = params.lang === "en" ? "/en/blog" : params.lang === "de" ? "/de/blog" : "/blog";
   return `${effectiveBase}${prefix}/${encodeURIComponent(params.slug)}?utm_source=facebook&utm_medium=social&utm_campaign=blog_auto`;
 }
 
 export function buildBlogFirstCommentText(params: {
   slug: string;
-  lang?: "th" | "en";
+  lang?: "th" | "en" | "de";
   siteBaseUrl?: string;
 }): string {
   const utmUrl = buildBlogUtmUrl(params);
+  if (params.lang === "de") {
+    return [
+      "Lies den kompletten Reise-Guide und scanne aktuelle Live-Flugpreise auf FareTarget:",
+      utmUrl,
+    ].join("\n");
+  }
   if (params.lang === "en") {
     return [
       "Read the full travel research guide and scan live flight fares on FareTarget:",
@@ -1187,29 +1193,50 @@ function buildDeterministicBlogFacebookCaption(params: {
   meta_description?: string;
   excerpt?: string;
   content_markdown?: string;
-  lang?: "th" | "en";
+  lang?: "th" | "en" | "de";
 }): string {
   const isEn = params.lang === "en";
+  const isDe = params.lang === "de";
   const headings = Array.from((params.content_markdown || "").matchAll(/^##\s+(.+)$/gm))
     .map((m) => m[1].replace(/^\d+\.\s*/, "").trim())
-    .filter((h) => !/methodology|ระเบียบวิธี/i.test(h))
+    .filter((h) => !/methodology|methodik|ระเบียบวิธี/i.test(h))
     .slice(0, 3);
 
   const summarySource = stripUrlsAndMarkdown(params.excerpt || params.meta_description || "");
   const bulletLines =
     headings.length >= 2
       ? headings.map((h) => `• ${h}`)
-      : isEn
+      : isDe
         ? [
-            "• Transparent fare breakdown: outbound, return & round-trip",
-            "• Side-by-side airline, airport & baggage cost comparison",
-            "• Flexible ±3 days scan strategy for the lowest total price",
+            "• Transparenter Preisvergleich: Hinflug, Rückflug & Gesamttarif",
+            "• Airlines, Abflughäfen & Gepäckkosten im direkten Überblick",
+            "• Flexible ±3 Tage Scan-Strategie für die besten Flugdeals",
           ]
-        : [
-            "• เทียบราคาตั๋วขาไป ขากลับ และไป-กลับอย่างละเอียด",
-            "• สรุปเงื่อนไขสนามบิน น้ำหนักกระเป๋า และค่าธรรมเนียมครบจบ",
-            "• เทคนิคสแกน ±3 วันเพื่อจับจังหวะตั๋วราคาคุ้มที่สุด",
-          ];
+        : isEn
+          ? [
+              "• Transparent fare breakdown: outbound, return & round-trip",
+              "• Side-by-side airline, airport & baggage cost comparison",
+              "• Flexible ±3 days scan strategy for the lowest total price",
+            ]
+          : [
+              "• เทียบราคาตั๋วขาไป ขากลับ และไป-กลับอย่างละเอียด",
+              "• สรุปเงื่อนไขสนามบิน น้ำหนักกระเป๋า และค่าธรรมเนียมครบจบ",
+              "• เทคนิคสแกน ±3 วันเพื่อจับจังหวะตั๋วราคาคุ้มที่สุด",
+            ];
+
+  if (isDe) {
+    return [
+      params.h1.trim(),
+      summarySource ? `\n${summarySource.slice(0, 180)}` : "",
+      "",
+      ...bulletLines,
+      "",
+      "Die komplette Analyse findest du über den Link im ersten Kommentar.",
+      "#FareTarget #Flugdeals #AsienReisen #GuenstigeFluege",
+    ]
+      .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
+      .join("\n");
+  }
 
   if (isEn) {
     return [
@@ -1244,7 +1271,7 @@ export async function generateBlogFacebookDraftCopy(params: {
   excerpt?: string;
   content_markdown?: string;
   slug: string;
-  lang?: "th" | "en";
+  lang?: "th" | "en" | "de";
   siteBaseUrl?: string;
 }): Promise<{ caption_text: string; first_comment_text: string; generatedBy: "gemini" | "template" }> {
   const first_comment_text = buildBlogFirstCommentText({

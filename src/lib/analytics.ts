@@ -40,9 +40,9 @@ export function isAdminPath(pathname?: string | null): boolean {
 
 export function inferPageType(pathname: string): string {
   const clean =
-    pathname === "/en"
+    pathname === "/en" || pathname === "/de"
       ? "/"
-      : pathname.startsWith("/en/")
+      : pathname.startsWith("/en/") || pathname.startsWith("/de/")
         ? pathname.slice(3)
         : pathname;
   if (clean === "/" || clean === "") return "home";
@@ -56,7 +56,9 @@ export function inferPageType(pathname: string): string {
     clean === "/contact" ||
     clean === "/privacy" ||
     clean === "/terms" ||
-    clean === "/affiliate-disclosure"
+    clean === "/affiliate-disclosure" ||
+    clean === "/impressum" ||
+    clean === "/datenschutz"
   ) {
     return "legal";
   }

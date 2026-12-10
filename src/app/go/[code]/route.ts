@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeCurrency } from "@/lib/currency";
 import { getDealByShareCode, recordAffiliateClick } from "@/lib/deals-store";
 import { collectRequestTelemetry } from "@/lib/request-meta";
 import type { CurrencyCode, LangCode } from "@/lib/types";
@@ -34,12 +35,14 @@ export async function GET(
   const sp = req.nextUrl.searchParams;
   const provider = (sp.get("p") || "aviasales").toLowerCase();
   const source = sp.get("src") || "card";
-  const currency = (sp.get("curr") || "THB").toUpperCase() as CurrencyCode;
-  const lang: LangCode = (sp.get("lang") || "th").toLowerCase() === "en" ? "en" : "th";
+  const langParam = (sp.get("lang") || "th").toLowerCase();
+  const lang: LangCode = langParam === "en" ? "en" : langParam === "de" ? "de" : "th";
   const adults = Math.max(1, Number(sp.get("adults") || 1));
   const children = Math.max(0, Number(sp.get("children") || 0));
 
   const storedDeal = await getDealByShareCode(code);
+  const currency: CurrencyCode =
+    normalizeCurrency(sp.get("curr")) || storedDeal?.currency || "THB";
 
   const fbOrigin = (sp.get("o") || "").trim().toUpperCase();
   const fbDest = (sp.get("d") || "").trim().toUpperCase();
@@ -68,7 +71,8 @@ export async function GET(
     getSafeAviasalesTicketUrl(storedDeal?.aviasales_url) || fbTicketUrl;
 
   const marker = (process.env.TRAVELPAYOUTS_MARKER || "").trim();
-  const subId = `ft_${code}_${source}`;
+  const utmCampaign = (sp.get("utm_c") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24);
+  const subId = `ft_${code}_${source}${utmCampaign ? `_${utmCampaign}` : ""}`.slice(0, 64);
   let targetUrl: string;
 
   if (provider === "google") {

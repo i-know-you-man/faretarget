@@ -89,7 +89,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
 
-  const lang = body.locale === "en" || body.lang === "en" ? "en" : "th";
+  const lang: "th" | "en" | "de" =
+    body.locale === "de" || body.lang === "de"
+      ? "de"
+      : body.locale === "en" || body.lang === "en"
+        ? "en"
+        : "th";
 
   // Layer 1a: Honeypot trap (bots filling hidden field get silent 200 without DB write)
   if (typeof body.company === "string" && body.company.trim().length > 0) {
@@ -104,7 +109,9 @@ export async function POST(req: NextRequest) {
         error:
           lang === "th"
             ? "กรุณารอสักครู่แล้วลองกดส่งใหม่อีกครั้ง"
-            : "Please wait a moment and try submitting again.",
+            : lang === "de"
+              ? "Bitte kurz warten und erneut absenden."
+              : "Please wait a moment and try submitting again.",
       },
       { status: 400 }
     );
@@ -120,7 +127,9 @@ export async function POST(req: NextRequest) {
         error:
           lang === "th"
             ? `ส่งคำขอถี่เกินไป กรุณารอ ${rl.retryAfterSec} วินาทีแล้วลองใหม่`
-            : `Too many requests. Please try again in ${rl.retryAfterSec}s.`,
+            : lang === "de"
+              ? `Zu viele Anfragen. Bitte in ${rl.retryAfterSec} Sekunden erneut versuchen.`
+              : `Too many requests. Please try again in ${rl.retryAfterSec}s.`,
       },
       {
         status: 429,
@@ -137,7 +146,9 @@ export async function POST(req: NextRequest) {
         error:
           lang === "th"
             ? "การยืนยันความปลอดภัยไม่ผ่าน กรุณารีเฟรชหน้าเว็บแล้วลองใหม่"
-            : "Security verification failed. Please refresh and try again.",
+            : lang === "de"
+              ? "Sicherheitsprüfung fehlgeschlagen. Bitte Seite neu laden und erneut versuchen."
+              : "Security verification failed. Please refresh and try again.",
       },
       { status: 403 }
     );
@@ -150,10 +161,14 @@ export async function POST(req: NextRequest) {
       check.reason === "disposable"
         ? lang === "th"
           ? "กรุณาใช้อีเมลถาวรในการรับแจ้งเตือน (ไม่รองรับอีเมลชั่วคราว)"
-          : "Please use a permanent email address (disposable emails are not supported)."
+          : lang === "de"
+            ? "Bitte verwende eine reguläre E-Mail-Adresse (Wegwerf-Adressen werden nicht unterstützt)."
+            : "Please use a permanent email address (disposable emails are not supported)."
         : lang === "th"
           ? "รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง"
-          : "Please enter a valid email address.";
+          : lang === "de"
+            ? "Bitte eine gültige E-Mail-Adresse eingeben."
+            : "Please enter a valid email address.";
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 
@@ -165,7 +180,9 @@ export async function POST(req: NextRequest) {
         error:
           lang === "th"
             ? "มีการสมัครจากเครือข่ายนี้ครบโควตาชั่วคราวแล้ว กรุณาลองใหม่ภายหลัง"
-            : "Too many signups from this network recently. Please try again later.",
+            : lang === "de"
+              ? "Zu viele Anmeldungen über dieses Netzwerk. Bitte später erneut versuchen."
+              : "Too many signups from this network recently. Please try again later.",
       },
       { status: 429 }
     );

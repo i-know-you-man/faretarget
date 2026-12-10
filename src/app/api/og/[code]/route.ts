@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { formatNativePrice, normalizeCurrency } from "@/lib/currency";
 import { getDealByShareCode } from "@/lib/deals-store";
 import { renderOgPngResponse } from "@/lib/og-png-renderer";
 import { getServerCatalogBundle } from "@/lib/server-catalog";
@@ -223,6 +224,7 @@ export async function GET(
   const fbTimes2 = (sp.get("t2") || "").trim();
   const fbStops = (sp.get("st") || "").trim();
   const fbPax = truncateText((sp.get("pax") || "").trim() || "1 Adult", 24);
+  const effCurr = deal?.currency || normalizeCurrency(sp.get("curr")) || "THB";
 
   const originCode = (deal?.origin || fbOrigin || "BKK").trim().toUpperCase();
   const destCode = (deal?.dest_iata || fbDest || "TYO").trim().toUpperCase();
@@ -286,7 +288,7 @@ function normalizeOgAirlineName(raw: string): string {
   }
   const effPrice = deal?.reference_price ?? fbPrice;
   const rawPrice = effPrice
-    ? `${effPrice.toLocaleString("en-US")} THB`
+    ? formatNativePrice(effPrice, effCurr)
     : "Check Fare";
 
   const safeLeft = 64;

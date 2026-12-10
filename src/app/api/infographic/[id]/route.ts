@@ -29,7 +29,7 @@ export async function GET(
     return NextResponse.json({ error: "Infographic not found" }, { status: 404 });
   }
 
-  const lang = post.lang === "en" ? "en" : "th";
+  const lang = post.lang === "en" ? "en" : post.lang === "de" ? "de" : "th";
   const svg = buildInfographicSvg(post.infographic_json, lang);
   return new NextResponse(svg, {
     headers: {

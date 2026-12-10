@@ -33,6 +33,7 @@ interface BoardingPassCardProps {
   currency: CurrencyCode;
   rates: Record<CurrencyCode, number>;
   lang: LangCode;
+  utmCampaign?: string;
   onShareCard: (text: string, item: FlightResultItem) => void;
 }
 
@@ -47,10 +48,13 @@ export function BoardingPassCard({
   currency,
   rates,
   lang,
+  utmCampaign,
   onShareCard,
 }: BoardingPassCardProps) {
   const tr = getT(lang);
   const isTh = lang === "th";
+  const isDe = lang === "de";
+  const itemCurr: CurrencyCode = item.currency || "THB";
   const isRankOne = rank === 1;
   const totalPax = adults + childrenCount;
 
@@ -76,8 +80,8 @@ export function BoardingPassCard({
   const rankRibbonText = isRankOne
     ? diffThb > 0
       ? isTh
-        ? `${tr.rankCheapestSavePrefix} ${formatPrice(diffThb, currency, lang, rates)})`
-        : `${tr.rankCheapestSavePrefix} ${formatPrice(diffThb, currency, lang, rates)} vs #2)`
+        ? `${tr.rankCheapestSavePrefix} ${formatPrice(diffThb, currency, lang, rates, itemCurr)})`
+        : `${tr.rankCheapestSavePrefix} ${formatPrice(diffThb, currency, lang, rates, itemCurr)} vs #2)`
       : tr.rankCheapestSingle
     : isTh
       ? `${tr.rankNthPrefix} ${rank}`
@@ -98,6 +102,7 @@ export function BoardingPassCard({
     item,
     adults,
     children: childrenCount,
+    currency,
   });
 
   const handleDownloadPng = async (placement: "card" | "lightbox" = "card") => {
@@ -145,6 +150,7 @@ export function BoardingPassCard({
     lang,
     adults,
     children: childrenCount,
+    utmCampaign,
   });
   const gfHref = buildDealGoRedirectUrl({
     item,
@@ -196,7 +202,7 @@ export function BoardingPassCard({
               </span>
               {diffVsTopThb > 0 && (
                 <span className="ta-mobile-compact-diff">
-                  +{formatPrice(diffVsTopThb, currency, lang, rates)}
+                  +{formatPrice(diffVsTopThb, currency, lang, rates, itemCurr)}
                 </span>
               )}
             </div>
@@ -206,7 +212,7 @@ export function BoardingPassCard({
           </div>
           <div className="ta-mobile-compact-right">
             <span className="ta-mobile-compact-price">
-              {formatPrice(item.reference_price, currency, lang, rates)}
+              {formatPrice(item.reference_price, currency, lang, rates, itemCurr)}
             </span>
             <span className="ta-mobile-compact-pill" aria-hidden="true">
               <svg
@@ -293,7 +299,11 @@ export function BoardingPassCard({
               }}
             >
               • <BrandIcon name="bolt" size={12} color="#0284C7" accent="#36CE66" />
-              {isTh ? `สแกนวันที่ +${item.day_offset} วัน` : `+${item.day_offset}d Smart Scan`}
+              {isTh
+                ? `สแกนวันที่ +${item.day_offset} วัน`
+                : isDe
+                  ? `+${item.day_offset} T. Smart Scan`
+                  : `+${item.day_offset}d Smart Scan`}
             </span>
           )}
         </div>
@@ -369,10 +379,10 @@ export function BoardingPassCard({
               fontWeight: 800,
             }}
           >
-            {formatPrice(item.reference_price, currency, lang, rates)}
+            {formatPrice(item.reference_price, currency, lang, rates, itemCurr)}
           </span>{" "}
           <span style={{ fontSize: "0.8rem", color: "#64748B" }}>
-            {isTh ? "/ท่าน (ผู้ใหญ่)" : "/adult"}
+            {isTh ? "/ท่าน (ผู้ใหญ่)" : isDe ? "/Person" : "/adult"}
           </span>
         </div>
 
@@ -393,9 +403,13 @@ export function BoardingPassCard({
           >
             <BrandIcon name="passengers" size={13} color="#475569" accent="#36CE66" />
             <span>
-              {isTh ? `ประมาณรวม ${totalPax} ท่าน:` : `Est. ${totalPax} pax:`}{" "}
+              {isTh
+                ? `ประมาณรวม ${totalPax} ท่าน:`
+                : isDe
+                  ? `Ca. gesamt ${totalPax} Pers.:`
+                  : `Est. ${totalPax} pax:`}{" "}
               <strong style={{ color: "#0A192F" }}>
-                {formatPrice(item.reference_price * totalPax, currency, lang, rates)}
+                {formatPrice(item.reference_price * totalPax, currency, lang, rates, itemCurr)}
               </strong>
             </span>
           </div>
@@ -425,7 +439,7 @@ export function BoardingPassCard({
                 marginBottom: 2,
               }}
             >
-              {isTh ? "ต้นทาง" : "Origin"}
+              {isTh ? "ต้นทาง" : isDe ? "Abflug" : "Origin"}
             </span>
             <span style={{ fontSize: 20, fontWeight: 800, color: "#0A192F", lineHeight: 1.15 }}>
               {item.origin}
@@ -484,7 +498,7 @@ export function BoardingPassCard({
                 marginBottom: 2,
               }}
             >
-              {isTh ? "ปลายทาง" : "Destination"}
+              {isTh ? "ปลายทาง" : isDe ? "Ziel" : "Destination"}
             </span>
             <span style={{ fontSize: 20, fontWeight: 800, color: "#0A192F", lineHeight: 1.15 }}>
               {item.dest_iata}
@@ -528,7 +542,7 @@ export function BoardingPassCard({
                   {item.origin} ➔ {item.dest_iata}:
                 </strong>{" "}
                 <span>
-                  {formatPrice(item.outbound_price, currency, lang, rates)} • {item.outbound_airline} (
+                  {formatPrice(item.outbound_price, currency, lang, rates, itemCurr)} • {item.outbound_airline} (
                   {item.outbound_times})
                 </span>
               </div>
@@ -538,15 +552,15 @@ export function BoardingPassCard({
                   {item.dest_iata} ➔ {item.origin}:
                 </strong>{" "}
                 <span>
-                  {formatPrice(item.return_price, currency, lang, rates)} • {item.return_airline} (
+                  {formatPrice(item.return_price, currency, lang, rates, itemCurr)} • {item.return_airline} (
                   {item.return_times})
                 </span>
               </div>
               <div style={{ color: "#64748B", fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 5, marginTop: 2 }}>
                 <BrandIcon name="info" size={13} color="#0284C7" accent="#38BDF8" />
                 <span>
-                  {tr.separateLegs} {formatPrice(item.separate_total, currency, lang, rates)} |{" "}
-                  {tr.bundledRt} {formatPrice(item.bundled_price, currency, lang, rates)}
+                  {tr.separateLegs} {formatPrice(item.separate_total, currency, lang, rates, itemCurr)} |{" "}
+                  {tr.bundledRt} {formatPrice(item.bundled_price, currency, lang, rates, itemCurr)}
                 </span>
               </div>
             </>
@@ -729,7 +743,7 @@ export function BoardingPassCard({
           <a
             href={gfHref}
             target="_blank"
-            rel="sponsored nofollow noopener noreferrer"
+            rel="nofollow noopener noreferrer"
             onClick={() =>
               trackAffiliateClick({
                 provider: "google_flights",

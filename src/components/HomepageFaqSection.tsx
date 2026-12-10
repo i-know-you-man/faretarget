@@ -8,6 +8,7 @@ import type { LangCode } from "@/lib/types";
 export function HomepageFaqSection({ lang }: { lang: LangCode }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const isTh = lang === "th";
+  const isDe = lang === "de";
 
   const handleToggle = (idx: number, id: string) => {
     const nextOpen = openIndex === idx ? null : idx;
@@ -55,12 +56,16 @@ export function HomepageFaqSection({ lang }: { lang: LangCode }) {
           >
             {isTh
               ? "คำถามที่พบบ่อยเกี่ยวกับ FareTarget (FAQ)"
-              : "Frequently Asked Questions (FAQ)"}
+              : isDe
+                ? "Häufig gestellte Fragen zu FareTarget (FAQ)"
+                : "Frequently Asked Questions (FAQ)"}
           </h2>
           <p style={{ margin: 0, fontSize: "0.84rem", color: "#64748B" }}>
             {isTh
               ? "วิธีสแกนตั๋วหลายเมือง เปรียบเทียบสนามบิน (BKK / DMK) และการจองผ่านพาร์ทเนอร์อย่างปลอดภัย"
-              : "How multi-city scanning, BKK vs DMK comparison, and safe partner booking work on FareTarget."}
+              : isDe
+                ? "So funktionieren Multi-Airport-Suche, DACH-Flughafen-Vergleich und Weiterleitung an Buchungspartner."
+                : "How multi-city scanning, BKK vs DMK comparison, and safe partner booking work on FareTarget."}
           </p>
         </div>
       </div>
@@ -68,11 +73,11 @@ export function HomepageFaqSection({ lang }: { lang: LangCode }) {
       <div>
         {HOMEPAGE_FAQ_ITEMS.map((item, idx) => {
           const isOpen = openIndex === idx;
-          const question = isTh ? item.questionTh : item.questionEn;
-          const lead = isTh ? item.leadTh : item.leadEn;
-          const body = isTh ? item.bodyTh : item.bodyEn;
-          const bullets = isTh ? item.bulletsTh : item.bulletsEn;
-          const chips = isTh ? item.chipsTh : item.chipsEn;
+          const question = isTh ? item.questionTh : isDe ? item.questionDe : item.questionEn;
+          const lead = isTh ? item.leadTh : isDe ? item.leadDe : item.leadEn;
+          const body = isTh ? item.bodyTh : isDe ? item.bodyDe : item.bodyEn;
+          const bullets = isTh ? item.bulletsTh : isDe ? item.bulletsDe : item.bulletsEn;
+          const chips = isTh ? item.chipsTh : isDe ? item.chipsDe : item.chipsEn;
 
           return (
             <div

@@ -74,7 +74,7 @@ export async function upgradePostInfographicToPng(
   spec: InfographicSpec,
   options?: { brandCover?: boolean }
 ): Promise<{ post: BlogPost; pngUrl: string }> {
-  const postLang = post.lang === "en" ? "en" : "th";
+  const postLang = post.lang === "en" ? "en" : post.lang === "de" ? "de" : "th";
   const cleanPrefix = buildCleanSeoImageSlug(post.cta_origin, post.cta_dest, post.slug);
   const blob = await renderInfographicSpecToPngBlob(spec, postLang);
   const file = new File([blob], `${cleanPrefix}-radar.png`, {
@@ -138,9 +138,11 @@ export async function upgradePostInfographicToPng(
       const destHuman = localizePlaceLabel(post.cta_dest || "", postLang);
       const cleanCoverAlt = sanitizeVisualCopy(
         post.cover_image_alt ||
-          (postLang === "en"
-            ? `FareTarget route guide and fare comparison from ${origHuman} to ${destHuman}`
-            : `ภาพหน้าปกคู่มือเดินทางและเทียบราคาตั๋วเครื่องบิน ${origHuman} ไป ${destHuman} จาก FareTarget`),
+          (postLang === "de"
+            ? `FareTarget Routen-Guide und Flugpreisvergleich von ${origHuman} nach ${destHuman}`
+            : postLang === "en"
+              ? `FareTarget route guide and fare comparison from ${origHuman} to ${destHuman}`
+              : `ภาพหน้าปกคู่มือเดินทางและเทียบราคาตั๋วเครื่องบิน ${origHuman} ไป ${destHuman} จาก FareTarget`),
         postLang
       );
       coverFd.append("alt", cleanCoverAlt);
@@ -219,6 +221,7 @@ export function AdminAutomationPanel({
   // Form states
   const [topic, setTopic] = useState("");
   const [targetSlug, setTargetSlug] = useState("");
+  const [topicLang, setTopicLang] = useState<"th" | "en" | "de">("th");
   const [category, setCategory] = useState("airport-compare");
   const [origin, setOrigin] = useState("BKK,DMK");
   const [dest, setDest] = useState("METRO_TYO");
@@ -265,7 +268,14 @@ export function AdminAutomationPanel({
     if (!found) return;
     setOrigin(found.origin);
     setDest(found.destCode);
-    setTopic(`คู่มือจอง${found.titleTh} อัปเดตราคาและเทคนิคสแกน ±3 วัน`);
+    if (found.localePriority === "de" || topicLang === "de") {
+      setTopicLang("de");
+      setTopic(`Flug-Guide & Preisvergleich: ${found.titleDe || found.titleEn} (±3 Tage Scan)`);
+    } else if (topicLang === "en") {
+      setTopic(`${found.titleEn}: Fare Comparison & ±3 Days Scan Guide`);
+    } else {
+      setTopic(`คู่มือจอง${found.titleTh} อัปเดตราคาและเทคนิคสแกน ±3 วัน`);
+    }
     setTargetSlug(`${found.slug}-ai-guide`);
     setCategory("guides");
   };
@@ -371,6 +381,7 @@ export function AdminAutomationPanel({
       body: JSON.stringify({
         topic: topic.trim(),
         target_slug: targetSlug.trim(),
+        lang: topicLang,
         category,
         origin,
         dest,
@@ -398,7 +409,28 @@ export function AdminAutomationPanel({
     await loadQueue();
   };
 
+  const handleResetFailedQueue = async () => {
+    const failedItems = queueItems.filter((i) => i.status === "failed");
+    if (failedItems.length === 0) return;
+    setErrorMsg("");
+    await Promise.all(
+      failedItems.map((item) =>
+        fetch("/api/admin/automation/queue", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: item.id,
+            status: "queued",
+            error_message: "",
+          }),
+        })
+      )
+    );
+    await loadQueue();
+  };
+
   const queuedCount = queueItems.filter((i) => i.status === "queued").length;
+  const failedCount = queueItems.filter((i) => i.status === "failed").length;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -552,7 +584,7 @@ export function AdminAutomationPanel({
               </option>
               {SEO_ROUTE_GUIDES.map((g) => (
                 <option key={g.slug} value={g.slug}>
-                  {g.titleTh}
+                  {g.localePriority === "de" ? `[DE] ${g.titleDe || g.titleEn}` : g.titleTh}
                 </option>
               ))}
             </select>
@@ -577,6 +609,22 @@ export function AdminAutomationPanel({
                 placeholder="osaka-kix-flight-guide"
                 style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "7px 9px", borderRadius: 8, border: "1px solid #CBD5E1" }}
               />
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.76rem", fontWeight: 700, minWidth: 0 }}>
+              <span>ภาษาบทความ (Locale)</span>
+              <select
+                value={topicLang}
+                onChange={(e) =>
+                  setTopicLang(
+                    e.target.value === "en" ? "en" : e.target.value === "de" ? "de" : "th"
+                  )
+                }
+                style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "7px 9px", borderRadius: 8, border: "1px solid #CBD5E1" }}
+              >
+                <option value="th">ไทย (/blog/...)</option>
+                <option value="en">English (/en/blog/...)</option>
+                <option value="de">Deutsch (/de/blog/...)</option>
+              </select>
             </label>
             <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.76rem", fontWeight: 700, minWidth: 0 }}>
               <span>หมวดหมู่ SEO</span>
@@ -677,6 +725,7 @@ export function AdminAutomationPanel({
                   {
                     topic: topic.trim(),
                     targetSlug: targetSlug.trim(),
+                    lang: topicLang,
                     category,
                     origin,
                     dest,
@@ -743,17 +792,36 @@ export function AdminAutomationPanel({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <strong className="ta-ed-inline" style={{ fontSize: "0.94rem", color: "#0A192F" }}>
                 <AdminIcon name="list" size={16} />
-                <span>คิวหัวข้อรอผลิตอัตโนมัติ ({queuedCount} คิวรอ)</span>
+                <span>
+                  คิวหัวข้อรอผลิตอัตโนมัติ ({queuedCount} คิวรอ{failedCount > 0 ? ` • ${failedCount} ล้มเหลว` : ""})
+                </span>
               </strong>
-              <button
-                type="button"
-                disabled={runningPipeline || queuedCount === 0}
-                onClick={() => void executePipeline({ useNextQueued: true }, "Next Queued Topic")}
-                className="ta-ed-btn ta-ed-btn-navy"
-              >
-                <AdminIcon name="zap" size={14} />
-                <span>รันคิวถัดไป</span>
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {failedCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={runningPipeline}
+                    onClick={() => void handleResetFailedQueue()}
+                    className="ta-ed-btn"
+                    style={{
+                      background: "#FEF2F2",
+                      color: "#B91C1C",
+                      border: "1px solid #FECACA",
+                    }}
+                  >
+                    <span>รีเซ็ตคิวที่ Failed ({failedCount})</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={runningPipeline || queuedCount === 0}
+                  onClick={() => void executePipeline({ useNextQueued: true }, "Next Queued Topic")}
+                  className="ta-ed-btn ta-ed-btn-navy"
+                >
+                  <AdminIcon name="zap" size={14} />
+                  <span>รันคิวถัดไป</span>
+                </button>
+              </div>
             </div>
 
             {loadingQueue ? (
@@ -785,7 +853,7 @@ export function AdminAutomationPanel({
                           borderRadius: 999,
                         }}
                       >
-                        {q.status.toUpperCase()} • P{q.priority}
+                        {q.status.toUpperCase()} • {(q.lang || "th").toUpperCase()} • P{q.priority}
                       </span>
                       <span className="ta-ed-inline" style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: 700 }}>
                         <span>{q.origin}</span>

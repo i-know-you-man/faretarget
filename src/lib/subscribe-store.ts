@@ -16,8 +16,8 @@ export function normalizePreferredRegion(raw?: string | null): PreferredRegion {
 
 export interface EmailSubscriberInput {
   email: string;
-  lang: "th" | "en";
-  locale?: "th" | "en";
+  lang: "th" | "en" | "de";
+  locale?: "th" | "en" | "de";
   preferredRegion?: PreferredRegion;
   sourcePage?: string;
   sourcePath: string;
@@ -194,7 +194,12 @@ export async function saveEmailSubscriber(input: EmailSubscriberInput): Promise<
   const nowIso = new Date().toISOString();
   const domain = input.email.split("@")[1] || "";
   const preferredRegion = normalizePreferredRegion(input.preferredRegion);
-  const locale = input.locale === "en" ? "en" : input.lang === "en" ? "en" : "th";
+  const locale =
+    input.locale === "de" || input.lang === "de"
+      ? "de"
+      : input.locale === "en" || input.lang === "en"
+        ? "en"
+        : "th";
   const sourcePage = (input.sourcePage || "home").trim().slice(0, 48) || "home";
   const utmSource = input.utmSource ? input.utmSource.trim().slice(0, 100) : null;
   const utmMedium = input.utmMedium ? input.utmMedium.trim().slice(0, 100) : null;

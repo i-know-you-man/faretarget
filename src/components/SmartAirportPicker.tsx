@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { scoreCatalogItem } from "@/lib/catalog";
+import { getCatalogDisplayLabel, scoreCatalogItem } from "@/lib/catalog";
 import type { CatalogItem, LangCode } from "@/lib/types";
 
 interface SmartAirportPickerProps {
@@ -45,6 +45,7 @@ export function SmartAirportPicker({
   onTypeEvent,
 }: SmartAirportPickerProps) {
   const isTh = lang === "th";
+  const isDe = lang === "de";
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
@@ -200,7 +201,11 @@ export function SmartAirportPicker({
   };
 
   const commitItem = (item: CatalogItem) => {
-    const nextLbl = isTh ? item.th_sel : item.en_sel;
+    const nextLbl = isDe
+      ? getCatalogDisplayLabel(item.code, catalog, "de") || item.en_sel
+      : isTh
+        ? item.th_sel
+        : item.en_sel;
     justCommittedRef.current = true;
     if (blurTimerRef.current) {
       clearTimeout(blurTimerRef.current);
@@ -408,9 +413,13 @@ export function SmartAirportPicker({
                 ? side === "orig"
                   ? "เลือกเมืองต้นทาง"
                   : "เลือกเมืองปลายทาง"
-                : side === "orig"
-                  ? "Select Origin City"
-                  : "Select Destination City"
+                : isDe
+                  ? side === "orig"
+                    ? "Abflug wählen"
+                    : "Reiseziel wählen"
+                  : side === "orig"
+                    ? "Select Origin City"
+                    : "Select Destination City"
             }
           >
             <div className="ta-mobile-modal-header">
@@ -420,15 +429,19 @@ export function SmartAirportPicker({
                     ? side === "orig"
                       ? "เลือกเมืองต้นทาง"
                       : "เลือกเมืองปลายทาง"
-                    : side === "orig"
-                      ? "Select Origin"
-                      : "Select Destination"}
+                    : isDe
+                      ? side === "orig"
+                        ? "Abflugort wählen"
+                        : "Zielort wählen"
+                      : side === "orig"
+                        ? "Select Origin"
+                        : "Select Destination"}
                 </h2>
               </div>
               <button
                 type="button"
                 className="ta-mobile-modal-close"
-                aria-label={isTh ? "ปิด" : "Close"}
+                aria-label={isTh ? "ปิด" : isDe ? "Schließen" : "Close"}
                 onClick={() => {
                   setIsOpen(false);
                   setQuery("");
@@ -486,14 +499,16 @@ export function SmartAirportPicker({
                       ? side === "orig"
                         ? "ค้นหาเมืองต้นทาง"
                         : "ค้นหาเมืองปลายทาง"
-                      : "Search city or airport"
+                      : isDe
+                        ? "Stadt oder Flughafen suchen"
+                        : "Search city or airport"
                   }
                 />
                 {query.length > 0 && (
                   <button
                     type="button"
                     className="ta-mobile-pill-search-clear"
-                    aria-label={isTh ? "ล้างข้อความ" : "Clear search"}
+                    aria-label={isTh ? "ล้างข้อความ" : isDe ? "Suche leeren" : "Clear search"}
                     onClick={() => {
                       setQuery("");
                       setActiveIdx(0);
@@ -531,14 +546,16 @@ export function SmartAirportPicker({
                 >
                   {isTh
                     ? "ไม่พบประเทศหรือสนามบินที่ค้นหา ลองพิมพ์ชื่อภาษาไทย อังกฤษ หรือรหัส IATA"
-                    : "No matching countries or airports found"}
+                    : isDe
+                      ? "Keine passenden Länder oder Flughäfen gefunden"
+                      : "No matching countries or airports found"}
                 </div>
               ) : (
                 <>
                   {topCountries.length > 0 && (
                     <>
                       <div className="ot-sp-sec">
-                        {isTh ? "ประเทศ (ทุกสนามบิน)" : "Countries (All Airports)"}
+                        {isTh ? "ประเทศ (ทุกสนามบิน)" : isDe ? "Länder (Alle Flughäfen)" : "Countries (All Airports)"}
                       </div>
                       {topCountries.map((it, i) => {
                         const title = isTh ? it.th_title : it.en_title;
@@ -555,7 +572,7 @@ export function SmartAirportPicker({
                               <div className="ot-sp-sub">{sub}</div>
                             </div>
                             <span className="ot-sp-tag country">
-                              {isTh ? "ทุกสนามบิน" : "All Airports"}
+                              {isTh ? "ทุกสนามบิน" : isDe ? "Alle" : "All Airports"}
                             </span>
                           </div>
                         );
@@ -566,7 +583,7 @@ export function SmartAirportPicker({
                   {topOthers.length > 0 && (
                     <>
                       <div className="ot-sp-sec">
-                        {isTh ? "สนามบินและเมืองยอดนิยม" : "Cities & Airports"}
+                        {isTh ? "สนามบินและเมืองยอดนิยม" : isDe ? "Städte & Flughäfen" : "Cities & Airports"}
                       </div>
                       {topOthers.map((it, j) => {
                         const title = isTh ? it.th_title : it.en_title;
@@ -584,7 +601,7 @@ export function SmartAirportPicker({
                             </div>
                             {it.kind === "metro" && (
                               <span className="ot-sp-tag metro">
-                                {isTh ? "เมือง" : "Metro"}
+                                {isTh ? "เมือง" : isDe ? "Region" : "Metro"}
                               </span>
                             )}
                           </div>
@@ -616,12 +633,14 @@ export function SmartAirportPicker({
               {query.trim() ? (
                 <>
                   <span className="ot-sp-qchip">
-                    {isTh ? `พิมพ์: ${query.trim()}` : `Search: ${query.trim()}`}
+                    {isTh ? `พิมพ์: ${query.trim()}` : isDe ? `Suche: ${query.trim()}` : `Search: ${query.trim()}`}
                   </span>
                   <span className="ot-sp-pmeta">
                     {isTh
                       ? `พบ ${flatItems.length} รายการที่ตรงกัน`
-                      : `${flatItems.length} matches found`}
+                      : isDe
+                        ? `${flatItems.length} Treffer`
+                        : `${flatItems.length} matches found`}
                   </span>
                 </>
               ) : (
@@ -630,9 +649,13 @@ export function SmartAirportPicker({
                     ? side === "orig"
                       ? "สนามบินต้นทางยอดนิยม"
                       : "ประเทศและจุดหมายยอดนิยม (พิมพ์ไทยหรืออังกฤษได้)"
-                    : side === "orig"
-                      ? "Popular Origins"
-                      : "Popular Countries & Destinations"}
+                    : isDe
+                      ? side === "orig"
+                        ? "Beliebte Abflughäfen"
+                        : "Beliebte Länder & Reiseziele"
+                      : side === "orig"
+                        ? "Popular Origins"
+                        : "Popular Countries & Destinations"}
                 </span>
               )}
             </div>
@@ -719,14 +742,16 @@ export function SmartAirportPicker({
                 >
                   {isTh
                     ? "ไม่พบประเทศหรือสนามบินที่ค้นหา ลองพิมพ์ชื่อภาษาไทย อังกฤษ หรือรหัส IATA"
-                    : "No matching countries or airports found"}
+                    : isDe
+                      ? "Keine passenden Länder oder Flughäfen gefunden"
+                      : "No matching countries or airports found"}
                 </div>
               ) : (
                 <>
                   {topCountries.length > 0 && (
                     <>
                       <div className="ot-sp-sec">
-                        {isTh ? "ประเทศ (ทุกสนามบิน)" : "Countries (All Airports)"}
+                        {isTh ? "ประเทศ (ทุกสนามบิน)" : isDe ? "Länder (Alle Flughäfen)" : "Countries (All Airports)"}
                       </div>
                       {topCountries.map((it, i) => {
                         const title = isTh ? it.th_title : it.en_title;
@@ -748,7 +773,7 @@ export function SmartAirportPicker({
                               <div className="ot-sp-sub">{sub}</div>
                             </div>
                             <span className="ot-sp-tag country">
-                              {isTh ? "ทุกสนามบิน" : "All Airports"}
+                              {isTh ? "ทุกสนามบิน" : isDe ? "Alle" : "All Airports"}
                             </span>
                           </div>
                         );
@@ -759,7 +784,7 @@ export function SmartAirportPicker({
                   {topOthers.length > 0 && (
                     <>
                       <div className="ot-sp-sec">
-                        {isTh ? "สนามบินและเมืองยอดนิยม" : "Cities & Airports"}
+                        {isTh ? "สนามบินและเมืองยอดนิยม" : isDe ? "Städte & Flughäfen" : "Cities & Airports"}
                       </div>
                       {topOthers.map((it, j) => {
                         const flatIndex = topCountries.length + j;
@@ -783,7 +808,7 @@ export function SmartAirportPicker({
                             </div>
                             {it.kind === "metro" && (
                               <span className="ot-sp-tag metro">
-                                {isTh ? "เมือง" : "Metro"}
+                                {isTh ? "เมือง" : isDe ? "Region" : "Metro"}
                               </span>
                             )}
                           </div>

@@ -164,9 +164,16 @@ export function buildInfographicSvg(rawSpec: InfographicSpec, lang: VisualLang =
         const fill = isBest ? "#36CE66" : "#64748B";
         const rowBg = isBest ? "rgba(54,206,102,0.12)" : "rgba(255,255,255,0.04)";
         const border = isBest ? "#36CE66" : "rgba(148,163,184,0.22)";
-        const bestLabel = lang === "en" ? "Best Deal" : "ถูกที่สุด";
-        const priceNum = Number(bar.priceThb || 0).toLocaleString("en-US");
-        const priceLabel = lang === "en" ? `${priceNum} THB` : `${priceNum} บาท`;
+        const bestLabel = lang === "en" ? "Best Deal" : lang === "de" ? "Bestpreis" : "ถูกที่สุด";
+        const rawPriceNum = Number(bar.priceThb || 0);
+        const priceNum = rawPriceNum.toLocaleString("en-US");
+        const dePriceNum = (rawPriceNum >= 2500 ? Math.round(rawPriceNum * 0.027) : rawPriceNum).toLocaleString("de-DE");
+        const priceLabel =
+          lang === "en"
+            ? `${priceNum} THB`
+            : lang === "de"
+              ? `${dePriceNum} €`
+              : `${priceNum} บาท`;
         const arrowParts = splitRouteArrowParts(bar.label);
         const fittedParts = arrowParts
           ? fitRouteArrowSvgParts(arrowParts.origin, arrowParts.dest, isBest ? 31 : 40)
@@ -222,41 +229,58 @@ export function buildInfographicSvg(rawSpec: InfographicSpec, lang: VisualLang =
   } else {
     const left: InfographicCompareColumn = spec.leftColumn || {
       badge: "OPTION A",
-      title: lang === "en" ? "Budget Gateway" : "เส้นทางประหยัด",
-      subtitle: lang === "en" ? "Low-Cost & Flexible Dates" : "เน้นราคาประหยัดสุด",
-      priceTag: lang === "en" ? "Best Value" : "คุ้มค่า",
+      title: lang === "en" ? "Budget Gateway" : lang === "de" ? "Preis-Tipp" : "เส้นทางประหยัด",
+      subtitle: lang === "en" ? "Low-Cost & Flexible Dates" : lang === "de" ? "Günstig & flexibel fliegen" : "เน้นราคาประหยัดสุด",
+      priceTag: lang === "en" ? "Best Value" : lang === "de" ? "Bestpreis" : "คุ้มค่า",
       accentColor: "emerald",
       points:
-        lang === "en"
+        lang === "de"
           ? [
-              "Compare BKK & DMK departures together",
-              "Check ±3 days around your target date",
-              "Compare total fare with 20 kg baggage",
+              "Abflüge ab FRA, MUC, ZRH & VIE vergleichen",
+              "Flexible ±3 Tage rund ums Wunschdatum prüfen",
+              "Endpreis inkl. 20 kg Aufgabegepäck checken",
             ]
-          : [
-              "เทียบราคาเริ่มต้นจากสุวรรณภูมิและดอนเมือง",
-              "เช็กวันเดินทางใกล้เคียง ±3 วัน",
-              "คำนวณรวมน้ำหนักกระเป๋าก่อนจอง",
-            ],
+          : lang === "en"
+            ? [
+                "Compare BKK & DMK departures together",
+                "Check ±3 days around your target date",
+                "Compare total fare with 20 kg baggage",
+              ]
+            : [
+                "เทียบราคาเริ่มต้นจากสุวรรณภูมิและดอนเมือง",
+                "เช็กวันเดินทางใกล้เคียง ±3 วัน",
+                "คำนวณรวมน้ำหนักกระเป๋าก่อนจอง",
+              ],
     };
     const right: InfographicCompareColumn = spec.rightColumn || {
       badge: "OPTION B",
-      title: lang === "en" ? "Full-Service Gateway" : "เส้นทางสะดวกสบาย",
-      subtitle: lang === "en" ? "Includes Baggage & Fast Access" : "เน้นความสะดวกสบาย & Full-Service",
-      priceTag: lang === "en" ? "All-Inclusive" : "ครบจบ",
+      title: lang === "en" ? "Full-Service Gateway" : lang === "de" ? "Komfort & Nonstop" : "เส้นทางสะดวกสบาย",
+      subtitle:
+        lang === "en"
+          ? "Includes Baggage & Fast Access"
+          : lang === "de"
+            ? "Inkl. Gepäck & optimaler Zeiten"
+            : "เน้นความสะดวกสบาย & Full-Service",
+      priceTag: lang === "en" ? "All-Inclusive" : lang === "de" ? "Komplett" : "ครบจบ",
       accentColor: "blue",
       points:
-        lang === "en"
+        lang === "de"
           ? [
-              "Checked baggage & inflight meals included",
-              "Compare bundled round-trip vs separate legs",
-              "Save transfer time into city center",
+              "Aufgabegepäck & Verpflegung inklusive",
+              "Hin-&-Rückflug-Kombi vs. Einzeltickets prüfen",
+              "Kürzere Transferzeit am Zielflughafen nutzen",
             ]
-          : [
-              "รวมโหลดสัมภาระและอาหารบนเครื่อง",
-              "เทียบราคาโปรไป-กลับในบุ๊กกิ้งเดียว",
-              "ลดเวลาและค่ารถไฟเข้าเมืองปลายทาง",
-            ],
+          : lang === "en"
+            ? [
+                "Checked baggage & inflight meals included",
+                "Compare bundled round-trip vs separate legs",
+                "Save transfer time into city center",
+              ]
+            : [
+                "รวมโหลดสัมภาระและอาหารบนเครื่อง",
+                "เทียบราคาโปรไป-กลับในบุ๊กกิ้งเดียว",
+                "ลดเวลาและค่ารถไฟเข้าเมืองปลายทาง",
+              ],
     };
     bodySvg =
       renderCompareColumnSvg(left, 64, 204, 520, 352) +

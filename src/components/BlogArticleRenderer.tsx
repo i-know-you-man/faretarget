@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AdSlot } from "@/components/AdSlot";
 import { BrandIcon } from "@/components/BrandIcons";
 import { trackSeoCtaClick } from "@/lib/analytics";
+import { getHomeScanPath, type BlogLang } from "@/lib/blog-i18n";
 import { sanitizeVisualCopy } from "@/lib/blog-visual-labels";
 import {
   parseBlogMarkdown,
@@ -190,7 +191,7 @@ export function BlogArticleRenderer({
 }: {
   markdown: string;
   showAdminWarnings?: boolean;
-  lang?: "th" | "en";
+  lang?: BlogLang;
 }) {
   const blocks: MarkdownBlock[] = parseBlogMarkdown(markdown);
 
@@ -348,9 +349,11 @@ export function BlogArticleRenderer({
                 src={block.url}
                 alt={
                   block.alt ||
-                  (lang === "en"
-                    ? "FareTarget travel guide illustration"
-                    : "ภาพประกอบบทความ FareTarget")
+                  (lang === "de"
+                    ? "FareTarget Reise-Ratgeber Grafik"
+                    : lang === "en"
+                      ? "FareTarget travel guide illustration"
+                      : "ภาพประกอบบทความ FareTarget")
                 }
                 loading="lazy"
                 style={{
@@ -387,10 +390,7 @@ export function BlogArticleRenderer({
         }
 
         if (block.type === "scan") {
-          const langQuery = lang === "en" ? "&lang=en" : "";
-          const href = `/?origin=${encodeURIComponent(block.origin)}&dest=${encodeURIComponent(
-            block.dest
-          )}${langQuery}&auto=1`;
+          const href = getHomeScanPath(lang, block.origin, block.dest);
           const displayLabel = sanitizeVisualCopy(block.label, lang) || block.label;
           return (
             <div
@@ -473,7 +473,13 @@ export function BlogArticleRenderer({
                 }}
               >
                 <BrandIcon name="radar_plane" size={16} color="#0A192F" accent="#FFFFFF" />
-                <span>{lang === "en" ? "Scan Live Fares" : "กดสแกนราคาทันที"}</span>
+                <span>
+                  {lang === "de"
+                    ? "Live-Preise scannen"
+                    : lang === "en"
+                      ? "Scan Live Fares"
+                      : "กดสแกนราคาทันที"}
+                </span>
               </Link>
             </div>
           );

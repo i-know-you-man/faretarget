@@ -1,4 +1,6 @@
+import { normalizeCurrency } from "./currency";
 import type {
+  CurrencyCode,
   FlightResultItem,
   SearchRequestPayload,
   SearchTypeEventPayload,
@@ -6,6 +8,7 @@ import type {
 } from "./types";
 
 export interface StoredDealRecord extends FlightResultItem {
+  currency?: CurrencyCode;
   created_at: string;
   share_clicks: number;
   affiliate_clicks?: number;
@@ -228,6 +231,7 @@ export async function saveSearchAndDeals(params: {
 
     localDeals.set(code, {
       ...item,
+      currency: item.currency || params.req.currency,
       created_at: nowIso,
       share_clicks: 0,
       affiliate_clicks: 0,
@@ -363,13 +367,16 @@ export async function getDealByShareCode(
 
   try {
     const resp = await fetch(
-      `${sb.url}/rest/v1/search_results?share_code=eq.${encodeURIComponent(clean)}&select=*&limit=1`,
+      `${sb.url}/rest/v1/search_results?share_code=eq.${encodeURIComponent(clean)}&select=*,search_logs(currency)&limit=1`,
       { headers: buildHeaders(sb.key) }
     );
     if (!resp.ok) return null;
     const rows = (await resp.json()) as Array<Record<string, unknown>>;
     if (!Array.isArray(rows) || rows.length === 0) return null;
     const r = rows[0];
+    const joinedLog = r.search_logs as { currency?: string } | Array<{ currency?: string }> | null | undefined;
+    const joinedCurr = Array.isArray(joinedLog) ? joinedLog[0]?.currency : joinedLog?.currency;
+    const resolvedCurrency = normalizeCurrency(joinedCurr) || "THB";
     const mapped: StoredDealRecord = {
       route_uid: String(r.id || clean),
       status: r.status === "Priced" ? "OK" : "Failed",
@@ -391,6 +398,7 @@ export async function getDealByShareCode(
       bundled_price: Number(r.bundled_price || r.price_per_pax || 0),
       reference_price: r.price_per_pax ? Number(r.price_per_pax) : null,
       family_total_price: r.family_total_price ? Number(r.family_total_price) : null,
+      currency: resolvedCurrency,
       price_source: "Cached",
       is_demo_data: false,
       outbound_airline: String(r.airline_summary || ""),

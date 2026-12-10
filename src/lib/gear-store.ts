@@ -1,6 +1,7 @@
 import { getCachedValue, setCachedValue } from "./cache";
 import {
   DEFAULT_GEAR_PRODUCTS,
+  DISABLED_GEAR_MERCHANTS,
   type GearCategory,
   type GearMerchant,
   type GearProduct,
@@ -93,9 +94,9 @@ function normalizeGearRow(row: Record<string, unknown>): GearProduct {
     region_slug: String(row.region_slug || "GLOBAL"),
     province_slugs: normalizeStringArray(row.province_slugs).map((s) => s.toLowerCase()),
     airport_codes: normalizeStringArray(row.airport_codes).map((s) => s.toUpperCase()),
-    target_lang: (["th", "en", "all"].includes(String(row.target_lang || "all"))
+    target_lang: (["th", "en", "de", "all"].includes(String(row.target_lang || "all"))
       ? String(row.target_lang)
-      : "all") as "th" | "en" | "all",
+      : "all") as "th" | "en" | "de" | "all",
     placements: normalizeStringArray(row.placements),
     priority: Number.isFinite(Number(row.priority)) ? Number(row.priority) : 100,
     is_active: row.is_active !== false,
@@ -119,14 +120,17 @@ export async function getPublicGearProducts(): Promise<{
   products: GearProduct[];
   source: "supabase" | "default_catalog";
 }> {
+  const filterEnabled = (list: GearProduct[]) =>
+    list.filter((p) => p.is_active && !DISABLED_GEAR_MERCHANTS.has(p.merchant));
+
   const cached = getCachedValue<GearProduct[]>(PUBLIC_GEAR_CACHE_KEY);
   if (cached && cached.length > 0) {
-    return { products: cached, source: "supabase" };
+    return { products: filterEnabled(cached), source: "supabase" };
   }
 
   const sb = getSupabaseConfig();
   if (!sb.configured || Date.now() < (g.__taGearTableMissingUntil || 0)) {
-    return { products: getLocalProducts().filter((p) => p.is_active), source: "default_catalog" };
+    return { products: filterEnabled(getLocalProducts()), source: "default_catalog" };
   }
 
   try {
@@ -142,22 +146,27 @@ export async function getPublicGearProducts(): Promise<{
 
     if (resp.status === 404) {
       g.__taGearTableMissingUntil = Date.now() + 5 * 60_000;
-      return { products: getLocalProducts().filter((p) => p.is_active), source: "default_catalog" };
+      return { products: filterEnabled(getLocalProducts()), source: "default_catalog" };
     }
     if (!resp.ok) {
-      return { products: getLocalProducts().filter((p) => p.is_active), source: "default_catalog" };
+      return { products: filterEnabled(getLocalProducts()), source: "default_catalog" };
     }
 
     const rows = (await resp.json()) as Array<Record<string, unknown>>;
     if (!Array.isArray(rows) || rows.length === 0) {
-      return { products: getLocalProducts().filter((p) => p.is_active), source: "default_catalog" };
+      return { products: filterEnabled(getLocalProducts()), source: "default_catalog" };
     }
 
     const normalized = rows.map(normalizeGearRow);
-    setCachedValue(PUBLIC_GEAR_CACHE_KEY, normalized, PUBLIC_GEAR_TTL_MS);
-    return { products: normalized, source: "supabase" };
+    const existingSlugs = new Set(normalized.map((p) => p.slug));
+    const missingDachDefaults = DEFAULT_GEAR_PRODUCTS.filter(
+      (p) => p.slug.startsWith("klook-dach-") && !existingSlugs.has(p.slug)
+    );
+    const combined = [...normalized, ...missingDachDefaults];
+    setCachedValue(PUBLIC_GEAR_CACHE_KEY, combined, PUBLIC_GEAR_TTL_MS);
+    return { products: filterEnabled(combined), source: "supabase" };
   } catch {
-    return { products: getLocalProducts().filter((p) => p.is_active), source: "default_catalog" };
+    return { products: filterEnabled(getLocalProducts()), source: "default_catalog" };
   }
 }
 
@@ -291,9 +300,9 @@ export async function upsertGearProduct(
     region_slug: String(input.region_slug || "GLOBAL").trim() || "GLOBAL",
     province_slugs: normalizeStringArray(input.province_slugs).map((s) => s.toLowerCase()),
     airport_codes: normalizeStringArray(input.airport_codes).map((s) => s.toUpperCase()),
-    target_lang: (["th", "en", "all"].includes(String(input.target_lang || "all"))
+    target_lang: (["th", "en", "de", "all"].includes(String(input.target_lang || "all"))
       ? String(input.target_lang)
-      : "all") as "th" | "en" | "all",
+      : "all") as "th" | "en" | "de" | "all",
     placements:
       normalizeStringArray(input.placements).length > 0
         ? normalizeStringArray(input.placements)
@@ -528,6 +537,9 @@ export function buildTrackedPartnerUrl(rawUrl: string, subId: string): string {
     (item) => host === item.hostMatch || host.endsWith(`.${item.hostMatch}`)
   );
   if (tpMatch && marker) {
+    if (tpMatch.hostMatch === "klook.com" && !parsed.searchParams.has("utm_content")) {
+      parsed.searchParams.set("utm_content", subId);
+    }
     const tpUrl = new URL("https://tp.media/r");
     if (tpMatch.campaignId) tpUrl.searchParams.set("campaign_id", tpMatch.campaignId);
     tpUrl.searchParams.set("marker", marker);

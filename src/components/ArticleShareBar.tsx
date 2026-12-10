@@ -5,14 +5,29 @@ import React, { useState } from "react";
 interface ArticleShareBarProps {
   title: string;
   url: string;
-  lang: "th" | "en";
+  lang: "th" | "en" | "de";
 }
 
 export function ArticleShareBar({ title, url, lang }: ArticleShareBarProps) {
   const [copied, setCopied] = useState(false);
 
-  const encodedUrl = encodeURIComponent(url);
+  const buildShareUrl = (channel: "facebook" | "x" | "line" | "copy_link") => {
+    try {
+      const u = new URL(url);
+      u.searchParams.set("utm_source", channel);
+      u.searchParams.set("utm_medium", "social_share");
+      u.searchParams.set("utm_campaign", "blog_share");
+      return u.toString();
+    } catch {
+      return url;
+    }
+  };
+
   const encodedTitle = encodeURIComponent(title);
+  const fbUrl = encodeURIComponent(buildShareUrl("facebook"));
+  const xUrl = encodeURIComponent(buildShareUrl("x"));
+  const lineUrl = encodeURIComponent(buildShareUrl("line"));
+  const copyUrl = buildShareUrl("copy_link");
 
   const iconBtnStyle: React.CSSProperties = {
     width: 36,
@@ -31,7 +46,7 @@ export function ArticleShareBar({ title, url, lang }: ArticleShareBarProps) {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(copyUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -53,13 +68,13 @@ export function ArticleShareBar({ title, url, lang }: ArticleShareBarProps) {
       }}
     >
       <span style={{ fontSize: "0.84rem", fontWeight: 700, color: "#64748B" }}>
-        {lang === "en" ? "Share this guide" : "แชร์บทความนี้"}
+        {lang === "de" ? "Ratgeber teilen" : lang === "en" ? "Share this guide" : "แชร์บทความนี้"}
       </span>
 
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         {/* Facebook */}
         <a
-          href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
+          href={`https://www.facebook.com/sharer/sharer.php?u=${fbUrl}`}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Share on Facebook"
@@ -73,7 +88,7 @@ export function ArticleShareBar({ title, url, lang }: ArticleShareBarProps) {
 
         {/* X (Twitter) */}
         <a
-          href={`https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`}
+          href={`https://twitter.com/intent/tweet?url=${xUrl}&text=${encodedTitle}`}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Share on X"
@@ -87,7 +102,7 @@ export function ArticleShareBar({ title, url, lang }: ArticleShareBarProps) {
 
         {/* LINE */}
         <a
-          href={`https://social-plugins.line.me/lineit/share?url=${encodedUrl}`}
+          href={`https://social-plugins.line.me/lineit/share?url=${lineUrl}`}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Share on LINE"
@@ -104,7 +119,7 @@ export function ArticleShareBar({ title, url, lang }: ArticleShareBarProps) {
           type="button"
           onClick={() => void handleCopy()}
           aria-label="Copy article link"
-          title={lang === "en" ? "Copy link" : "คัดลอกลิงก์"}
+          title={lang === "de" ? "Link kopieren" : lang === "en" ? "Copy link" : "คัดลอกลิงก์"}
           style={{
             ...iconBtnStyle,
             width: copied ? "auto" : 36,
@@ -121,7 +136,7 @@ export function ArticleShareBar({ title, url, lang }: ArticleShareBarProps) {
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
           </svg>
-          {copied && <span>{lang === "en" ? "Copied" : "คัดลอกแล้ว"}</span>}
+          {copied && <span>{lang === "de" ? "Kopiert" : lang === "en" ? "Copied" : "คัดลอกแล้ว"}</span>}
         </button>
       </div>
     </div>
