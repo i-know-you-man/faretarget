@@ -4,13 +4,23 @@ import { collectRequestTelemetry } from "@/lib/request-meta";
 import {
   countRecentSubscriptionsByIpHash,
   normalizeAndValidateEmail,
+  normalizePreferredRegion,
   saveEmailSubscriber,
 } from "@/lib/subscribe-store";
 
 interface SubscribePayload {
   email?: string;
   lang?: string;
+  locale?: string;
+  preferred_region?: string;
+  preferredRegion?: string;
+  source_page?: string;
+  sourcePage?: string;
+  source_path?: string;
   sourcePath?: string;
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
   visitorId?: string;
   company?: string; // Honeypot field
   openedAt?: number;
@@ -79,7 +89,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
 
-  const lang = body.lang === "en" ? "en" : "th";
+  const lang = body.locale === "en" || body.lang === "en" ? "en" : "th";
 
   // Layer 1a: Honeypot trap (bots filling hidden field get silent 200 without DB write)
   if (typeof body.company === "string" && body.company.trim().length > 0) {
@@ -161,13 +171,33 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const rawPath = String(body.sourcePath || "/").trim();
+  const rawPath = String(body.source_path || body.sourcePath || "/").trim();
   const safePath = rawPath.startsWith("/") ? rawPath.slice(0, 180) : "/";
+  const preferredRegion = normalizePreferredRegion(
+    body.preferred_region ?? body.preferredRegion
+  );
+  const rawSourcePage = String(body.source_page || body.sourcePage || "home")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "");
+  const sourcePage = (rawSourcePage || "home").slice(0, 48);
+
+  const cleanUtm = (val: unknown): string | null => {
+    if (typeof val !== "string") return null;
+    const trimmed = val.trim().slice(0, 100);
+    return trimmed || null;
+  };
 
   const result = await saveEmailSubscriber({
     email: check.email,
     lang,
+    locale: lang,
+    preferredRegion,
+    sourcePage,
     sourcePath: safePath,
+    utmSource: cleanUtm(body.utm_source),
+    utmMedium: cleanUtm(body.utm_medium),
+    utmCampaign: cleanUtm(body.utm_campaign),
     visitorId: telemetry.visitorId,
     ipHash: telemetry.ipHash,
     countryCode: telemetry.countryCode,
@@ -189,7 +219,8 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    status: "subscribed",
+    status: result.alreadySubscribed ? "updated" : "subscribed",
     alreadySubscribed: result.alreadySubscribed,
+    preferred_region: preferredRegion,
   });
 }

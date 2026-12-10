@@ -5,16 +5,18 @@ import { ArticleShareBar } from "@/components/ArticleShareBar";
 import { AdSlot } from "@/components/AdSlot";
 import { BlogArticleRenderer } from "@/components/BlogArticleRenderer";
 import { BrandIcon, TargetAirLogo } from "@/components/BrandIcons";
+import { EmailSubscribeWidget } from "@/components/EmailSubscribeWidget";
 import { TrackedSeoLink } from "@/components/TrackedLinks";
 import {
   BLOG_COPY,
+  formatFlightCodeLabel,
   getBlogIndexPath,
   getBlogPostPath,
   getCategoryLabel,
   getHomeScanPath,
   type BlogLang,
 } from "@/lib/blog-i18n";
-import { extractTocFromBlocks, parseBlogMarkdown } from "@/lib/blog-markdown";
+import { decodeHtmlEntities, extractTocFromBlocks, parseBlogMarkdown } from "@/lib/blog-markdown";
 import { extractAllFaqItems } from "@/lib/blog-seo-audit";
 import type { BlogPost } from "@/lib/blog-types";
 
@@ -90,7 +92,14 @@ export function BlogPostDetailView({
       : null;
 
   const ctaOrigin = post.cta_origin || "BKK,DMK";
-  const ctaHref = getHomeScanPath(lang, ctaOrigin, post.cta_dest);
+  const ctaHref = getHomeScanPath(lang, ctaOrigin, post.cta_dest, {
+    source: "blog",
+    medium: "article_cta",
+    campaign: post.slug,
+  });
+  const ctaOriginLabel = formatFlightCodeLabel(ctaOrigin, lang);
+  const ctaDestLabel = post.cta_dest ? formatFlightCodeLabel(post.cta_dest, lang) : "";
+  const cleanH1 = decodeHtmlEntities(post.h1);
 
   return (
     <div style={{ minHeight: "100vh", background: "#F4F6F8" }}>
@@ -165,7 +174,7 @@ export function BlogPostDetailView({
           </nav>
 
           <h1 className="ta-h1" style={{ textAlign: "left", fontSize: "clamp(22px, 3vw, 32px)", lineHeight: 1.32 }}>
-            {post.h1}
+            {cleanH1}
           </h1>
 
           <div
@@ -261,10 +270,10 @@ export function BlogPostDetailView({
                   {copy.ctaEyebrow}
                 </div>
                 <div style={{ fontSize: "0.98rem", fontWeight: 700, color: "#0A192F" }}>
-                  {post.cta_label ||
+                  {decodeHtmlEntities(post.cta_label || "") ||
                     (lang === "en"
-                      ? `Scan ${ctaOrigin} ➔ ${post.cta_dest} Fares`
-                      : `สแกนตั๋ว ${ctaOrigin} ➔ ${post.cta_dest}`)}
+                      ? `Scan ${ctaOriginLabel} ➔ ${ctaDestLabel} Fares`
+                      : `สแกนตั๋ว ${ctaOriginLabel} ➔ ${ctaDestLabel}`)}
                 </div>
               </div>
               <TrackedSeoLink
@@ -409,6 +418,12 @@ export function BlogPostDetailView({
             </div>
           </section>
         )}
+
+        <EmailSubscribeWidget
+          sourcePage="blog"
+          defaultRegion="all"
+          locale={lang === "en" ? "en" : "th"}
+        />
       </main>
     </div>
   );

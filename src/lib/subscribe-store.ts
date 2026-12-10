@@ -1,7 +1,29 @@
+export type PreferredRegion = "all" | "jp" | "kr" | "vn" | "th" | "eu_other";
+
+const VALID_PREFERRED_REGIONS = new Set<PreferredRegion>([
+  "all",
+  "jp",
+  "kr",
+  "vn",
+  "th",
+  "eu_other",
+]);
+
+export function normalizePreferredRegion(raw?: string | null): PreferredRegion {
+  const val = String(raw || "").trim().toLowerCase() as PreferredRegion;
+  return VALID_PREFERRED_REGIONS.has(val) ? val : "all";
+}
+
 export interface EmailSubscriberInput {
   email: string;
   lang: "th" | "en";
+  locale?: "th" | "en";
+  preferredRegion?: PreferredRegion;
+  sourcePage?: string;
   sourcePath: string;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
   visitorId?: string;
   ipHash?: string;
   countryCode?: string;
@@ -171,10 +193,23 @@ export async function saveEmailSubscriber(input: EmailSubscriberInput): Promise<
 }> {
   const nowIso = new Date().toISOString();
   const domain = input.email.split("@")[1] || "";
+  const preferredRegion = normalizePreferredRegion(input.preferredRegion);
+  const locale = input.locale === "en" ? "en" : input.lang === "en" ? "en" : "th";
+  const sourcePage = (input.sourcePage || "home").trim().slice(0, 48) || "home";
+  const utmSource = input.utmSource ? input.utmSource.trim().slice(0, 100) : null;
+  const utmMedium = input.utmMedium ? input.utmMedium.trim().slice(0, 100) : null;
+  const utmCampaign = input.utmCampaign ? input.utmCampaign.trim().slice(0, 100) : null;
 
   const existingLocal = localSubscribers.get(input.email);
   localSubscribers.set(input.email, {
     ...input,
+    lang: locale,
+    locale,
+    preferredRegion,
+    sourcePage,
+    utmSource,
+    utmMedium,
+    utmCampaign,
     emailDomain: domain,
     status: "active",
     subscribeCount: (existingLocal?.subscribeCount || 0) + 1,
@@ -227,8 +262,14 @@ export async function saveEmailSubscriber(input: EmailSubscriberInput): Promise<
           headers: { ...buildHeaders(sb.key, true), Prefer: "return=minimal" },
           body: JSON.stringify({
             status: "active",
-            lang: input.lang,
+            lang: locale,
+            locale,
+            preferred_region: preferredRegion,
+            source_page: sourcePage,
             source_path: input.sourcePath.slice(0, 180),
+            ...(utmSource !== null ? { utm_source: utmSource } : {}),
+            ...(utmMedium !== null ? { utm_medium: utmMedium } : {}),
+            ...(utmCampaign !== null ? { utm_campaign: utmCampaign } : {}),
             subscribe_count: nextCount,
             updated_at: nowIso,
           }),
@@ -254,8 +295,14 @@ export async function saveEmailSubscriber(input: EmailSubscriberInput): Promise<
         email: input.email,
         email_domain: domain,
         status: "active",
-        lang: input.lang,
+        lang: locale,
+        locale,
+        preferred_region: preferredRegion,
+        source_page: sourcePage,
         source_path: input.sourcePath.slice(0, 180),
+        utm_source: utmSource,
+        utm_medium: utmMedium,
+        utm_campaign: utmCampaign,
         visitor_id: (input.visitorId || "").slice(0, 64),
         ip_hash: (input.ipHash || "").slice(0, 64),
         country_code: (input.countryCode || "").slice(0, 8),

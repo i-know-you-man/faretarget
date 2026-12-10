@@ -4,6 +4,10 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AdSlot } from "@/components/AdSlot";
 import { TargetAirLogo } from "@/components/BrandIcons";
 import { SiteFooter } from "@/components/SiteFooter";
+import {
+  EmailSubscribeWidget,
+  mapDestinationToSubscribeRegion,
+} from "@/components/EmailSubscribeWidget";
 import { TrackedSeoLink } from "@/components/TrackedLinks";
 import { TravelGearSection } from "@/components/TravelGearSection";
 import {
@@ -145,7 +149,11 @@ export function SeoFlightGuideView({
   const isLive = dynGuide.priceSource !== "static";
   const updatedAgo = dynGuide.updatedAt ? formatTimeAgo(dynGuide.updatedAt, lang) : "";
   const homeHref = getHomeScanPath(lang);
-  const scanHref = getHomeScanPath(lang, dynGuide.origin, dynGuide.destCode);
+  const scanHref = getHomeScanPath(lang, dynGuide.origin, dynGuide.destCode, {
+    source: "route_guide",
+    medium: "guide_cta",
+    campaign: dynGuide.slug,
+  });
   const switchHref = getFlightGuidePath(isEn ? "th" : "en", dynGuide.slug);
   const title = isEn ? dynGuide.titleEn : dynGuide.titleTh;
   const subtitle = isEn ? dynGuide.subtitleEn : dynGuide.subtitleTh;
@@ -418,6 +426,12 @@ export function SeoFlightGuideView({
           lang={isEn ? "en" : "th"}
           placement="route_guide"
           contextDestCode={guide.destCode}
+        />
+
+        <EmailSubscribeWidget
+          sourcePage="route_guide"
+          defaultRegion={mapDestinationToSubscribeRegion(guide.destCode, guide.slug)}
+          locale={isEn ? "en" : "th"}
         />
 
         {/* Related Route Guides Strip */}

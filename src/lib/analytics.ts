@@ -231,12 +231,67 @@ export function trackSeoCtaClick(params: {
 }
 
 export function trackLineOaClick(params: {
-  placement: "header" | "footer" | "about" | "contact" | "blog_post" | "route_guide";
+  placement:
+    | "header"
+    | "footer"
+    | "about"
+    | "contact"
+    | "blog_post"
+    | "route_guide"
+    | "subscribe_widget";
   lineOaId?: string;
 }): void {
   trackEvent("line_oa_click", {
     placement: params.placement,
     line_oa_id: params.lineOaId || "@463fiumb",
+  });
+}
+
+export function trackEmailSubscribeSubmit(params: {
+  preferredRegion: string;
+  sourcePage: string;
+  pagePath: string;
+  language: "th" | "en";
+  trigger?: string;
+}): void {
+  trackEvent("email_subscribe_submit", {
+    preferred_region: params.preferredRegion,
+    source_page: params.sourcePage,
+    page_path: params.pagePath,
+    language: params.language,
+    trigger: params.trigger || "smart_deal_alert",
+  });
+}
+
+export function trackEmailSubscribeSuccess(params: {
+  preferredRegion: string;
+  sourcePage: string;
+  pagePath: string;
+  language: "th" | "en";
+  alreadySubscribed?: boolean;
+}): void {
+  trackEvent("email_subscribe_success", {
+    preferred_region: params.preferredRegion,
+    source_page: params.sourcePage,
+    page_path: params.pagePath,
+    language: params.language,
+    already_subscribed: Boolean(params.alreadySubscribed),
+  });
+}
+
+export function trackEmailSubscribeError(params: {
+  preferredRegion: string;
+  sourcePage: string;
+  pagePath: string;
+  language: "th" | "en";
+  errorReason?: string;
+}): void {
+  trackEvent("email_subscribe_error", {
+    preferred_region: params.preferredRegion,
+    source_page: params.sourcePage,
+    page_path: params.pagePath,
+    language: params.language,
+    error_reason: params.errorReason,
   });
 }
 

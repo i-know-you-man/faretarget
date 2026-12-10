@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { EmailSubscribeWidget } from "@/components/EmailSubscribeWidget";
 import { SmartDateRangePicker } from "@/components/SmartDateRangePicker";
 import {
   trackAffiliateClick,
@@ -894,7 +895,7 @@ export function TargetAirApp({
   const handleShareSingleCard = async (text: string, item: FlightResultItem) => {
     const shareUrl =
       typeof window !== "undefined" && item.share_code
-        ? `${window.location.origin}/d/${item.share_code}?curr=${currency}&lang=${lang}&adults=${adults}&children=${childrenCount}`
+        ? `${window.location.origin}/d/${item.share_code}?curr=${currency}&lang=${lang}&adults=${adults}&children=${childrenCount}&utm_source=share_card&utm_medium=social_share`
         : item.aviasales_url;
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
@@ -2259,6 +2260,7 @@ export function TargetAirApp({
                       currency={currency}
                       rates={rates}
                       lang={lang}
+                      utmCampaign={utmRef.current.campaign}
                       onShareCard={handleShareSingleCard}
                     />
                     <div className="ta-cards-secondary-stack">
@@ -2842,6 +2844,8 @@ export function TargetAirApp({
           currency={currency}
           rates={rates}
         />
+
+        <EmailSubscribeWidget sourcePage="home" defaultRegion="all" locale={lang} />
 
         <HomepageFaqSection lang={lang} />
 
