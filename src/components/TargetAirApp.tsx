@@ -189,6 +189,7 @@ export function TargetAirApp({
     () => initialRouteGuides || toStaticDynamicGuides()
   );
   const [popularRoutesExpanded, setPopularRoutesExpanded] = useState(false);
+  const searchStackRef = useRef<HTMLDivElement | null>(null);
 
   const sortedRouteGuides = useMemo(() => {
     const byPrice = [...routeGuides].sort((a, b) => {
@@ -540,6 +541,20 @@ export function TargetAirApp({
     });
     setRowErrors([]);
     setGlobalError("");
+    setSearchCollapsed(false);
+
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        const el = searchStackRef.current;
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          const targetTop = Math.max(0, rect.top + window.scrollY - 24);
+          window.scrollTo({ top: targetTop, behavior: "smooth" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    }
   };
 
   const runSearch = async (retryRouteUids?: string[]) => {
@@ -1335,7 +1350,7 @@ export function TargetAirApp({
               <p className="ta-h1-sub">{tr.heroSubtitle}</p>
 
               {/* Two Stacked Elevated White Cards */}
-              <div className="ta-search-stack">
+              <div ref={searchStackRef} className="ta-search-stack">
                 {/* Card 1: Top Control Bar */}
                 <div className="ta-control-card">
                   <div className="ta-card-topbar">
