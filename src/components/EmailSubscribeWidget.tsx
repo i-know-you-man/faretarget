@@ -145,6 +145,7 @@ export function EmailSubscribeWidget({
   const [email, setEmail] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -164,14 +165,22 @@ export function EmailSubscribeWidget({
   useEffect(() => {
     mountedAtRef.current = Date.now();
     try {
+      const mq = window.matchMedia("(max-width: 768px)");
+      setIsMobile(mq.matches);
+      const onChange = (ev: MediaQueryListEvent) => setIsMobile(ev.matches);
+      mq.addEventListener("change", onChange);
+
       const sp = new URLSearchParams(window.location.search);
       const utm_source = sp.get("utm_source")?.trim() || undefined;
       const utm_medium = sp.get("utm_medium")?.trim() || undefined;
       const utm_campaign = sp.get("utm_campaign")?.trim() || undefined;
       utmRef.current = { utm_source, utm_medium, utm_campaign };
+
+      return () => mq.removeEventListener("change", onChange);
     } catch {
-      // Ignore query parse error
+      // Ignore query/matchMedia error
     }
+    return undefined;
   }, []);
 
   const lineOaHref = useMemo(() => buildLineOaWidgetUrl(), []);
@@ -405,16 +414,21 @@ export function EmailSubscribeWidget({
           align-items: center;
           justify-content: flex-end;
           gap: 6px;
-          font-size: 0.78rem;
+          font-size: 0.8rem;
           color: #64748B;
         }
         .ta-sub-line-link {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: 6px;
           color: #047857;
           font-weight: 700;
           text-decoration: none;
+          padding: 6px 10px;
+          border-radius: 9px;
+          touch-action: manipulation;
+          -webkit-tap-highlight-color: rgba(4, 120, 87, 0.14);
+          cursor: pointer;
         }
         .ta-sub-line-link:hover {
           text-decoration: underline;
@@ -430,7 +444,16 @@ export function EmailSubscribeWidget({
             flex: 1 1 100%;
           }
           .ta-sub-line-row {
-            justify-content: flex-start;
+            margin-top: 10px;
+            justify-content: stretch;
+          }
+          .ta-sub-line-link {
+            width: 100%;
+            min-height: 44px;
+            justify-content: center;
+            background: #ECFDF5;
+            border: 1px solid #A7F3D0;
+            padding: 10px 14px;
           }
         }
       `}</style>
@@ -528,8 +551,8 @@ export function EmailSubscribeWidget({
           <div className="ta-sub-line-row">
             <a
               href={lineOaHref}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={isMobile ? undefined : "_blank"}
+              rel={isMobile ? undefined : "noopener noreferrer"}
               className="ta-sub-line-link"
               onClick={() => trackLineOaClick({ placement: "subscribe_widget" })}
             >
