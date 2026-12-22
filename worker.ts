@@ -33,12 +33,16 @@ const worker = {
       );
     };
 
-    ctx.waitUntil(
-      Promise.all([
-        callEndpoint("https://faretarget.com/api/admin/social/tick"),
-        callEndpoint("https://faretarget.com/api/admin/posts/publish-due"),
-      ])
-    );
+    const tasks: Array<Promise<unknown>> = [
+      callEndpoint("https://faretarget.com/api/admin/social/tick"),
+      callEndpoint("https://faretarget.com/api/admin/posts/publish-due"),
+    ];
+    // Run Google Sheets draft sync once per hour (free tier via existing */5 cron)
+    if (new Date().getUTCMinutes() === 0) {
+      tasks.push(callEndpoint("https://faretarget.com/api/admin/blog/sync-sheets"));
+    }
+
+    ctx.waitUntil(Promise.all(tasks));
   },
 };
 

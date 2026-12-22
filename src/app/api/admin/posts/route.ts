@@ -6,6 +6,8 @@ import {
   listAdminBlogPosts,
   upsertBlogPost,
 } from "@/lib/blog-store";
+import { normalizeHtmlTableFragments } from "@/lib/blog-markdown";
+import { ensureBlogPostFacebookAutoQueue } from "@/lib/facebook-social";
 import type { UpsertBlogPostInput } from "@/lib/blog-types";
 
 export async function GET(req: NextRequest) {
@@ -19,7 +21,9 @@ export async function GET(req: NextRequest) {
     const allPosts = await listAdminBlogPosts("all");
     const counts = {
       all: allPosts.length,
-      pending_review: allPosts.filter((p) => p.status === "pending_review").length,
+      pending_review: allPosts.filter(
+        (p) => p.status === "pending_review" || p.status === "scheduled" || p.status === "approved"
+      ).length,
       draft: allPosts.filter((p) => p.status === "draft").length,
       published: allPosts.filter((p) => p.status === "published").length,
       archived: allPosts.filter((p) => p.status === "archived").length,
@@ -62,8 +66,25 @@ export async function POST(req: NextRequest) {
     const defaultStatus = body.status || (body.ai_generated ? "pending_review" : "draft");
     const saved = await upsertBlogPost({
       ...body,
+      content_markdown: normalizeHtmlTableFragments(body.content_markdown || ""),
       status: defaultStatus,
     });
+    if (
+      saved.status === "published" &&
+      (body as { autoQueueFacebook?: boolean }).autoQueueFacebook !== false
+    ) {
+      await ensureBlogPostFacebookAutoQueue({
+        id: saved.id,
+        slug: saved.slug,
+        h1: saved.h1,
+        meta_description: saved.meta_description,
+        excerpt: saved.excerpt,
+        content_markdown: saved.content_markdown,
+        lang: saved.lang,
+        cover_image_url: saved.cover_image_url,
+        published_at: saved.published_at,
+      });
+    }
     return NextResponse.json(
       { post: saved, seoAudit: auditBlogPostSeo(saved) },
       { status: 201 }

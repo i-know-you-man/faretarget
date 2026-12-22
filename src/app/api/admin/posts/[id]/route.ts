@@ -6,6 +6,8 @@ import {
   getAdminBlogPostById,
   upsertBlogPost,
 } from "@/lib/blog-store";
+import { normalizeHtmlTableFragments } from "@/lib/blog-markdown";
+import { ensureBlogPostFacebookAutoQueue } from "@/lib/facebook-social";
 import type { UpsertBlogPostInput } from "@/lib/blog-types";
 
 export async function GET(
@@ -47,10 +49,21 @@ export async function PATCH(
   }
 
   try {
+    const nextStatus = body.status ?? existing.status;
+    const resolvedPublishedAt =
+      body.published_at !== undefined
+        ? body.published_at
+        : nextStatus === "published" &&
+            (existing.status !== "published" ||
+              !existing.published_at ||
+              Date.parse(existing.published_at) > Date.now())
+          ? new Date().toISOString()
+          : existing.published_at;
+
     const merged: UpsertBlogPostInput = {
       id: existing.id,
       slug: body.slug ?? existing.slug,
-      status: body.status ?? existing.status,
+      status: nextStatus,
       lang: body.lang ?? existing.lang,
       translation_group_id:
         body.translation_group_id !== undefined
@@ -67,9 +80,12 @@ export async function PATCH(
       excerpt: body.excerpt ?? existing.excerpt,
       cover_image_url: body.cover_image_url ?? existing.cover_image_url,
       cover_image_alt: body.cover_image_alt ?? existing.cover_image_alt,
+      cover_focus: body.cover_focus ?? existing.cover_focus ?? "center",
       category: body.category ?? existing.category,
       tags: body.tags ?? existing.tags,
-      content_markdown: body.content_markdown ?? existing.content_markdown,
+      content_markdown: normalizeHtmlTableFragments(
+        body.content_markdown ?? existing.content_markdown
+      ),
       faqs_json: body.faqs_json ?? existing.faqs_json,
       references_json: body.references_json ?? existing.references_json,
       infographic_json:
@@ -84,10 +100,27 @@ export async function PATCH(
       admin_notes: body.admin_notes ?? existing.admin_notes,
       author_name: body.author_name ?? existing.author_name,
       reading_minutes: body.reading_minutes ?? existing.reading_minutes,
-      published_at: body.published_at !== undefined ? body.published_at : existing.published_at,
+      published_at: resolvedPublishedAt,
     };
 
     const updated = await upsertBlogPost(merged);
+    if (
+      existing.status !== "published" &&
+      updated.status === "published" &&
+      (body as { autoQueueFacebook?: boolean }).autoQueueFacebook !== false
+    ) {
+      await ensureBlogPostFacebookAutoQueue({
+        id: updated.id,
+        slug: updated.slug,
+        h1: updated.h1,
+        meta_description: updated.meta_description,
+        excerpt: updated.excerpt,
+        content_markdown: updated.content_markdown,
+        lang: updated.lang,
+        cover_image_url: updated.cover_image_url,
+        published_at: updated.published_at,
+      });
+    }
     return NextResponse.json({
       post: updated,
       seoAudit: auditBlogPostSeo(updated),

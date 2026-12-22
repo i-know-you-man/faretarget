@@ -5,8 +5,16 @@ export type MarkdownBlock =
   | { type: "blockquote"; text: string }
   | { type: "table"; headers: string[]; rows: string[][] }
   | { type: "image"; alt: string; url: string; caption?: string; missingAlt: boolean }
-  | { type: "scan"; origin: string; dest: string; label: string }
+  | {
+      type: "scan";
+      origin: string;
+      dest: string;
+      label: string;
+      tripType?: "one_way" | "round_trip";
+      returnDate?: string;
+    }
   | { type: "youtube"; videoId: string; title: string }
+  | { type: "image_slot"; slot: string; lines: string[] }
   | { type: "ad" };
 
 export type InlineToken =
@@ -83,11 +91,20 @@ function parseShortcodeAttrs(attrStr: string): Record<string, string> {
 
 function buildScanBlock(attrStr: string): Extract<MarkdownBlock, { type: "scan" }> {
   const attrs = parseShortcodeAttrs(attrStr || "");
+  const rawTrip = (attrs.trip || attrs.trip_type || attrs.triptype || "").toLowerCase();
+  const tripType: "one_way" | "round_trip" =
+    rawTrip === "round_trip" || rawTrip === "round-trip" || rawTrip === "roundtrip"
+      ? "round_trip"
+      : "one_way";
+  const rawRet = (attrs.ret || attrs.return_date || attrs.returndate || "").trim();
+  const returnDate = /^\d{4}-\d{2}-\d{2}$/.test(rawRet) ? rawRet : undefined;
   return {
     type: "scan",
     origin: attrs.origin || "BKK,DMK",
     dest: attrs.dest || "METRO_TYO",
     label: attrs.label || "สแกนเทียบราคาตั๋วตอนนี้",
+    tripType,
+    ...(returnDate ? { returnDate } : {}),
   };
 }
 
@@ -154,8 +171,165 @@ export function decodeHtmlEntities(input: string): string {
   return out;
 }
 
+function stripInlineHtmlTags(raw: string): string {
+  return (raw || "")
+    .replace(/<strong\b[^>]*>([\s\S]*?)<\/strong>/gi, "**$1**")
+    .replace(/<b\b[^>]*>([\s\S]*?)<\/b>/gi, "**$1**")
+    .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, "`$1`")
+    .replace(
+      /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+      (_, href: string, label: string) => {
+        const safe = isSafeLinkUrl(href);
+        const cleanLbl = label.replace(/<[^>]+>/g, "").trim();
+        return safe && cleanLbl ? `[${cleanLbl}](${safe})` : cleanLbl;
+      }
+    )
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/**
+ * Safely unescapes double-escaped HTML table tags (e.g. &lt;table&gt;, &lt;thead&gt;, &lt;tr&gt;, &lt;td&gt;)
+ * and wraps bare <thead>/<tbody>/<tfoot>/<tr> fragments in <table>...</table>.
+ */
+export function normalizeHtmlTableFragments(input: string): string {
+  if (!input) return "";
+  let out = input.replace(
+    /&lt;(\/?(?:table|thead|tbody|tfoot|tr|th|td|colgroup|col|caption)\b[\s\S]*?)&gt;/gi,
+    (_, inner: string) => `<${inner}>`
+  );
+
+  // Wrap bare <thead>/<tbody>/<tfoot>/<tr> blocks that are NOT inside a <table>...</table>
+  const preserved: string[] = [];
+  out = out.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (m) => {
+    const idx = preserved.length;
+    preserved.push(m);
+    return `__TA_TBL_HOLD_${idx}__`;
+  });
+
+  if (/<(?:thead|tbody|tfoot|tr)\b/i.test(out)) {
+    out = out.replace(
+      /(?:<(?:thead|tbody|tfoot)\b[^>]*>[\s\S]*?<\/(?:thead|tbody|tfoot)>|<tr\b[^>]*>[\s\S]*?<\/tr>)(?:\s*(?:<(?:thead|tbody|tfoot)\b[^>]*>[\s\S]*?<\/(?:thead|tbody|tfoot)>|<tr\b[^>]*>[\s\S]*?<\/tr>))*/gi,
+      (fragment) => `\n<table>\n${fragment}\n</table>\n`
+    );
+  }
+
+  out = out.replace(/__TA_TBL_HOLD_(\d+)__/g, (_, i) => preserved[Number(i)] || "");
+  return out;
+}
+
+function normalizeEmbeddedHtmlBlocks(input: string): string {
+  const tableReady = normalizeHtmlTableFragments(input);
+  if (!/<[a-z][\s\S]*?>/i.test(tableReady)) return tableReady;
+
+  // Preserve <div data-image-slot="X" ...>...</div> placeholder boxes as safe markers
+  const imageSlotTokens: string[] = [];
+  let out = tableReady.replace(
+    /<div\b[^>]*data-image-slot=["']([^"']+)["'][^>]*>([\s\S]*?)<\/div>/gi,
+    (_, slotId: string, inner: string) => {
+      const cleanLines = inner
+        .split(/<\/p>|<br\s*\/?>|\n/gi)
+        .map((seg) => seg.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim())
+        .filter(Boolean);
+      const token = `__TA_IMAGE_SLOT_${imageSlotTokens.length}__`;
+      imageSlotTokens.push(
+        `[image_slot id="${slotId.trim()}" lines="${encodeURIComponent(JSON.stringify(cleanLines))}"]`
+      );
+      return `\n${token}\n`;
+    }
+  );
+
+  out = out
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "");
+
+  // Convert <figure>...<img>...<figcaption>...</figcaption></figure> to Markdown image with caption
+  out = out.replace(/<figure\b[^>]*>([\s\S]*?)<\/figure>/gi, (_, inner: string) => {
+    const imgTag = /<img\b[^>]*>/i.exec(inner)?.[0] || "";
+    if (!imgTag) return "";
+    const src =
+      /\bsrc=["']([^"']+)["']/i.exec(imgTag)?.[1] || "";
+    const safeUrl = isSafeMediaUrl(src);
+    if (!safeUrl) return "";
+    const alt = (/\balt=["']([^"']*)["']/i.exec(imgTag)?.[1] || "")
+      .replace(/[\[\]]+/g, "")
+      .trim();
+    const capRaw = /<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i.exec(inner)?.[1] || "";
+    const caption = capRaw.replace(/<[^>]+>/g, "").replace(/["\r\n]+/g, " ").trim();
+    return caption
+      ? `\n![${alt}](${safeUrl} "${caption}")\n`
+      : `\n![${alt}](${safeUrl})\n`;
+  });
+
+  // Convert standalone <img ...> tags
+  out = out.replace(/<img\b[^>]*>/gi, (imgTag: string) => {
+    const src = /\bsrc=["']([^"']+)["']/i.exec(imgTag)?.[1] || "";
+    const safeUrl = isSafeMediaUrl(src);
+    if (!safeUrl) return "";
+    const alt = (/\balt=["']([^"']*)["']/i.exec(imgTag)?.[1] || "")
+      .replace(/[\[\]]+/g, "")
+      .trim();
+    return `\n![${alt}](${safeUrl})\n`;
+  });
+
+  // Convert HTML <table>...</table> into Markdown table
+  out = out.replace(/<table\b[^>]*>([\s\S]*?)<\/table>/gi, (_, tableInner: string) => {
+    const trMatches = Array.from(tableInner.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi));
+    const rows = trMatches
+      .map((m) =>
+        Array.from(m[1].matchAll(/<(?:th|td)\b[^>]*>([\s\S]*?)<\/(?:th|td)>/gi)).map((c) =>
+          stripInlineHtmlTags(c[1]).replace(/\|/g, "\\|")
+        )
+      )
+      .filter((cells) => cells.some(Boolean));
+    if (rows.length === 0) return "";
+    const colCount = Math.max(...rows.map((r) => r.length));
+    const pad = (r: string[]) => Array.from({ length: colCount }, (_, idx) => r[idx] || "");
+    const header = pad(rows[0]);
+    const sep = Array.from({ length: colCount }, () => "---");
+    const body = rows.slice(1).map(pad);
+    return `\n| ${header.join(" | ")} |\n| ${sep.join(" | ")} |\n${body.map((r) => `| ${r.join(" | ")} |`).join("\n")}\n`;
+  });
+
+  // Convert lists <ul> / <ol>
+  out = out.replace(/<(ul|ol)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, tag: string, listInner: string) => {
+    const ordered = tag.toLowerCase() === "ol";
+    let idx = 1;
+    const items = Array.from(listInner.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi))
+      .map((m) => stripInlineHtmlTags(m[1]))
+      .filter(Boolean)
+      .map((txt) => (ordered ? `${idx++}. ${txt}` : `- ${txt}`));
+    return items.length > 0 ? `\n${items.join("\n")}\n` : "";
+  });
+
+  // Headings, blockquotes, paragraphs
+  out = out
+    .replace(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/gi, (_, t: string) => `\n## ${stripInlineHtmlTags(t)}\n`)
+    .replace(/<h[3-6]\b[^>]*>([\s\S]*?)<\/h[3-6]>/gi, (_, t: string) => `\n### ${stripInlineHtmlTags(t)}\n`)
+    .replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, t: string) => `\n> ${stripInlineHtmlTags(t)}\n`)
+    .replace(/<hr\s*\/?>/gi, "\n---\n")
+    .replace(/<\/(?:p|div|section|article|figcaption|figure)>/gi, "\n")
+    .replace(/<(?:p|div|section|article)\b[^>]*>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n");
+
+  // Clean remaining inline tags on lines that still contain HTML
+  const cleaned = out
+    .split("\n")
+    .map((line) => (/<[a-z/][^>]*>/i.test(line) ? stripInlineHtmlTags(line) : line))
+    .join("\n");
+
+  return cleaned.replace(
+    /__TA_IMAGE_SLOT_(\d+)__/g,
+    (_, i: string) => imageSlotTokens[Number(i)] || ""
+  );
+}
+
 export function parseBlogMarkdown(markdown: string): MarkdownBlock[] {
-  const lines = decodeHtmlEntities(markdown || "").replace(/\r\n/g, "\n").split("\n");
+  const normalized = normalizeEmbeddedHtmlBlocks(decodeHtmlEntities(markdown || "").replace(/\r\n/g, "\n"));
+  const lines = normalized.split("\n");
   const blocks: MarkdownBlock[] = [];
   let i = 0;
   let headingCounter = 0;
@@ -165,6 +339,29 @@ export function parseBlogMarkdown(markdown: string): MarkdownBlock[] {
     const line = rawLine.trim();
 
     if (!line) {
+      i += 1;
+      continue;
+    }
+
+    // [image_slot ...] placeholder block from Google Sheets sync
+    const slotMatch = /^\[image_slot\b([^\]]*)\]$/i.exec(line);
+    if (slotMatch) {
+      const attrs = parseShortcodeAttrs(slotMatch[1] || "");
+      let linesArr: string[] = [];
+      try {
+        const decoded = decodeURIComponent(attrs.lines || "[]");
+        const parsed = JSON.parse(decoded);
+        if (Array.isArray(parsed)) {
+          linesArr = parsed.map((v) => String(v)).filter(Boolean);
+        }
+      } catch {
+        linesArr = [];
+      }
+      blocks.push({
+        type: "image_slot",
+        slot: attrs.id || "1",
+        lines: linesArr,
+      });
       i += 1;
       continue;
     }

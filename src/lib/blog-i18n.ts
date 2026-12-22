@@ -26,11 +26,18 @@ export function getHomeScanPath(
   lang: BlogLang,
   origin?: string,
   dest?: string,
-  utm?: { source?: string; medium?: string; campaign?: string }
+  utm?: { source?: string; medium?: string; campaign?: string },
+  tripOptions?: { tripType?: "one_way" | "round_trip"; returnDate?: string }
 ): string {
   const qs = new URLSearchParams();
   if (origin) qs.set("origin", origin);
   if (dest) qs.set("dest", dest);
+  if (tripOptions?.tripType === "round_trip") {
+    qs.set("trip", "round_trip");
+    if (tripOptions.returnDate && /^\d{4}-\d{2}-\d{2}$/.test(tripOptions.returnDate)) {
+      qs.set("ret", tripOptions.returnDate);
+    }
+  }
   if (lang === "en") qs.set("lang", "en");
   if (origin || dest) qs.set("auto", "1");
   if (utm?.source) qs.set("utm_source", utm.source);

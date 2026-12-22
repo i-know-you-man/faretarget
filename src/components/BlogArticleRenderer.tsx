@@ -359,10 +359,7 @@ export function BlogArticleRenderer({
                 style={{
                   width: "100%",
                   height: "auto",
-                  maxHeight: 620,
-                  objectFit: "contain",
                   display: "block",
-                  background: "#0A192F",
                 }}
               />
               {(block.caption || (block.missingAlt && showAdminWarnings)) && (
@@ -390,8 +387,22 @@ export function BlogArticleRenderer({
         }
 
         if (block.type === "scan") {
-          const href = getHomeScanPath(lang, block.origin, block.dest);
+          const isRoundTrip = block.tripType === "round_trip";
+          const href = getHomeScanPath(
+            lang,
+            block.origin,
+            block.dest,
+            undefined,
+            isRoundTrip ? { tripType: "round_trip", returnDate: block.returnDate } : undefined
+          );
           const displayLabel = sanitizeVisualCopy(block.label, lang) || block.label;
+          const tripBadgeText = isRoundTrip
+            ? lang === "de"
+              ? `Hin & Rück${block.returnDate ? ` (${block.returnDate})` : ""}`
+              : lang === "en"
+                ? `Round-Trip${block.returnDate ? ` (${block.returnDate})` : ""}`
+                : `ไป-กลับ${block.returnDate ? ` (${block.returnDate})` : ""}`
+            : null;
           return (
             <div
               key={idx}
@@ -431,6 +442,10 @@ export function BlogArticleRenderer({
                 <div style={{ minWidth: 0 }}>
                   <div
                     style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
                       fontSize: "0.72rem",
                       color: "#36CE66",
                       fontWeight: 800,
@@ -438,7 +453,23 @@ export function BlogArticleRenderer({
                       textTransform: "uppercase",
                     }}
                   >
-                    FARETARGET LIVE RADAR SCAN
+                    <span>FARETARGET LIVE RADAR SCAN</span>
+                    {tripBadgeText && (
+                      <span
+                        style={{
+                          fontSize: "0.66rem",
+                          letterSpacing: "0.02em",
+                          textTransform: "none",
+                          padding: "1px 8px",
+                          borderRadius: 999,
+                          background: "rgba(56, 189, 248, 0.18)",
+                          color: "#7DD3FC",
+                          border: "1px solid rgba(56, 189, 248, 0.4)",
+                        }}
+                      >
+                        {tripBadgeText}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: "0.98rem", fontWeight: 700, color: "#FFFFFF", lineHeight: 1.4 }}>
                     {displayLabel}
@@ -487,6 +518,38 @@ export function BlogArticleRenderer({
 
         if (block.type === "youtube") {
           return <YouTubeLazyEmbed key={idx} videoId={block.videoId} title={block.title} />;
+        }
+
+        if (block.type === "image_slot") {
+          return (
+            <div
+              key={idx}
+              data-image-slot={block.slot}
+              className="image-slot-placeholder"
+              style={{
+                border: "2px dashed #f59e0b",
+                background: "#fffbeb",
+                padding: "16px",
+                margin: "20px 0",
+                borderRadius: "8px",
+                color: "#1f2937",
+                fontSize: "0.86rem",
+                lineHeight: 1.55,
+              }}
+            >
+              {block.lines.length > 0 ? (
+                block.lines.map((ln, li) => (
+                  <p key={li} style={{ margin: li === 0 ? "0 0 6px" : "4px 0", fontWeight: li === 0 ? 800 : 400 }}>
+                    {ln}
+                  </p>
+                ))
+              ) : (
+                <p style={{ margin: 0, fontWeight: 700 }}>
+                  IMAGE SLOT {block.slot} — วางรูปแทนกล่องนี้ แล้วลบกล่องนี้ก่อน Publish
+                </p>
+              )}
+            </div>
+          );
         }
 
         if (block.type === "ad") {

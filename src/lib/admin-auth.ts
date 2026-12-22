@@ -9,6 +9,27 @@ export function isLocalhostHost(hostHeader: string | null): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "::1";
 }
 
+export function isHttpsRequest(req: NextRequest): boolean {
+  const forwardedProto = (req.headers.get("x-forwarded-proto") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  if (forwardedProto) {
+    return forwardedProto === "https";
+  }
+  return req.nextUrl.protocol === "https:";
+}
+
+export async function createAdminSessionCookieForRequest(
+  req: NextRequest
+): Promise<string | null> {
+  const { secret } = getEffectiveAdminSecret(req);
+  if (!secret) return null;
+  const expStr = String(Date.now() + SESSION_TTL_MS);
+  const sigHex = await hmacHex(secret, `ft-admin:${expStr}`);
+  return `${expStr}.${sigHex}`;
+}
+
 function getEffectiveAdminSecret(req: NextRequest): {
   secret: string;
   usingLocalFallback: boolean;

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   ADMIN_COOKIE_NAME,
+  createAdminSessionCookieForRequest,
+  isHttpsRequest,
   isLocalhostHost,
   verifyAdminRequest,
   verifyPassphraseAndCreateCookie,
@@ -10,12 +12,26 @@ export async function GET(req: NextRequest) {
   const auth = await verifyAdminRequest(req);
   const envConfigured = Boolean((process.env.ADMIN_API_SECRET || "").trim());
   const localHost = isLocalhostHost(req.headers.get("host"));
-  return NextResponse.json({
+  const resp = NextResponse.json({
     authenticated: auth.ok,
     secretConfigured: envConfigured,
     isLocalHost: localHost,
     usingLocalFallback: auth.usingLocalFallback,
   });
+  // Sliding session renewal: refresh the 7-day cookie when the user is still valid
+  if (auth.ok) {
+    const renewed = await createAdminSessionCookieForRequest(req);
+    if (renewed) {
+      resp.cookies.set(ADMIN_COOKIE_NAME, renewed, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isHttpsRequest(req),
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60,
+      });
+    }
+  }
+  return resp;
 }
 
 export async function POST(req: NextRequest) {
@@ -31,7 +47,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: result.error || "Unauthorized" }, { status: 401 });
   }
 
-  const isHttps = req.nextUrl.protocol === "https:";
+  const isHttps = isHttpsRequest(req);
   const resp = NextResponse.json({
     authenticated: true,
     usingLocalFallback: result.usingLocalFallback,
