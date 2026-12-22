@@ -420,13 +420,13 @@ export function BoardingPassCard({
       <div className="ta-opt1-container">
         <div
           style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+            alignItems: "start",
             gap: 8,
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 96 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", textAlign: "left", minWidth: 0 }}>
             <span
               style={{
                 fontSize: 10,
@@ -446,13 +446,18 @@ export function BoardingPassCard({
             </span>
             <span
               style={{
-                fontSize: 12,
+                fontSize: "0.78rem",
                 fontWeight: 600,
                 color: "#475569",
-                maxWidth: 165,
-                whiteSpace: "nowrap",
+                lineHeight: 1.375,
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
                 overflow: "hidden",
-                textOverflow: "ellipsis",
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
+                maxWidth: "100%",
+                textAlign: "left",
               }}
               title={origShort}
             >
@@ -460,32 +465,39 @@ export function BoardingPassCard({
             </span>
           </div>
 
-          <div style={{ flex: 1, display: "flex", alignItems: "center", position: "relative", padding: "0 4px" }}>
-            <div style={{ width: "100%", height: 1, borderTop: "1.5px dashed #94A3B8", position: "relative" }}>
-              <span
-                style={{
-                  position: "absolute",
-                  top: -11,
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  background: "#FFFFFF",
-                  padding: "2px 7px",
-                  borderRadius: 9999,
-                  display: "inline-flex",
-                  alignItems: "center",
-                }}
-              >
-                <BrandIcon
-                  name={item.trip_type === "Round-trip" ? "swap" : "plane_route"}
-                  size={15}
-                  color="#0066FF"
-                  accent="#36CE66"
-                />
-              </span>
-            </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              paddingTop: 22,
+              gap: 4,
+              flexShrink: 0,
+            }}
+          >
+            <span style={{ width: 14, borderTop: "1.5px dashed #94A3B8" }} aria-hidden="true" />
+            <span
+              style={{
+                background: "#FFFFFF",
+                padding: "2px 5px",
+                borderRadius: 9999,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1px solid #E2E8F0",
+              }}
+            >
+              <BrandIcon
+                name={item.trip_type === "Round-trip" ? "swap" : "plane_route"}
+                size={15}
+                color="#0066FF"
+                accent="#36CE66"
+              />
+            </span>
+            <span style={{ width: 14, borderTop: "1.5px dashed #94A3B8" }} aria-hidden="true" />
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", textAlign: "right", minWidth: 96 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", textAlign: "right", minWidth: 0 }}>
             <span
               style={{
                 fontSize: 10,
@@ -505,13 +517,18 @@ export function BoardingPassCard({
             </span>
             <span
               style={{
-                fontSize: 12,
+                fontSize: "0.78rem",
                 fontWeight: 600,
                 color: "#475569",
-                maxWidth: 165,
-                whiteSpace: "nowrap",
+                lineHeight: 1.375,
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
                 overflow: "hidden",
-                textOverflow: "ellipsis",
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
+                maxWidth: "100%",
+                textAlign: "right",
               }}
               title={destShort}
             >

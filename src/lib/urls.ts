@@ -671,6 +671,63 @@ export function formatLineSummaryText(params: {
   const isTh = lang !== "en";
   const medals = ["🥇", "🥈", "🥉"];
 
+  if (items.length === 1) {
+    const item = items[0];
+    const srcCurr = item.currency || "THB";
+    const formattedPrice = formatPrice(item.reference_price || 0, currency, lang, rates, srcCurr);
+    const dealUrl = item.share_code
+      ? `${baseUrl}/d/${item.share_code}?curr=${currency}&lang=${isTh ? "th" : "en"}`
+      : baseUrl;
+    const rawTimes = (item.outbound_times || item.times_summary || "").trim();
+    const airline = (item.outbound_airline || item.airline_summary || "").trim();
+    const metaParts: string[] = [];
+
+    if (isTh) {
+      const origCity = getThaiCityName(item.origin, airports, item.origin);
+      const destCity = getThaiCityName(item.dest_iata, airports, item.city_name);
+      const tripTypeTh = tripType === "Round-trip" ? "ไป-กลับ" : "เที่ยวเดียว";
+      const stopsTh = formatStopsLocalized(item.stops_label, "th");
+      const depTh = formatThaiShortDateCe(item.dep_date, "th");
+      const retTh = tripType === "Round-trip" && item.ret_date ? formatThaiShortDateCe(item.ret_date, "th") : "";
+      const dateTh = retTh ? `${depTh} - ${retTh}` : depTh;
+
+      if (dateTh) metaParts.push(dateTh);
+      const flightInfo = [airline, rawTimes].filter(Boolean).join(" ");
+      if (flightInfo) metaParts.push(flightInfo);
+
+      const singleLines = [
+        `ดีลตั๋วเครื่องบิน: ${origCity} (${item.origin}) -> ${destCity} (${item.dest_iata})`,
+        `ราคาเริ่มต้น: ${formattedPrice} / คน (${[tripTypeTh, stopsTh].filter(Boolean).join(" • ")})`,
+      ];
+      if (metaParts.length > 0) {
+        singleLines.push(`เดินทาง: ${metaParts.join(" | ")}`);
+      }
+      singleLines.push(`ดูราคาล่าสุด & จอง:\n${dealUrl}`);
+      return singleLines.join("\n");
+    }
+
+    const tripTypeEn = tripType === "Round-trip" ? "Round-trip" : "One-way";
+    const stopsEn = formatStopsLocalized(item.stops_label, "en");
+    const dateEn = tripType === "Round-trip" && item.ret_date
+      ? `${item.dep_date} - ${item.ret_date}`
+      : item.dep_date;
+
+    if (dateEn) metaParts.push(dateEn);
+    const flightInfoEn = [airline, rawTimes].filter(Boolean).join(" ");
+    if (flightInfoEn) metaParts.push(flightInfoEn);
+
+    const destLabel = item.city_name ? `${item.dest_iata} (${item.city_name})` : item.dest_iata;
+    const singleLinesEn = [
+      `Flight Deal: ${item.origin} -> ${destLabel}`,
+      `From ${formattedPrice} / adult (${[tripTypeEn, stopsEn].filter(Boolean).join(" • ")})`,
+    ];
+    if (metaParts.length > 0) {
+      singleLinesEn.push(metaParts.join(" | "));
+    }
+    singleLinesEn.push(`Check price & book:\n${dealUrl}`);
+    return singleLinesEn.join("\n");
+  }
+
   const header = isTh
     ? `✈️ FareTarget • ดีลตั๋วถูกสุด (${tripType === "Round-trip" ? "ไป-กลับ" : "เที่ยวเดียว"} • ${totalPax} ท่าน)`
     : `✈️ FareTarget • Top Deals (${tripType} • ${totalPax} pax)`;

@@ -101,7 +101,6 @@ export default async function ShareDealPage({
     : `/?origin=${encodeURIComponent(deal.origin)}&dest=${encodeURIComponent(deal.dest_iata)}${lang === "en" ? "&lang=en" : ""}&curr=${encodeURIComponent(curr)}&auto=1`;
 
   const avGoHref = `/go/${code}?p=aviasales&src=share_page&curr=${encodeURIComponent(curr)}&lang=${lang}&adults=${adults}&children=${children}`;
-  const gfGoHref = `/go/${code}?p=google&src=share_page&curr=${encodeURIComponent(curr)}&lang=${lang}`;
 
   return (
     <div
@@ -166,44 +165,13 @@ export default async function ShareDealPage({
         </div>
         <p style={{ fontSize: 12, color: "#64748B", margin: "0 0 20px" }}>
           {isTh
-            ? "ราคาอ้างอิงจากแคชล่าสุด กดปุ่ม Aviasales หรือ Google Flights เพื่อดูราคาสด ณ ปัจจุบัน"
+            ? "ราคาอ้างอิงจากแคชล่าสุด กดปุ่มด้านล่างเพื่อดูราคาล่าสุด ณ ปัจจุบัน"
             : isDe
-              ? "Richtpreis aus dem aktuellen Cache – klicke auf Aviasales oder Google Flights für aktuelle Live-Preise."
-              : "Reference fare from recent cache; click Aviasales or Google Flights for live lowest prices."}
+              ? "Richtpreis aus dem aktuellen Cache. Klicke unten, um den aktuellen Live-Preis zu prüfen."
+              : "Reference fare from recent cache. Click below to check the latest live price."}
         </p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
-          <TrackedAffiliateLink
-            provider="google_flights"
-            placement="share_page"
-            origin={deal.origin}
-            destination={deal.dest_iata}
-            tripType={deal.trip_type}
-            airline={deal.airline_summary}
-            priceThb={deal.reference_price}
-            displayCurrency={curr}
-            shareCode={code}
-            href={gfGoHref}
-            target="_blank"
-            rel="nofollow noopener noreferrer"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-              padding: "13px 14px",
-              borderRadius: 12,
-              fontSize: 14,
-              fontWeight: 700,
-              textDecoration: "none",
-              background: "#F8FAFC",
-              color: "#0A192F",
-              border: "1.5px solid #CBD5E1",
-            }}
-          >
-            <BrandIcon name="search" size={15} color="#0A192F" accent="#36CE66" />
-            <span>{isTh ? "เช็ก Google Flights" : "Google Flights"}</span>
-          </TrackedAffiliateLink>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10, marginBottom: 12 }}>
           <TrackedAffiliateLink
             provider="aviasales"
             placement="share_page"
@@ -222,9 +190,9 @@ export default async function ShareDealPage({
               alignItems: "center",
               justifyContent: "center",
               gap: 7,
-              padding: "13px 14px",
+              padding: "13px 16px",
               borderRadius: 12,
-              fontSize: 14,
+              fontSize: 14.5,
               fontWeight: 700,
               textDecoration: "none",
               background: "#0284C7",
@@ -233,7 +201,13 @@ export default async function ShareDealPage({
             }}
           >
             <BrandIcon name="radar_plane" size={18} color="#FFFFFF" accent="#86EFAC" />
-            <span>{isTh ? "จองบน Aviasales" : "Aviasales"}</span>
+            <span>
+              {isTh
+                ? "ดูราคาล่าสุด & จอง"
+                : isDe
+                  ? "Preis prüfen & buchen"
+                  : "Check Price & Book"}
+            </span>
           </TrackedAffiliateLink>
         </div>
 
